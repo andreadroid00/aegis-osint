@@ -1,31 +1,37 @@
-export default async function handler(req, res) {
-  const { lat = 38.5, lon = 14.5, dist = 250 } = req.query;
+export const config = { runtime: 'edge' };
+
+export default async function handler(req) {
+  const { searchParams } = new URL(req.url);
+  const lat = searchParams.get('lat') || '38.5';
+  const lon = searchParams.get('lon') || '14.5';
+  const dist = searchParams.get('dist') || '250';
+
   const endpoints = [
     `https://api.airplanes.live/v2/point/${lat}/${lon}/${dist}`,
     `https://api.adsb.lol/v2/point/${lat}/${lon}/${dist}`,
     `https://api.adsb.fi/v2/point/${lat}/${lon}/${dist}`
   ];
 
-  for (const url of endpoints) {
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 3500);
-      const response = await fetch(url, {
-        signal: controller.signal,
-        headers: { 'User-Agent': 'AEGIS-OSINT-Monitor/2.5' }
-      });
-      clearTimeout(timeout);
+  const fetchOne = async (url) => {
+    const res = await fetch(url, { headers: { 'User-Agent': 'AEGIS-OSINT/2.6' } });
+    if (!res.ok) throw new Error('Fail');
+    const data = await res.json();
+    return { ac: data.ac || data.aircraft || [], source: new URL(url).hostname };
+  };
 
-      if (response.ok) {
-        const data = await response.json();
-        const ac = data.ac || data.aircraft || [];
-        res.setHeader('Cache-Control', 's-maxage=2, stale-while-revalidate=4');
-        return res.status(200).json({ ac, source: new URL(url).hostname });
+  try {
+    const winner = await Promise.any(endpoints.map(fetchOne));
+    return new Response(JSON.stringify(winner), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 's-maxage=2, stale-while-revalidate=4'
       }
-    } catch (e) {
-      // Passa subito al provider successivo
-    }
+    });
+  } catch {
+    return new Response(JSON.stringify({ ac: [], error: 'All feeds busy' }), {
+      status: 502,
+      headers: { 'Content-Type': 'application/json' }
+    });
   }
-
-  res.status(502).json({ error: 'All ADS-B feeds busy', ac: [] });
 }
