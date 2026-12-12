@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AEGIS // GLOBAL OSINT COMMAND v2.9.1</title>
+  <title>AEGIS // GLOBAL OSINT COMMAND v3.0</title>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -65,7 +65,7 @@
     #coords-display { min-width: 195px; text-align: right; }
     .tele-val.live { color: var(--green); min-width: 85px; text-align: right; }
 
-    /* PULSANTI TOGGLE ANCORATI SOPRA LE TENDINE */
+    /* TOGGLE BARRE */
     .drawer-toggle {
       position: fixed; top: 68px; height: 30px; z-index: 25;
       background: rgba(5, 14, 24, 0.94); border: 1px solid var(--cyan);
@@ -133,7 +133,7 @@
     }
     .btn-tac:hover, .btn-tac.active { background: var(--cyan); color: #000; font-weight: 700; box-shadow: 0 0 10px var(--cyan); }
     .btn-green { border-color: var(--green); color: var(--green); background: rgba(0, 255, 102, 0.08); }
-    .btn-green:hover { background: var(--green); color: #000; box-shadow: 0 0 12px var(--green); }
+    .btn-green:hover, .btn-green.active { background: var(--green); color: #000; box-shadow: 0 0 12px var(--green); }
 
     /* RIGHT SIDEBAR */
     #intel-panel {
@@ -167,43 +167,40 @@
     .log-warn { color: var(--amber); }
     .log-err { color: var(--red); }
 
-    /* CCTV SURVEILLANCE MONITOR (HD / 4K MODAL) */
+    /* CCTV SURVEILLANCE MODAL (WINDY HD) */
     #cctv-modal {
       position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      width: min(780px, 94vw); z-index: 60; padding: 12px;
+      width: min(820px, 94vw); z-index: 60; padding: 12px;
       display: none; flex-direction: column; gap: 10px;
       border: 1px solid var(--green);
-      box-shadow: 0 0 40px rgba(0, 0, 0, 0.9), 0 0 25px rgba(0, 255, 102, 0.2);
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.92), 0 0 25px rgba(0, 255, 102, 0.22);
     }
     #cctv-modal.open { display: flex; }
     .cctv-hdr {
       display: flex; align-items: center; justify-content: space-between;
-      border-bottom: 1px solid rgba(0, 255, 102, 0.3); padding-bottom: 8px;
+      border-bottom: 1px solid rgba(0, 255, 102, 0.3); padding-bottom: 8px; gap: 10px;
     }
-    .cctv-title-wrap { display: flex; align-items: center; gap: 10px; }
-    .rec-dot { width: 9px; height: 9px; background: var(--red); border-radius: 50%; animation: blink 1s infinite; box-shadow: 0 0 8px var(--red); }
+    .cctv-title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .rec-dot { width: 9px; height: 9px; flex-shrink: 0; background: var(--red); border-radius: 50%; animation: blink 1s infinite; box-shadow: 0 0 8px var(--red); }
     @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
-    .cctv-name { font-size: 13px; font-weight: 700; color: var(--green); letter-spacing: 1.5px; }
+    .cctv-name { font-size: 13px; font-weight: 700; color: var(--green); letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .cctv-coords { font-size: 10px; color: var(--text-dim); }
-    .cctv-actions { display: flex; gap: 6px; align-items: center; }
+    .cctv-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
 
     .cctv-video-box {
       position: relative; width: 100%; aspect-ratio: 16 / 9;
       background: #000; border: 1px solid rgba(0, 255, 102, 0.35); overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
     }
-    .cctv-video-box iframe { width: 100%; height: 100%; border: none; }
+    .cctv-video-box iframe, .cctv-video-box img { width: 100%; height: 100%; border: none; object-fit: cover; }
 
-    .cctv-strip {
-      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;
-    }
+    .cctv-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
     .cctv-chip {
-      flex-shrink: 0; background: rgba(0, 255, 102, 0.06); border: 1px solid rgba(0, 255, 102, 0.25);
+      flex-shrink: 0; max-width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      background: rgba(0, 255, 102, 0.06); border: 1px solid rgba(0, 255, 102, 0.25);
       color: var(--text-main); font-size: 9.5px; padding: 5px 9px; cursor: pointer; transition: 0.2s;
     }
     .cctv-chip:hover, .cctv-chip.active { background: var(--green); color: #000; font-weight: 700; }
-
-    .cctv-custom { display: flex; gap: 6px; }
-    .cctv-custom input { flex: 1; }
 
     /* POPUP */
     .maplibregl-popup-content {
@@ -263,15 +260,15 @@
 
   <!-- LEFT PANEL -->
   <div id="sidebar" class="hud-panel">
-    <!-- LAYER WEBCAM CCTV -->
+    <!-- WINDY WEBCAMS -->
     <div class="layer-card" style="border-color: rgba(0,255,102,0.35);">
       <div class="layer-row">
         <div class="layer-meta">
-          <span class="layer-title"><span style="color: var(--green);">📹</span> WEBCAMS (CCTV HD)</span>
-          <span class="layer-sub" id="cam-count">9 LIVE FEEDS READY</span>
+          <span class="layer-title"><span style="color: var(--green);">📹</span> WEBCAMS (WINDY LIVE)</span>
+          <span class="layer-sub" id="cam-count">SCANNING SECTOR...</span>
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
-          <button class="btn-tac btn-green" style="padding:3px 7px;" onclick="openCctv(WEBCAMS[0])">OPEN</button>
+          <button class="btn-tac btn-green" style="padding:3px 7px;" onclick="openFirstCam()">OPEN</button>
           <label class="switch"><input type="checkbox" id="toggle-cams" checked><span class="slider"></span></label>
         </div>
       </div>
@@ -345,10 +342,10 @@
 
     <div class="section-hdr" style="margin-top: 2px;"><span>SECTOR JUMP</span></div>
     <div class="hotspots">
-      <button class="btn-tac" onclick="flyTo(14.5, 38.5, 5.2)">MEDITERRANEAN</button>
-      <button class="btn-tac" onclick="flyTo(31.5, 48.5, 5.2)">EAST EUROPE</button>
-      <button class="btn-tac" onclick="flyTo(44.0, 31.5, 5.0)">MIDDLE EAST</button>
-      <button class="btn-tac" onclick="flyTo(121.0, 23.8, 5.5)">TAIWAN STRAIT</button>
+      <button class="btn-tac" onclick="flyTo(14.5, 38.5, 6.2)">ITALY / MED</button>
+      <button class="btn-tac" onclick="flyTo(31.5, 48.5, 5.5)">EAST EUROPE</button>
+      <button class="btn-tac" onclick="flyTo(35.2, 31.8, 6.2)">MIDDLE EAST</button>
+      <button class="btn-tac" onclick="flyTo(121.0, 24.2, 6.5)">TAIWAN STRAIT</button>
       <button class="btn-tac" onclick="jumpToISS()">TRACK ISS</button>
       <button class="btn-tac" onclick="flyTo(15.0, 25.0, 2.5)">GLOBAL</button>
     </div>
@@ -367,52 +364,36 @@
 
   <!-- TERMINAL -->
   <div id="terminal" class="hud-panel">
-    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v2.9.1</span></div>
+    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v3.0</span></div>
     <div id="log-feed"></div>
   </div>
 
-  <!-- CCTV SURVEILLANCE MODAL (HD / 4K) -->
+  <!-- CCTV SURVEILLANCE MODAL (WINDY HD) -->
   <div id="cctv-modal" class="hud-panel">
     <div class="cctv-hdr">
       <div class="cctv-title-wrap">
         <span class="rec-dot"></span>
-        <div>
-          <div class="cctv-name" id="cctv-title">CAM-01 // LIVE FEED</div>
-          <div class="cctv-coords" id="cctv-meta">HD 1080P/4K STREAM</div>
+        <div style="min-width:0;">
+          <div class="cctv-name" id="cctv-title">CCTV // WINDY LIVE</div>
+          <div class="cctv-coords" id="cctv-meta">ACQUIRING SIGNAL...</div>
         </div>
       </div>
       <div class="cctv-actions">
-        <a id="cctv-fallback-link" href="#" target="_blank" rel="noopener" class="btn-tac" style="padding:4px 8px;">FIND LIVE ↗</a>
-        <button class="btn-tac" style="padding:4px 10px; border-color:var(--red); color:var(--red);" onclick="closeCctv()">✕ CLOSE</button>
+        <button id="btn-cam-player" class="btn-tac btn-green active" style="padding:4px 8px;" onclick="setCctvMode('player')">▶ PLAYER</button>
+        <button id="btn-cam-img" class="btn-tac" style="padding:4px 8px;" onclick="setCctvMode('img')">📷 HD SNAP</button>
+        <button class="btn-tac" style="padding:4px 10px; border-color:var(--red); color:var(--red);" onclick="closeCctv()">✕</button>
       </div>
     </div>
 
     <div class="cctv-video-box">
       <iframe id="cctv-iframe" src="" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+      <img id="cctv-img" src="" alt="Webcam HD" style="display:none;" />
     </div>
 
     <div class="cctv-strip" id="cctv-switcher"></div>
-
-    <div class="cctv-custom">
-      <input type="text" id="custom-cam-url" class="tac-input" style="grid-column:auto;" placeholder="Incolla un link YouTube Live qualsiasi per vederlo qui in HD..." />
-      <button class="btn-tac btn-green" style="padding:5px 12px;" onclick="loadCustomCam()">+ LOAD</button>
-    </div>
   </div>
 
   <script>
-    // CATALOGO WEBCAM STRATEGICHE 24/7 (Auto-aggiornanti via /api/cam)
-    const WEBCAMS = [
-      { id: 'CAM-01', name: 'JERUSALEM // WESTERN WALL', coords: [35.2345, 31.7767], yt: 'LueIPEfeFyo', q: 'Jerusalem live webcam' },
-      { id: 'CAM-02', name: 'TAIPEI // TAIWAN STRAIT', coords: [121.5654, 25.0330], yt: 'z_fY1pj1VBw', q: 'Taipei Taiwan live webcam' },
-      { id: 'CAM-03', name: 'ORBIT // ISS 4K EARTH LIVE', coords: [0.0, 20.0], handle: '@Sen', q: 'Sen 4K ISS Earth live' },
-      { id: 'CAM-04', name: 'TOKYO // BAY & EXPRESSWAY 4K', coords: [139.7753, 35.6295], handle: '@hmtv-live', fallback: '@Tokyo_Views', q: 'Tokyo Bay live camera 4k' },
-      { id: 'CAM-05', name: 'LONDON // HEATHROW AIRPORT', coords: [-0.4543, 51.4700], handle: '@BigJetTV', fallback: '@FlightFocus365', q: 'London Heathrow Airport live' },
-      { id: 'CAM-06', name: 'VENICE // GRAND CANAL 4K', coords: [12.3359, 45.4371], handle: '@ILoveYouVenice', q: 'Venice Grand Canal live 4k' },
-      { id: 'CAM-07', name: 'ETNA // VOLCANO SUMMIT', coords: [14.9934, 37.7510], handle: '@vincenzo-modica', q: 'Etna volcano live webcam' },
-      { id: 'CAM-08', name: 'USA // PORT MIAMI & AIRPORT', coords: [-80.1715, 25.7743], handle: '@PTZtv', fallback: '@SkylineWebcams', q: 'Port Miami live webcam' },
-      { id: 'CAM-09', name: 'LISBON // AIRPORT RUNWAY', coords: [-9.1359, 38.7756], handle: 'channel/UC0R-K3crhMX9jzswbmfIORw', q: 'Lisbon Airport live webcam' }
-    ];
-
     const NEWS_CHANNELS = {
       world: [
         { name: 'BBC WORLD', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
@@ -442,7 +423,8 @@
     const state = {
       channel: 'world', issCoords: null, issTrail: [],
       rawAircraft: [], lastAirTs: Date.now(),
-      airAbort: null, moveTimer: null, airLoading: false, activeCamId: null
+      airAbort: null, camAbort: null, moveTimer: null, airLoading: false,
+      webcams: [], activeCam: null, camMode: 'player'
     };
 
     function toggleLeftPanel() {
@@ -476,7 +458,7 @@
     const map = new maplibregl.Map({
       container: 'map',
       style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
-      center: [14.5, 38.5], zoom: 5.0
+      center: [14.5, 38.5], zoom: 6.0
     });
     map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
 
@@ -488,36 +470,48 @@
       });
     }
 
-    // GESTIONE MONITOR CCTV HD/4K (Con risoluzione automatica del canale live)
-    async function openCctv(cam, fly = true) {
-      state.activeCamId = cam.id;
-      document.getElementById('cctv-title').innerText = `${cam.id} // ${cam.name}`;
-      document.getElementById('cctv-meta').innerText = `COORDS: ${cam.coords[1].toFixed(3)}°, ${cam.coords[0].toFixed(3)}° | TUNING LIVE FEED...`;
-      document.getElementById('cctv-fallback-link').href = `https://www.youtube.com/results?search_query=${encodeURIComponent(cam.q)}&sp=EgJAAQ%253D%253D`;
+    // 0. WINDY WEBCAMS DINAMICHE (Si aggiornano dove sposti la mappa)
+    function setCctvMode(mode) {
+      if (!state.activeCam) return;
+      state.camMode = mode;
+      const cam = state.activeCam;
+      const iframe = document.getElementById('cctv-iframe');
+      const img = document.getElementById('cctv-img');
+      const btnP = document.getElementById('btn-cam-player');
+      const btnI = document.getElementById('btn-cam-img');
+
+      const playerUrl = cam.live || cam.day;
+      if (mode === 'player' && playerUrl) {
+        iframe.style.display = 'block';
+        img.style.display = 'none';
+        iframe.src = playerUrl;
+        btnP.classList.add('active'); btnI.classList.remove('active');
+      } else {
+        iframe.style.display = 'none';
+        iframe.src = '';
+        img.style.display = 'block';
+        img.src = cam.img || '';
+        btnI.classList.add('active'); btnP.classList.remove('active');
+      }
+    }
+
+    function openCctv(cam, fly = false) {
+      state.activeCam = cam;
+      const loc = [cam.city, cam.country].filter(Boolean).join(', ');
+      const feedType = cam.live ? 'LIVE STREAM' : (cam.day ? '24H TIMELAPSE / HD' : 'HD SNAPSHOT');
+      document.getElementById('cctv-title').innerText = cam.title.toUpperCase();
+      document.getElementById('cctv-meta').innerText = `${loc ? loc + ' | ' : ''}${cam.lat.toFixed(3)}°, ${cam.lon.toFixed(3)}° | ${feedType}`;
       document.getElementById('cctv-modal').classList.add('open');
 
       document.querySelectorAll('.cctv-chip').forEach(c => c.classList.toggle('active', c.dataset.id === cam.id));
-      if (fly && cam.id !== 'CAM-03') map.flyTo({ center: cam.coords, zoom: 7.5, speed: 1.4 });
+      setCctvMode(cam.live || cam.day ? 'player' : 'img');
+      if (fly) map.flyTo({ center: [cam.lon, cam.lat], zoom: Math.max(map.getZoom(), 8.0), speed: 1.4 });
+      addLog(`CCTV LOCKED: ${cam.title}`);
+    }
 
-      let videoId = cam.yt || null;
-      if (!videoId && cam.handle) {
-        document.getElementById('cctv-iframe').src = '';
-        try {
-          const qs = `handle=${encodeURIComponent(cam.handle)}${cam.fallback ? `&fallback=${encodeURIComponent(cam.fallback)}` : ''}`;
-          const res = await fetch(`/api/cam?${qs}`);
-          const data = await res.json();
-          videoId = data.videoId;
-        } catch {}
-      }
-
-      if (videoId) {
-        document.getElementById('cctv-meta').innerText = `COORDS: ${cam.coords[1].toFixed(3)}°, ${cam.coords[0].toFixed(3)}° | HD/4K LIVE`;
-        document.getElementById('cctv-iframe').src = `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&rel=0&modestbranding=1`;
-        addLog(`CCTV LOCKED: ${cam.name}`);
-      } else {
-        document.getElementById('cctv-meta').innerText = `FEED TEMPORARILY OFFLINE — USA "FIND LIVE ↗"`;
-        addLog(`CCTV OFFLINE: ${cam.name}`, 'warn');
-      }
+    function openFirstCam() {
+      if (state.webcams.length > 0) openCctv(state.webcams[0], false);
+      else addLog('NESSUNA WEBCAM IN QUESTO SETTORE', 'warn');
     }
 
     function closeCctv() {
@@ -525,44 +519,62 @@
       document.getElementById('cctv-iframe').src = '';
     }
 
-    function loadCustomCam() {
-      const val = document.getElementById('custom-cam-url').value.trim();
-      const match = val.match(/(?:v=|youtu\.be\/|embed\/|live\/)([a-zA-Z0-9_-]{11})/);
-      if (!match) { addLog('LINK YOUTUBE NON VALIDO', 'err'); return; }
-      const ytId = match[1];
-      document.getElementById('cctv-title').innerText = 'CUSTOM // LIVE FEED';
-      document.getElementById('cctv-meta').innerText = `YT ID: ${ytId} | CUSTOM HD STREAM`;
-      document.getElementById('cctv-iframe').src = `https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1&rel=0`;
-      document.getElementById('custom-cam-url').value = '';
-      addLog(`CUSTOM CCTV LOADED: ${ytId}`);
-    }
+    async function loadWebcams() {
+      if (!document.getElementById('toggle-cams').checked) return;
+      if (state.camAbort) state.camAbort.abort();
+      state.camAbort = new AbortController();
 
-    function initWebcams() {
-      const switcher = document.getElementById('cctv-switcher');
-      switcher.innerHTML = WEBCAMS.map(c => `<button class="cctv-chip" data-id="${c.id}">${c.id}: ${c.name.split(' // ')[0]}</button>`).join('');
-      switcher.querySelectorAll('.cctv-chip').forEach((btn, idx) => btn.addEventListener('click', () => openCctv(WEBCAMS[idx], true)));
+      const c = map.getCenter();
+      const radius = map.getZoom() > 8 ? 60 : (map.getZoom() > 6 ? 150 : 250);
 
-      const geojson = {
-        type: 'FeatureCollection',
-        features: WEBCAMS.map(c => ({
-          type: 'Feature',
-          geometry: { type: 'Point', coordinates: c.coords },
-          properties: { id: c.id }
-        }))
-      };
+      try {
+        const res = await fetch(`/api/cam?lat=${c.lat.toFixed(3)}&lon=${c.lng.toFixed(3)}&radius=${radius}`, { signal: state.camAbort.signal });
+        const json = await res.json();
 
-      map.addSource('webcams', { type: 'geojson', data: geojson });
-      map.addLayer({
-        id: 'cams-layer', type: 'symbol', source: 'webcams',
-        layout: { 'icon-image': 'cam-icon', 'icon-size': 0.82, 'icon-allow-overlap': true }
-      });
+        if (json.error === 'MISSING_KEY') {
+          document.getElementById('cam-count').innerText = 'AGGIUNGI WINDY_API_KEY SU VERCEL';
+          return;
+        }
 
-      map.on('click', 'cams-layer', e => {
-        const cam = WEBCAMS.find(c => c.id === e.features[0].properties.id);
-        if (cam) openCctv(cam, false);
-      });
-      map.on('mouseenter', 'cams-layer', () => map.getCanvas().style.cursor = 'pointer');
-      map.on('mouseleave', 'cams-layer', () => map.getCanvas().style.cursor = '');
+        state.webcams = json.webcams || [];
+        document.getElementById('cam-count').innerText = `${state.webcams.length} CAM ATTIVE NEL SETTORE`;
+
+        // Aggiorna la barra di cambio rapido nel modal CCTV
+        const switcher = document.getElementById('cctv-switcher');
+        switcher.innerHTML = state.webcams.slice(0, 20).map(w =>
+          `<button class="cctv-chip" data-id="${w.id}" title="${w.title}">${w.city || w.title}</button>`
+        ).join('');
+        switcher.querySelectorAll('.cctv-chip').forEach((btn, idx) => {
+          btn.addEventListener('click', () => openCctv(state.webcams[idx], true));
+        });
+
+        const geojson = {
+          type: 'FeatureCollection',
+          features: state.webcams.map(w => ({
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: [w.lon, w.lat] },
+            properties: { id: w.id }
+          }))
+        };
+
+        if (map.getSource('webcams')) {
+          map.getSource('webcams').setData(geojson);
+        } else {
+          map.addSource('webcams', { type: 'geojson', data: geojson });
+          map.addLayer({
+            id: 'cams-layer', type: 'symbol', source: 'webcams',
+            layout: { 'icon-image': 'cam-icon', 'icon-size': 0.78, 'icon-allow-overlap': true }
+          });
+          map.on('click', 'cams-layer', e => {
+            const cam = state.webcams.find(w => w.id === e.features[0].properties.id);
+            if (cam) openCctv(cam, false);
+          });
+          map.on('mouseenter', 'cams-layer', () => map.getCanvas().style.cursor = 'pointer');
+          map.on('mouseleave', 'cams-layer', () => map.getCanvas().style.cursor = '');
+        }
+      } catch (e) {
+        if (e.name !== 'AbortError') document.getElementById('cam-count').innerText = 'CCTV FEED STANDBY';
+      }
     }
 
     map.on('mousemove', e => {
@@ -786,14 +798,20 @@
 
     ['filter-air-type', 'filter-air-alt'].forEach(id => document.getElementById(id).addEventListener('change', renderFilteredAircraft));
     document.getElementById('filter-air-search').addEventListener('input', renderFilteredAircraft);
-    map.on('moveend', () => { clearTimeout(state.moveTimer); state.moveTimer = setTimeout(() => loadAircraft(true), 250); });
+    map.on('moveend', () => {
+      clearTimeout(state.moveTimer);
+      state.moveTimer = setTimeout(() => {
+        loadAircraft(true);
+        loadWebcams();
+      }, 300);
+    });
 
     const toggleLayer = (id, layers, cb) => document.getElementById(id).addEventListener('change', e => {
       const v = e.target.checked ? 'visible' : 'none';
       layers.forEach(l => { if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', v); });
       if (cb && e.target.checked) cb(true);
     });
-    toggleLayer('toggle-cams', ['cams-layer']);
+    toggleLayer('toggle-cams', ['cams-layer'], loadWebcams);
     toggleLayer('toggle-air', ['air-layer'], loadAircraft);
     toggleLayer('toggle-gdelt', ['gdelt-layer']);
     toggleLayer('toggle-iss', ['iss-layer', 'iss-trail-layer']);
@@ -812,9 +830,8 @@
         loadSvgIcon('cam-icon', camSvg)
       ]);
 
-      initWebcams();
-      addLog('AEGIS v2.9.1 AUTO-CCTV ONLINE');
-      loadAircraft(true); loadVerifiedNews(); loadGdeltMap(); loadISS(); loadEarthquakes(); loadNasaEvents();
+      addLog('AEGIS v3.0 WINDY CCTV NETWORK READY');
+      loadWebcams(); loadAircraft(true); loadVerifiedNews(); loadGdeltMap(); loadISS(); loadEarthquakes(); loadNasaEvents();
 
       setInterval(renderFilteredAircraft, 1000);
       setInterval(() => loadAircraft(false), 6000);
