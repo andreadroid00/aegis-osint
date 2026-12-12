@@ -122,4 +122,535 @@
     #news-list::-webkit-scrollbar-thumb { background: var(--border); }
 
     .news-card {
-      background: rgba(0, 240, 2
+      background: rgba(0, 240, 255, 0.04);
+      border-left: 2px solid var(--cyan);
+      border-top: 1px solid rgba(255,255,255,0.05);
+      border-right: 1px solid rgba(255,255,255,0.05);
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      padding: 8px 10px; transition: 0.2s; text-decoration: none; color: inherit; display: block;
+    }
+    .news-card:hover { background: rgba(0, 240, 255, 0.12); border-left-color: var(--green); }
+    .news-meta { display: flex; justify-content: space-between; font-size: 9px; color: var(--green); margin-bottom: 4px; font-weight: 600; }
+    .news-title { font-size: 11px; line-height: 1.4; color: #e2f1f8; font-weight: 600; }
+
+    /* TERMINAL LOG */
+    #terminal {
+      position: fixed; bottom: 12px; left: 12px; width: 300px; height: 140px;
+      padding: 10px 12px; z-index: 20; display: flex; flex-direction: column;
+    }
+    #log-feed {
+      flex: 1; overflow-y: auto; font-size: 9.5px; line-height: 1.45;
+      color: var(--green); margin-top: 6px; scrollbar-width: none;
+    }
+    #log-feed::-webkit-scrollbar { display: none; }
+    .log-entry { margin-bottom: 3px; opacity: 0.9; }
+    .log-time { color: var(--text-dim); margin-right: 5px; }
+    .log-warn { color: var(--amber); }
+    .log-err { color: var(--red); }
+
+    /* POPUP DOSSIER */
+    .maplibregl-popup-content {
+      background: rgba(4, 10, 18, 0.96) !important;
+      color: var(--text-main) !important;
+      border: 1px solid var(--cyan) !important;
+      border-radius: 0 !important;
+      padding: 12px 14px !important;
+      font-size: 11px; line-height: 1.5;
+      box-shadow: 0 0 20px rgba(0, 240, 255, 0.25) !important;
+      max-width: 300px; max-height: 260px; overflow-y: auto;
+    }
+    .maplibregl-popup-tip { border-top-color: var(--cyan) !important; }
+    .dossier-hdr { color: var(--cyan); font-weight: 700; border-bottom: 1px solid var(--border); padding-bottom: 4px; margin-bottom: 6px; letter-spacing: 1px; }
+    .dossier-row { display: flex; justify-content: space-between; gap: 12px; }
+    .dossier-k { color: var(--text-dim); }
+    .dossier-v { color: #fff; font-weight: 600; }
+    .gdelt-links a { color: var(--cyan); text-decoration: none; display: block; margin-top: 5px; border-bottom: 1px dashed rgba(0,240,255,0.2); padding-bottom: 3px; }
+    .gdelt-links a:hover { color: var(--green); }
+
+    @media (max-width: 900px) {
+      #intel-panel { display: none; }
+      #sidebar { width: calc(100% - 24px); max-height: 45vh; }
+      #terminal, .telemetry { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="scanlines"></div>
+  <div id="map"></div>
+
+  <!-- TOP HUD BAR -->
+  <div id="topbar" class="hud-panel">
+    <div class="brand">
+      <span class="brand-title">AEGIS // OSINT-CORE</span>
+      <span class="sys-tag">● LIVE 24/7</span>
+    </div>
+    <div class="telemetry">
+      <div class="tele-block">
+        <span class="tele-label">CURSOR COORDS</span>
+        <span class="tele-val" id="coords-display">38.5000° N, 14.5000° E</span>
+      </div>
+      <div class="tele-block">
+        <span class="tele-label">ZULU TIME (UTC)</span>
+        <span class="tele-val live" id="utc-clock">00:00:00 Z</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEFT CONTROL PANEL -->
+  <div id="sidebar" class="hud-panel">
+    <div class="section-hdr">
+      <span>DATA FEEDS</span>
+      <span style="color: var(--green);">ONLINE</span>
+    </div>
+
+    <div class="layer-card">
+      <div class="layer-meta">
+        <span class="layer-title"><span style="color: var(--magenta);">✦</span> CONFLICTS (GDELT 12H)</span>
+        <span class="layer-sub" id="gdelt-count">SYNCING...</span>
+      </div>
+      <label class="switch"><input type="checkbox" id="toggle-gdelt" checked><span class="slider"></span></label>
+    </div>
+
+    <div class="layer-card">
+      <div class="layer-meta">
+        <span class="layer-title"><span style="color: var(--green);">🛰</span> ORBITAL (ISS LIVE)</span>
+        <span class="layer-sub" id="iss-count">ACQUIRING TELEMETRY...</span>
+      </div>
+      <label class="switch"><input type="checkbox" id="toggle-iss" checked><span class="slider"></span></label>
+    </div>
+
+    <div class="layer-card">
+      <div class="layer-meta">
+        <span class="layer-title"><span style="color: var(--amber);">◉</span> SEISMIC (USGS)</span>
+        <span class="layer-sub" id="eq-count">ACQUIRING SIGNAL...</span>
+      </div>
+      <label class="switch"><input type="checkbox" id="toggle-eq" checked><span class="slider"></span></label>
+    </div>
+
+    <div class="layer-card">
+      <div class="layer-meta">
+        <span class="layer-title"><span style="color: var(--cyan);">▲</span> AIRSPACE (OPENSKY)</span>
+        <span class="layer-sub" id="air-count">SCANNING SECTOR...</span>
+      </div>
+      <label class="switch"><input type="checkbox" id="toggle-air" checked><span class="slider"></span></label>
+    </div>
+
+    <div class="layer-card">
+      <div class="layer-meta">
+        <span class="layer-title"><span style="color: var(--red);">❖</span> FIRES & HAZARDS (NASA)</span>
+        <span class="layer-sub" id="nasa-count">ACQUIRING SIGNAL...</span>
+      </div>
+      <label class="switch"><input type="checkbox" id="toggle-nasa" checked><span class="slider"></span></label>
+    </div>
+
+    <div class="section-hdr" style="margin-top: 4px;">
+      <span>SECTOR JUMP</span>
+    </div>
+    <div class="hotspots">
+      <button class="btn-tac" onclick="flyTo(14.5, 38.5, 4.5)">MEDITERRANEAN</button>
+      <button class="btn-tac" onclick="flyTo(31.5, 48.5, 5.2)">EAST EUROPE</button>
+      <button class="btn-tac" onclick="flyTo(44.0, 31.5, 4.8)">MIDDLE EAST</button>
+      <button class="btn-tac" onclick="flyTo(121.0, 23.8, 5.5)">TAIWAN STRAIT</button>
+      <button class="btn-tac" onclick="jumpToISS()">TRACK ISS</button>
+      <button class="btn-tac" onclick="flyTo(15.0, 25.0, 2.0)">GLOBAL</button>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL: VERIFIED BREAKING INTEL -->
+  <div id="intel-panel" class="hud-panel">
+    <div class="section-hdr">
+      <span>VERIFIED WIRE // LIVE</span>
+      <span style="color: var(--green);">FAST FEED</span>
+    </div>
+    <div class="filter-tabs">
+      <button class="btn-tac active" onclick="setNewsChannel('world', this)">WORLD</button>
+      <button class="btn-tac" onclick="setNewsChannel('cyber', this)">CYBER</button>
+      <button class="btn-tac" onclick="setNewsChannel('europe', this)">EUROPE</button>
+      <button class="btn-tac" onclick="setNewsChannel('italia', this)">ITALIA</button>
+    </div>
+    <div id="news-list">
+      <div style="font-size: 11px; color: var(--text-dim); text-align: center; margin-top: 20px;">DECRYPTING VERIFIED WIRE...</div>
+    </div>
+  </div>
+
+  <!-- LIVE INTEL TERMINAL -->
+  <div id="terminal" class="hud-panel">
+    <div class="section-hdr">
+      <span>SYS // INTEL LOG</span>
+      <span style="color: var(--text-dim);">v2.2</span>
+    </div>
+    <div id="log-feed"></div>
+  </div>
+
+  <script>
+    // FONTI VERIFICATE AD ALTA VELOCITÀ (RSS -> JSON istantaneo)
+    const NEWS_CHANNELS = {
+      world: [
+        { name: 'BBC WORLD', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
+        { name: 'AL JAZEERA', url: 'https://www.aljazeera.com/xml/rss/all.xml' }
+      ],
+      cyber: [
+        { name: 'THE HACKER NEWS', url: 'https://feeds.feedburner.com/TheHackersNews' },
+        { name: 'BLEEPINGCOMPUTER', url: 'https://www.bleepingcomputer.com/feed/' }
+      ],
+      europe: [
+        { name: 'FRANCE 24', url: 'https://www.france24.com/en/rss' },
+        { name: 'BBC EUROPE', url: 'https://feeds.bbci.co.uk/news/world/europe/rss.xml' }
+      ],
+      italia: [
+        { name: 'ANSA MONDO', url: 'https://www.ansa.it/sito/notizie/mondo/mondo_rss.xml' },
+        { name: 'ANSA CRONACA', url: 'https://www.ansa.it/sito/notizie/cronaca/cronaca_rss.xml' }
+      ]
+    };
+
+    let currentChannel = 'world';
+    let lastIssCoords = null;
+    const issTrail = [];
+
+    function addLog(msg, type = 'info') {
+      const feed = document.getElementById('log-feed');
+      const time = new Date().toISOString().substr(11, 8);
+      const cls = type === 'warn' ? 'log-warn' : type === 'err' ? 'log-err' : '';
+      const el = document.createElement('div');
+      el.className = `log-entry ${cls}`;
+      el.innerHTML = `<span class="log-time">[${time}]</span>${msg}`;
+      feed.prepend(el);
+      if (feed.children.length > 30) feed.lastChild.remove();
+    }
+
+    setInterval(() => {
+      document.getElementById('utc-clock').innerText = new Date().toISOString().substr(11, 8) + ' Z';
+    }, 1000);
+
+    const map = new maplibregl.Map({
+      container: 'map',
+      style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
+      center: [14.5, 38.5],
+      zoom: 4.2
+    });
+    map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
+
+    map.on('mousemove', (e) => {
+      const lat = e.lngLat.lat.toFixed(4), lng = e.lngLat.lng.toFixed(4);
+      document.getElementById('coords-display').innerText = `${Math.abs(lat)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lng)}° ${lng >= 0 ? 'E' : 'W'}`;
+    });
+
+    function flyTo(lng, lat, zoom) {
+      map.flyTo({ center: [lng, lat], zoom, speed: 1.4 });
+      addLog(`SECTOR JUMP -> ${lat.toFixed(1)}, ${lng.toFixed(1)}`);
+    }
+
+    function jumpToISS() {
+      if (lastIssCoords) {
+        map.flyTo({ center: lastIssCoords, zoom: 4.0, speed: 1.5 });
+        addLog('CAMERA LOCKED ON ISS ORBIT');
+      }
+    }
+
+    function setNewsChannel(channel, btn) {
+      currentChannel = channel;
+      document.querySelectorAll('.filter-tabs .btn-tac').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('news-list').innerHTML = '<div style="font-size:11px; color:var(--text-dim); text-align:center; margin-top:20px;">TUNING FREQUENCY...</div>';
+      loadVerifiedNews();
+    }
+
+    // 1. NOTIZIE ISTANTANEE VERIFICATE (BBC, AL JAZEERA, FRANCE24, ANSA, THN)
+    async function loadVerifiedNews() {
+      const feeds = NEWS_CHANNELS[currentChannel];
+      const list = document.getElementById('news-list');
+
+      try {
+        const requests = feeds.map(f =>
+          fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(f.url)}`)
+            .then(r => r.json())
+            .then(data => (data.items || []).map(item => ({ ...item, sourceName: f.name })))
+            .catch(() => [])
+        );
+
+        const results = await Promise.all(requests);
+        const allArticles = results.flat().sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate)).slice(0, 25);
+
+        list.innerHTML = '';
+        if (allArticles.length === 0) {
+          list.innerHTML = '<div style="font-size:11px; color:var(--amber); text-align:center;">FEED TEMPORARILY BUSY</div>';
+          return;
+        }
+
+        allArticles.forEach(art => {
+          const dt = art.pubDate ? art.pubDate.substr(11, 5) + ' UTC' : 'LIVE';
+          const card = document.createElement('a');
+          card.className = 'news-card';
+          card.href = art.link;
+          card.target = '_blank';
+          card.rel = 'noopener noreferrer';
+          card.innerHTML = `
+            <div class="news-meta">
+              <span>${art.sourceName}</span>
+              <span>${dt}</span>
+            </div>
+            <div class="news-title">${art.title}</div>
+          `;
+          list.appendChild(card);
+        });
+        addLog(`VERIFIED WIRE [${currentChannel.toUpperCase()}]: ${allArticles.length} REPORTS`);
+      } catch (e) {
+        addLog('NEWS WIRE ERROR', 'err');
+      }
+    }
+
+    // 2. GDELT CONFLICTS GEO (Ottimizzato 12h + max 120 punti)
+    async function loadGdeltMap() {
+      const q = encodeURIComponent('(conflict OR airstrike OR missile OR military OR attack)');
+      const url = `https://api.gdeltproject.org/api/v2/geo/geo?query=${q}&mode=PointData&format=GeoJSON&timespan=12h&maxpoints=120`;
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        const count = data.features ? data.features.length : 0;
+        document.getElementById('gdelt-count').innerText = `${count} ACTIVE HOTSPOTS`;
+
+        if (map.getSource('gdelt')) {
+          map.getSource('gdelt').setData(data);
+        } else {
+          map.addSource('gdelt', { type: 'geojson', data });
+          map.addLayer({
+            id: 'gdelt-layer', type: 'circle', source: 'gdelt',
+            paint: {
+              'circle-radius': ['interpolate', ['linear'], ['coalesce', ['get', 'count'], 1], 1, 5, 20, 15],
+              'circle-color': '#d946ef', 'circle-opacity': 0.72,
+              'circle-stroke-width': 1.5, 'circle-stroke-color': '#00f0ff'
+            }
+          });
+          map.on('click', 'gdelt-layer', (e) => {
+            const p = e.features[0].properties, c = e.features[0].geometry.coordinates.slice();
+            new maplibregl.Popup().setLngLat(c).setHTML(`
+              <div class="dossier-hdr">CONFLICT HOTSPOT // ${p.name || 'SECTOR'}</div>
+              <div class="gdelt-links">${p.html || 'No direct reports attached.'}</div>
+            `).addTo(map);
+          });
+          map.on('mouseenter', 'gdelt-layer', () => map.getCanvas().style.cursor = 'pointer');
+          map.on('mouseleave', 'gdelt-layer', () => map.getCanvas().style.cursor = '');
+        }
+        addLog(`GDELT 12H MAP SYNCED: ${count} ZONES`);
+      } catch (e) {
+        document.getElementById('gdelt-count').innerText = 'FEED STANDBY';
+      }
+    }
+
+    // 3. TRACCIAMENTO ORBITALE ISS LIVE
+    async function loadISS() {
+      try {
+        const res = await fetch('https://api.wheretheiss.at/v1/satellites/25544');
+        const d = await res.json();
+        const coords = [d.longitude, d.latitude];
+        lastIssCoords = coords;
+
+        // Evita linee trasversali se attraversa l'antimeridiano
+        if (issTrail.length > 0 && Math.abs(issTrail[issTrail.length - 1][0] - coords[0]) > 180) {
+          issTrail.length = 0;
+        }
+        issTrail.push(coords);
+        if (issTrail.length > 80) issTrail.shift();
+
+        document.getElementById('iss-count').innerText = `ALT ${Math.round(d.altitude)}km | ${Math.round(d.velocity)} km/h`;
+
+        const pointData = {
+          type: 'FeatureCollection',
+          features: [{
+            type: 'Feature', geometry: { type: 'Point', coordinates: coords },
+            properties: { alt: Math.round(d.altitude) + ' km', vel: Math.round(d.velocity) + ' km/h', vis: d.visibility.toUpperCase() }
+          }]
+        };
+        const lineData = {
+          type: 'Feature', geometry: { type: 'LineString', coordinates: issTrail }
+        };
+
+        if (map.getSource('iss-point')) {
+          map.getSource('iss-point').setData(pointData);
+          map.getSource('iss-trail').setData(lineData);
+        } else {
+          map.addSource('iss-trail', { type: 'geojson', data: lineData });
+          map.addLayer({
+            id: 'iss-trail-layer', type: 'line', source: 'iss-trail',
+            paint: { 'line-color': '#00ff66', 'line-width': 2, 'line-dasharray': [2, 2], 'line-opacity': 0.8 }
+          });
+
+          map.addSource('iss-point', { type: 'geojson', data: pointData });
+          map.addLayer({
+            id: 'iss-layer', type: 'circle', source: 'iss-point',
+            paint: { 'circle-radius': 7, 'circle-color': '#00ff66', 'circle-stroke-width': 2.5, 'circle-stroke-color': '#ffffff' }
+          });
+
+          map.on('click', 'iss-layer', (e) => {
+            const p = e.features[0].properties, c = e.features[0].geometry.coordinates.slice();
+            new maplibregl.Popup().setLngLat(c).setHTML(`
+              <div class="dossier-hdr">ORBITAL ASSET // ISS (ZARYA)</div>
+              <div class="dossier-row"><span class="dossier-k">ALTITUDE:</span><span class="dossier-v" style="color:#00ff66;">${p.alt}</span></div>
+              <div class="dossier-row"><span class="dossier-k">VELOCITY:</span><span class="dossier-v">${p.vel}</span></div>
+              <div class="dossier-row"><span class="dossier-k">STATUS:</span><span class="dossier-v">${p.vis}</span></div>
+            `).addTo(map);
+          });
+          map.on('mouseenter', 'iss-layer', () => map.getCanvas().style.cursor = 'pointer');
+          map.on('mouseleave', 'iss-layer', () => map.getCanvas().style.cursor = '');
+        }
+      } catch (e) { /* silenzioso */ }
+    }
+
+    // 4. TERREMOTI (USGS)
+    async function loadEarthquakes() {
+      try {
+        const res = await fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson');
+        const data = await res.json();
+        document.getElementById('eq-count').innerText = `${data.features.length} EVENTS TRACKED`;
+        if (map.getSource('earthquakes')) {
+          map.getSource('earthquakes').setData(data);
+        } else {
+          map.addSource('earthquakes', { type: 'geojson', data });
+          map.addLayer({
+            id: 'eq-layer', type: 'circle', source: 'earthquakes',
+            paint: {
+              'circle-radius': ['interpolate', ['linear'], ['get', 'mag'], 2.5, 4, 7.0, 20],
+              'circle-color': ['interpolate', ['linear'], ['get', 'mag'], 2.5, '#ffb800', 5.0, '#ff2a4b'],
+              'circle-opacity': 0.65, 'circle-stroke-width': 1, 'circle-stroke-color': '#fff'
+            }
+          });
+          map.on('click', 'eq-layer', (e) => {
+            const p = e.features[0].properties, c = e.features[0].geometry.coordinates.slice();
+            new maplibregl.Popup().setLngLat(c).setHTML(`
+              <div class="dossier-hdr">SEISMIC EVENT // USGS</div>
+              <div class="dossier-row"><span class="dossier-k">MAGNITUDE:</span><span class="dossier-v" style="color:#ff2a4b;">M ${p.mag}</span></div>
+              <div class="dossier-row"><span class="dossier-k">LOCATION:</span><span class="dossier-v">${p.place}</span></div>
+              <div class="dossier-row"><span class="dossier-k">TIME UTC:</span><span class="dossier-v">${new Date(p.time).toISOString().substr(0,19).replace('T',' ')}</span></div>
+            `).addTo(map);
+          });
+          map.on('mouseenter', 'eq-layer', () => map.getCanvas().style.cursor = 'pointer');
+          map.on('mouseleave', 'eq-layer', () => map.getCanvas().style.cursor = '');
+        }
+      } catch (e) { addLog('USGS FEED ERROR', 'err'); }
+    }
+
+    // 5. INCENDI E DISASTRI (NASA EONET)
+    async function loadNasaEvents() {
+      try {
+        const res = await fetch('https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=100');
+        const json = await res.json();
+        const features = [];
+        json.events.forEach(ev => {
+          const geom = ev.geometry[ev.geometry.length - 1];
+          if (geom && geom.type === 'Point') {
+            features.push({ type: 'Feature', geometry: geom, properties: { title: ev.title, category: ev.categories[0]?.title || 'Hazard', date: geom.date } });
+          }
+        });
+        const geojson = { type: 'FeatureCollection', features };
+        document.getElementById('nasa-count').innerText = `${features.length} ACTIVE HAZARDS`;
+        if (map.getSource('nasa')) {
+          map.getSource('nasa').setData(geojson);
+        } else {
+          map.addSource('nasa', { type: 'geojson', data: geojson });
+          map.addLayer({
+            id: 'nasa-layer', type: 'circle', source: 'nasa',
+            paint: { 'circle-radius': 6, 'circle-color': '#ff2a4b', 'circle-opacity': 0.85, 'circle-stroke-width': 2, 'circle-stroke-color': '#ffb800' }
+          });
+          map.on('click', 'nasa-layer', (e) => {
+            const p = e.features[0].properties, c = e.features[0].geometry.coordinates.slice();
+            new maplibregl.Popup().setLngLat(c).setHTML(`
+              <div class="dossier-hdr">NASA EONET // ${p.category.toUpperCase()}</div>
+              <div style="margin-bottom:6px; color:#fff;">${p.title}</div>
+              <div class="dossier-row"><span class="dossier-k">DETECTED:</span><span class="dossier-v">${p.date.substr(0,10)}</span></div>
+            `).addTo(map);
+          });
+          map.on('mouseenter', 'nasa-layer', () => map.getCanvas().style.cursor = 'pointer');
+          map.on('mouseleave', 'nasa-layer', () => map.getCanvas().style.cursor = '');
+        }
+      } catch (e) { addLog('NASA EONET ERROR', 'err'); }
+    }
+
+    // 6. AEREI LIVE (OPENSKY)
+    async function loadAircraft() {
+      if (!document.getElementById('toggle-air').checked) return;
+      if (map.getZoom() < 4) { document.getElementById('air-count').innerText = 'ZOOM IN FOR RADAR'; return; }
+      const b = map.getBounds();
+      const url = `https://opensky-network.org/api/states/all?lamin=${b.getSouth().toFixed(2)}&lomin=${b.getWest().toFixed(2)}&lamax=${b.getNorth().toFixed(2)}&lomax=${b.getEast().toFixed(2)}`;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Limit');
+        const json = await res.json();
+        const geojson = {
+          type: 'FeatureCollection',
+          features: (json.states || []).filter(s => s[5] && s[6]).map(s => ({
+            type: 'Feature', geometry: { type: 'Point', coordinates: [s[5], s[6]] },
+            properties: {
+              callsign: (s[1] || 'UNKNOWN').trim(), country: s[2],
+              alt: s[7] ? Math.round(s[7]) + ' m' : 'GND',
+              vel: s[9] ? Math.round(s[9] * 3.6) + ' km/h' : '0 km/h',
+              hdg: s[10] ? Math.round(s[10]) + '°' : 'N/A'
+            }
+          }))
+        };
+        document.getElementById('air-count').innerText = `${geojson.features.length} CONTACTS`;
+        if (map.getSource('aircraft')) {
+          map.getSource('aircraft').setData(geojson);
+        } else {
+          map.addSource('aircraft', { type: 'geojson', data: geojson });
+          map.addLayer({
+            id: 'air-layer', type: 'circle', source: 'aircraft',
+            paint: { 'circle-radius': 3.5, 'circle-color': '#00f0ff', 'circle-stroke-width': 1, 'circle-stroke-color': '#03070c' }
+          });
+          map.on('click', 'air-layer', (e) => {
+            const p = e.features[0].properties, c = e.features[0].geometry.coordinates.slice();
+            new maplibregl.Popup().setLngLat(c).setHTML(`
+              <div class="dossier-hdr">AIR CONTACT // ${p.callsign}</div>
+              <div class="dossier-row"><span class="dossier-k">ORIGIN:</span><span class="dossier-v">${p.country}</span></div>
+              <div class="dossier-row"><span class="dossier-k">ALTITUDE:</span><span class="dossier-v">${p.alt}</span></div>
+              <div class="dossier-row"><span class="dossier-k">SPEED:</span><span class="dossier-v">${p.vel}</span></div>
+              <div class="dossier-row"><span class="dossier-k">HEADING:</span><span class="dossier-v">${p.hdg}</span></div>
+            `).addTo(map);
+          });
+          map.on('mouseenter', 'air-layer', () => map.getCanvas().style.cursor = 'pointer');
+          map.on('mouseleave', 'air-layer', () => map.getCanvas().style.cursor = '');
+        }
+      } catch (e) { document.getElementById('air-count').innerText = 'COOLDOWN (API LIMIT)'; }
+    }
+
+    // Boot
+    map.on('load', () => {
+      addLog('AEGIS v2.2 BOOT COMPLETE');
+      loadVerifiedNews();
+      loadGdeltMap();
+      loadISS();
+      loadEarthquakes();
+      loadNasaEvents();
+      loadAircraft();
+
+      setInterval(loadVerifiedNews, 120000); // News ogni 2 min
+      setInterval(loadGdeltMap, 300000);     // GDELT ogni 5 min
+      setInterval(loadISS, 5000);            // ISS ogni 5 sec
+      setInterval(loadEarthquakes, 60000);
+      setInterval(loadNasaEvents, 300000);
+      setInterval(loadAircraft, 15000);
+    });
+
+    map.on('moveend', () => loadAircraft());
+
+    // Toggle Interruttori
+    document.getElementById('toggle-gdelt').addEventListener('change', e => {
+      if (map.getLayer('gdelt-layer')) map.setLayoutProperty('gdelt-layer', 'visibility', e.target.checked ? 'visible' : 'none');
+    });
+    document.getElementById('toggle-iss').addEventListener('change', e => {
+      const v = e.target.checked ? 'visible' : 'none';
+      if (map.getLayer('iss-layer')) map.setLayoutProperty('iss-layer', 'visibility', v);
+      if (map.getLayer('iss-trail-layer')) map.setLayoutProperty('iss-trail-layer', 'visibility', v);
+    });
+    document.getElementById('toggle-eq').addEventListener('change', e => {
+      if (map.getLayer('eq-layer')) map.setLayoutProperty('eq-layer', 'visibility', e.target.checked ? 'visible' : 'none');
+    });
+    document.getElementById('toggle-nasa').addEventListener('change', e => {
+      if (map.getLayer('nasa-layer')) map.setLayoutProperty('nasa-layer', 'visibility', e.target.checked ? 'visible' : 'none');
+    });
+    document.getElementById('toggle-air').addEventListener('change', e => {
+      if (map.getLayer('air-layer')) map.setLayoutProperty('air-layer', 'visibility', e.target.checked ? 'visible' : 'none');
+      if (e.target.checked) loadAircraft();
+    });
+  </script>
+</body>
+</html>
