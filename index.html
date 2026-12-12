@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AEGIS // GLOBAL OSINT COMMAND v2.7</title>
+  <title>AEGIS // GLOBAL OSINT COMMAND v2.8</title>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg-dark: #03070c;
-      --panel-bg: rgba(5, 12, 20, 0.90);
+      --panel-bg: rgba(5, 12, 20, 0.92);
       --cyan: #00f0ff;
       --green: #00ff66;
       --red: #ff2a4b;
@@ -18,7 +18,7 @@
       --magenta: #d946ef;
       --border: rgba(0, 240, 255, 0.25);
       --text-main: #d8f3ff;
-      --text-dim: #5c7a8a;
+      --text-dim: #6b8a9c;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'JetBrains Mono', monospace; }
@@ -28,12 +28,12 @@
     .scanlines {
       position: fixed; inset: 0; pointer-events: none; z-index: 99;
       background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.16) 50%);
-      background-size: 100% 4px; opacity: 0.3;
+      background-size: 100% 4px; opacity: 0.28;
     }
 
     .hud-panel {
       background: var(--panel-bg); border: 1px solid var(--border);
-      backdrop-filter: blur(10px);
+      backdrop-filter: blur(12px);
       box-shadow: 0 0 25px rgba(0, 240, 255, 0.08), inset 0 0 15px rgba(0, 240, 255, 0.03);
       position: relative;
       transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
@@ -45,112 +45,126 @@
     .hud-panel::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
     .hud-panel::after { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
 
-    /* Classi per nascondere le barre lateralmente */
-    .hidden-left { transform: translateX(-340px); opacity: 0; pointer-events: none; }
-    .hidden-right { transform: translateX(360px); opacity: 0; pointer-events: none; }
+    .hidden-left { transform: translateX(-380px); opacity: 0; pointer-events: none; }
+    .hidden-right { transform: translateX(450px); opacity: 0; pointer-events: none; }
 
     /* TOP BAR */
     #topbar {
       position: fixed; top: 12px; left: 12px; right: 12px; height: 46px;
       display: flex; align-items: center; justify-content: space-between;
-      padding: 0 16px; z-index: 30; gap: 12px;
+      padding: 0 18px; z-index: 30;
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .brand-title { font-family: 'Share Tech Mono', monospace; font-size: 17px; letter-spacing: 3px; color: var(--cyan); text-shadow: 0 0 10px rgba(0,240,255,0.6); }
-    .sys-tag { font-size: 9.5px; padding: 2px 6px; border: 1px solid var(--green); color: var(--green); letter-spacing: 1px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-title { font-family: 'Share Tech Mono', monospace; font-size: 18px; letter-spacing: 3px; color: var(--cyan); text-shadow: 0 0 10px rgba(0,240,255,0.6); }
+    .sys-tag { font-size: 10px; padding: 2px 6px; border: 1px solid var(--green); color: var(--green); letter-spacing: 1px; }
 
-    /* Pulsanti Toggle Barre nel Topbar */
-    .hud-controls { display: flex; align-items: center; gap: 6px; }
-    .btn-hud {
-      background: rgba(0, 240, 255, 0.06); border: 1px solid var(--border);
-      color: var(--text-dim); font-size: 10px; padding: 5px 10px; cursor: pointer;
-      letter-spacing: 1px; transition: 0.2s; font-weight: 600;
-    }
-    .btn-hud:hover { border-color: var(--cyan); color: var(--text-main); }
-    .btn-hud.active { background: rgba(0, 240, 255, 0.18); border-color: var(--cyan); color: var(--cyan); box-shadow: 0 0 10px rgba(0,240,255,0.25); }
-
-    .telemetry { display: flex; align-items: center; gap: 20px; font-size: 12px; }
+    .telemetry { display: flex; align-items: center; gap: 24px; font-size: 12px; font-variant-numeric: tabular-nums; }
     .tele-block { display: flex; flex-direction: column; align-items: flex-end; }
     .tele-label { font-size: 9px; color: var(--text-dim); letter-spacing: 1px; }
     .tele-val { color: var(--cyan); font-weight: 600; }
-    .tele-val.live { color: var(--green); }
+    #coords-display { min-width: 195px; text-align: right; }
+    .tele-val.live { color: var(--green); min-width: 85px; text-align: right; }
 
-    /* LEFT SIDEBAR */
-    #sidebar {
-      position: fixed; top: 70px; left: 12px; width: 310px;
-      padding: 12px; z-index: 20; display: flex; flex-direction: column; gap: 7px;
-      max-height: calc(100vh - 225px); overflow-y: auto;
+    /* PULSANTI TOGGLE ANCORATI SOPRA LE TENDINE */
+    .drawer-toggle {
+      position: fixed; top: 68px; height: 30px; z-index: 25;
+      background: rgba(5, 14, 24, 0.94); border: 1px solid var(--cyan);
+      color: var(--cyan); font-size: 10.5px; font-weight: 700; letter-spacing: 1.5px;
+      padding: 0 12px; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; backdrop-filter: blur(8px); transition: 0.2s;
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.15);
     }
-    #sidebar::-webkit-scrollbar, #news-list::-webkit-scrollbar { width: 3px; }
+    .drawer-toggle:hover { background: var(--cyan); color: #000; box-shadow: 0 0 16px var(--cyan); }
+    #btn-toggle-left { left: 12px; width: 350px; }
+    #btn-toggle-right { right: 12px; width: 420px; }
+    .drawer-toggle.collapsed { width: auto !important; border-color: var(--border); color: var(--text-main); }
+
+    /* LEFT SIDEBAR (PIÙ GRANDE: 350px) */
+    #sidebar {
+      position: fixed; top: 104px; left: 12px; width: 350px;
+      padding: 14px; z-index: 20; display: flex; flex-direction: column; gap: 8px;
+      max-height: calc(100vh - 255px); overflow-y: auto;
+    }
+    #sidebar::-webkit-scrollbar, #news-list::-webkit-scrollbar { width: 4px; }
     #sidebar::-webkit-scrollbar-thumb, #news-list::-webkit-scrollbar-thumb { background: var(--border); }
 
     .section-hdr {
-      font-size: 10.5px; color: var(--cyan); letter-spacing: 2px;
+      font-size: 11px; color: var(--cyan); letter-spacing: 2px;
       border-bottom: 1px solid var(--border); padding-bottom: 5px;
       display: flex; justify-content: space-between; align-items: center;
     }
 
     .layer-card {
-      display: flex; flex-direction: column; gap: 6px;
-      padding: 7px 10px; background: rgba(0, 240, 255, 0.04);
-      border: 1px solid rgba(0, 240, 255, 0.12); transition: 0.2s;
+      display: flex; flex-direction: column; gap: 7px;
+      padding: 9px 11px; background: rgba(0, 240, 255, 0.04);
+      border: 1px solid rgba(0, 240, 255, 0.14); transition: 0.2s;
     }
-    .layer-card:hover { border-color: var(--cyan); background: rgba(0, 240, 255, 0.07); }
+    .layer-card:hover { border-color: var(--cyan); background: rgba(0, 240, 255, 0.08); }
     .layer-row { display: flex; align-items: center; justify-content: space-between; width: 100%; }
     .layer-meta { display: flex; flex-direction: column; gap: 2px; }
-    .layer-title { font-size: 11px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
-    .layer-sub { font-size: 9px; color: var(--text-dim); }
+    .layer-title { font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .layer-sub { font-size: 9.5px; color: var(--text-dim); }
 
     /* AIRSPACE FILTERS */
     .air-filters {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 5px;
-      padding-top: 6px; border-top: 1px dashed rgba(0, 240, 255, 0.18);
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      padding-top: 7px; border-top: 1px dashed rgba(0, 240, 255, 0.2);
     }
     .tac-select, .tac-input {
       background: #06101c; color: var(--cyan); border: 1px solid rgba(0, 240, 255, 0.3);
-      font-size: 9.5px; padding: 4px 6px; outline: none; width: 100%;
+      font-size: 10px; padding: 5px 7px; outline: none; width: 100%;
     }
     .tac-select:focus, .tac-input:focus { border-color: var(--green); box-shadow: 0 0 6px rgba(0,255,102,0.3); }
     .tac-input { grid-column: span 2; color: #fff; }
     .tac-input::placeholder { color: var(--text-dim); }
 
-    .switch { position: relative; display: inline-block; width: 34px; height: 18px; flex-shrink: 0; }
+    .switch { position: relative; display: inline-block; width: 36px; height: 19px; flex-shrink: 0; }
     .switch input { opacity: 0; width: 0; height: 0; }
     .slider { position: absolute; cursor: pointer; inset: 0; background: #0d1b2a; border: 1px solid var(--text-dim); transition: .2s; }
-    .slider:before { position: absolute; content: ""; height: 10px; width: 10px; left: 3px; bottom: 3px; background: var(--text-dim); transition: .2s; }
+    .slider:before { position: absolute; content: ""; height: 11px; width: 11px; left: 3px; bottom: 3px; background: var(--text-dim); transition: .2s; }
     input:checked + .slider { border-color: var(--cyan); box-shadow: 0 0 8px rgba(0,240,255,0.4); }
-    input:checked + .slider:before { transform: translateX(16px); background: var(--cyan); }
+    input:checked + .slider:before { transform: translateX(17px); background: var(--cyan); }
 
-    .hotspots { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .hotspots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .btn-tac {
       background: rgba(0, 240, 255, 0.06); border: 1px solid var(--border);
-      color: var(--text-main); font-size: 9px; padding: 6px; cursor: pointer;
+      color: var(--text-main); font-size: 9.5px; padding: 7px; cursor: pointer;
       letter-spacing: 1px; transition: 0.2s; text-transform: uppercase;
     }
     .btn-tac:hover, .btn-tac.active { background: var(--cyan); color: #000; font-weight: 700; box-shadow: 0 0 10px var(--cyan); }
 
-    /* RIGHT SIDEBAR */
+    /* RIGHT SIDEBAR: NOTIZIE POTENZIATE (PIÙ GRANDE: 420px) */
     #intel-panel {
-      position: fixed; top: 70px; right: 12px; bottom: 50px; width: 335px;
-      padding: 12px; z-index: 20; display: flex; flex-direction: column; gap: 8px;
+      position: fixed; top: 104px; right: 12px; bottom: 16px; width: 420px;
+      padding: 14px; z-index: 20; display: flex; flex-direction: column; gap: 10px;
     }
-    .filter-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-    #news-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; padding-right: 4px; }
+    .filter-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+    #news-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
+
     .news-card {
-      background: rgba(0, 240, 255, 0.04); border: 1px solid rgba(255,255,255,0.05);
-      border-left: 2px solid var(--cyan); padding: 8px 10px; transition: 0.2s;
-      text-decoration: none; color: inherit; display: block;
+      background: rgba(8, 18, 30, 0.85); border: 1px solid rgba(0, 240, 255, 0.14);
+      border-left: 3px solid var(--cyan); padding: 10px; transition: 0.2s;
+      text-decoration: none; color: inherit; display: flex; gap: 12px; align-items: flex-start;
     }
-    .news-card:hover { background: rgba(0, 240, 255, 0.12); border-left-color: var(--green); }
-    .news-meta { display: flex; justify-content: space-between; font-size: 9px; color: var(--green); margin-bottom: 3px; font-weight: 600; }
-    .news-title { font-size: 11px; line-height: 1.35; color: #e2f1f8; font-weight: 600; }
+    .news-card:hover { background: rgba(0, 240, 255, 0.1); border-color: var(--cyan); border-left-color: var(--green); }
+    .news-thumb {
+      width: 96px; height: 74px; object-fit: cover; flex-shrink: 0;
+      border: 1px solid rgba(0, 240, 255, 0.3); background: #06101c;
+    }
+    .news-body { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+    .news-meta { display: flex; justify-content: space-between; font-size: 9.5px; color: var(--green); font-weight: 700; letter-spacing: 0.5px; }
+    .news-title { font-size: 12px; line-height: 1.35; color: #f0f9ff; font-weight: 700; }
+    .news-desc {
+      font-size: 10px; line-height: 1.4; color: #94b2c4;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
 
     /* TERMINAL LOG */
     #terminal {
-      position: fixed; bottom: 12px; left: 12px; width: 310px; height: 130px;
-      padding: 9px 12px; z-index: 20; display: flex; flex-direction: column;
+      position: fixed; bottom: 12px; left: 12px; width: 350px; height: 130px;
+      padding: 10px 12px; z-index: 20; display: flex; flex-direction: column;
     }
-    #log-feed { flex: 1; overflow-y: auto; font-size: 9px; line-height: 1.45; color: var(--green); margin-top: 5px; scrollbar-width: none; }
+    #log-feed { flex: 1; overflow-y: auto; font-size: 9.5px; line-height: 1.45; color: var(--green); margin-top: 5px; scrollbar-width: none; }
     #log-feed::-webkit-scrollbar { display: none; }
     .log-entry { margin-bottom: 2px; opacity: 0.9; }
     .log-time { color: var(--text-dim); margin-right: 5px; }
@@ -163,7 +177,7 @@
       border: 1px solid var(--cyan) !important; border-radius: 0 !important;
       padding: 10px 12px !important; font-size: 11px; line-height: 1.45;
       box-shadow: 0 0 20px rgba(0, 240, 255, 0.25) !important;
-      max-width: 290px; max-height: 250px; overflow-y: auto;
+      max-width: 300px; max-height: 260px; overflow-y: auto;
     }
     .maplibregl-popup-tip { border-top-color: var(--cyan) !important; }
     .dossier-hdr { color: var(--cyan); font-weight: 700; border-bottom: 1px solid var(--border); padding-bottom: 4px; margin-bottom: 6px; }
@@ -174,7 +188,8 @@
 
     @media (max-width: 900px) {
       .telemetry, .sys-tag { display: none; }
-      #sidebar, #intel-panel { width: calc(100% - 24px); max-height: 60vh; }
+      #btn-toggle-left, #btn-toggle-right { width: auto; }
+      #sidebar, #intel-panel { width: calc(100% - 24px); max-height: 62vh; }
       #terminal { display: none; }
     }
   </style>
@@ -186,15 +201,9 @@
   <!-- TOP HUD -->
   <div id="topbar" class="hud-panel">
     <div class="brand">
-      <span class="brand-title">AEGIS // OSINT</span>
+      <span class="brand-title">AEGIS // OSINT-CORE</span>
       <span class="sys-tag">● LIVE 24/7</span>
     </div>
-
-    <div class="hud-controls">
-      <button id="btn-toggle-left" class="btn-hud active" onclick="toggleLeftPanel()">◧ FEEDS</button>
-      <button id="btn-toggle-right" class="btn-hud active" onclick="toggleRightPanel()">◨ INTEL</button>
-    </div>
-
     <div class="telemetry">
       <div class="tele-block">
         <span class="tele-label">CURSOR COORDS</span>
@@ -207,10 +216,19 @@
     </div>
   </div>
 
+  <!-- PULSANTI TOGGLE ANCORATI SOPRA LE RISPETTIVE BARRE -->
+  <button id="btn-toggle-left" class="drawer-toggle" onclick="toggleLeftPanel()">
+    <span>◧ DATA FEEDS & RADAR</span>
+    <span id="icon-left">▼ HIDE</span>
+  </button>
+
+  <button id="btn-toggle-right" class="drawer-toggle" onclick="toggleRightPanel()">
+    <span>◨ BREAKING INTEL WIRE</span>
+    <span id="icon-right">▼ HIDE</span>
+  </button>
+
   <!-- LEFT PANEL -->
   <div id="sidebar" class="hud-panel">
-    <div class="section-hdr"><span>DATA FEEDS</span><span style="color: var(--green);">ONLINE</span></div>
-
     <div class="layer-card">
       <div class="layer-row">
         <div class="layer-meta">
@@ -289,7 +307,6 @@
 
   <!-- RIGHT PANEL -->
   <div id="intel-panel" class="hud-panel">
-    <div class="section-hdr"><span>VERIFIED WIRE // LIVE</span><span style="color: var(--green);">MULTI-SRC</span></div>
     <div class="filter-tabs">
       <button class="btn-tac active" onclick="setNewsChannel('world', this)">WORLD</button>
       <button class="btn-tac" onclick="setNewsChannel('cyber', this)">CYBER</button>
@@ -301,12 +318,11 @@
 
   <!-- TERMINAL -->
   <div id="terminal" class="hud-panel">
-    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v2.7</span></div>
+    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v2.8</span></div>
     <div id="log-feed"></div>
   </div>
 
   <script>
-    // FONTI VERIFICATE AMPLIATE
     const NEWS_CHANNELS = {
       world: [
         { name: 'BBC WORLD', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
@@ -339,21 +355,24 @@
       airAbort: null, moveTimer: null, airLoading: false
     };
 
-    // TOGGLE VISIBILITÀ PANNELLI LATERALI
     function toggleLeftPanel() {
       const sb = document.getElementById('sidebar');
       const term = document.getElementById('terminal');
       const btn = document.getElementById('btn-toggle-left');
+      const icon = document.getElementById('icon-left');
       const isHidden = sb.classList.toggle('hidden-left');
       term.classList.toggle('hidden-left', isHidden);
-      btn.classList.toggle('active', !isHidden);
+      btn.classList.toggle('collapsed', isHidden);
+      icon.innerText = isHidden ? '▶ SHOW' : '▼ HIDE';
     }
 
     function toggleRightPanel() {
       const ip = document.getElementById('intel-panel');
       const btn = document.getElementById('btn-toggle-right');
+      const icon = document.getElementById('icon-right');
       const isHidden = ip.classList.toggle('hidden-right');
-      btn.classList.toggle('active', !isHidden);
+      btn.classList.toggle('collapsed', isHidden);
+      icon.innerText = isHidden ? '◀ SHOW' : '▼ HIDE';
     }
 
     function addLog(msg, type = 'info') {
@@ -387,7 +406,7 @@
 
     map.on('mousemove', e => {
       const lat = e.lngLat.lat.toFixed(4), lng = e.lngLat.lng.toFixed(4);
-      document.getElementById('coords-display').innerText = `${Math.abs(lat)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lng)}° ${lng >= 0 ? 'E' : 'W'}`;
+      document.getElementById('coords-display').innerText = `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lng).toFixed(4)}° ${lng >= 0 ? 'E' : 'W'}`;
     });
 
     function flyTo(lng, lat, zoom) { map.flyTo({ center: [lng, lat], zoom, speed: 1.5 }); addLog(`JUMP -> ${lat.toFixed(1)}, ${lng.toFixed(1)}`); }
@@ -403,7 +422,6 @@
     // 1. AIRSPACE
     function renderFilteredAircraft() {
       if (!map.getSource('aircraft') || !document.getElementById('toggle-air').checked) return;
-
       const typeF = document.getElementById('filter-air-type').value;
       const altF = document.getElementById('filter-air-alt').value;
       const q = document.getElementById('filter-air-search').value.trim().toUpperCase();
@@ -510,27 +528,51 @@
       map.on('mouseleave', layerId, () => map.getCanvas().style.cursor = '');
     }
 
-    // 2. VERIFIED NEWS (Multi-Fonte)
+    // 2. VERIFIED NEWS (Con Foto + Riassunto)
+    function extractImg(item) {
+      if (item.thumbnail && item.thumbnail.startsWith('http')) return item.thumbnail;
+      if (item.enclosure && item.enclosure.link && item.enclosure.link.startsWith('http')) return item.enclosure.link;
+      const m = (item.description || '').match(/<img[^>]+src=["']([^"']+)["']/i);
+      return m ? m[1] : null;
+    }
+
+    function cleanText(html) {
+      return (html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+
     async function loadVerifiedNews() {
       const list = document.getElementById('news-list');
-      list.innerHTML = '<div style="font-size:10px; color:var(--text-dim); text-align:center; margin-top:15px;">SYNCING WIRE...</div>';
+      list.innerHTML = '<div style="font-size:10px; color:var(--text-dim); text-align:center; margin-top:20px;">DECRYPTING VERIFIED WIRE...</div>';
       try {
         const res = await Promise.all(NEWS_CHANNELS[state.channel].map(f =>
           fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(f.url)}`)
             .then(r => r.json()).then(d => (d.items || []).map(i => ({ ...i, src: f.name }))).catch(() => [])
         ));
         const items = res.flat().sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate)).slice(0, 30);
-        list.innerHTML = items.map(a => `
-          <a class="news-card" href="${a.link}" target="_blank" rel="noopener noreferrer">
-            <div class="news-meta"><span>${a.src}</span><span>${a.pubDate ? a.pubDate.substr(11, 5) + ' UTC' : 'LIVE'}</span></div>
-            <div class="news-title">${a.title}</div>
-          </a>
-        `).join('') || '<div style="font-size:10px; color:var(--amber); text-align:center;">FEED BUSY</div>';
-        addLog(`WIRE [${state.channel.toUpperCase()}]: ${items.length} REPORTS`);
+
+        list.innerHTML = items.map(a => {
+          const imgUrl = extractImg(a);
+          const snippet = cleanText(a.description);
+          const thumbHtml = imgUrl ? `<img class="news-thumb" src="${imgUrl}" loading="lazy" onerror="this.style.display='none'" />` : '';
+          return `
+            <a class="news-card" href="${a.link}" target="_blank" rel="noopener noreferrer">
+              ${thumbHtml}
+              <div class="news-body">
+                <div class="news-meta">
+                  <span>${a.src}</span>
+                  <span>${a.pubDate ? a.pubDate.substr(11, 5) + ' UTC' : 'LIVE'}</span>
+                </div>
+                <div class="news-title">${a.title}</div>
+                ${snippet ? `<div class="news-desc">${snippet}</div>` : ''}
+              </div>
+            </a>
+          `;
+        }).join('') || '<div style="font-size:10px; color:var(--amber); text-align:center;">FEED BUSY</div>';
+        addLog(`WIRE [${state.channel.toUpperCase()}]: ${items.length} DOSSIERS`);
       } catch { addLog('WIRE ERROR', 'err'); }
     }
 
-    // 3. CONFLICTS (Via /api/conflicts)
+    // 3. CONFLICTS
     async function loadGdeltMap() {
       try {
         const res = await fetch('/api/conflicts');
@@ -624,7 +666,6 @@
     toggleLayer('toggle-eq', ['eq-layer']);
     toggleLayer('toggle-nasa', ['nasa-layer']);
 
-    // Su mobile parte con i pannelli chiusi per mostrare subito la mappa
     if (window.innerWidth <= 900) {
       toggleLeftPanel();
       toggleRightPanel();
@@ -635,7 +676,7 @@
         loadPlaneIcon('plane-civ', '#00f0ff'),
         loadPlaneIcon('plane-mil', '#ff2a4b')
       ]);
-      addLog('AEGIS v2.7 HUD & MULTI-WIRE READY');
+      addLog('AEGIS v2.8 HUD & RICH WIRE READY');
       loadAircraft(true); loadVerifiedNews(); loadGdeltMap(); loadISS(); loadEarthquakes(); loadNasaEvents();
 
       setInterval(renderFilteredAircraft, 1000);
