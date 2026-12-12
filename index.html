@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AEGIS // GLOBAL OSINT COMMAND v2.6</title>
+  <title>AEGIS // GLOBAL OSINT COMMAND v2.7</title>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -36,6 +36,7 @@
       backdrop-filter: blur(10px);
       box-shadow: 0 0 25px rgba(0, 240, 255, 0.08), inset 0 0 15px rgba(0, 240, 255, 0.03);
       position: relative;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
     }
     .hud-panel::before, .hud-panel::after {
       content: ''; position: absolute; width: 8px; height: 8px;
@@ -44,16 +45,31 @@
     .hud-panel::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
     .hud-panel::after { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
 
+    /* Classi per nascondere le barre lateralmente */
+    .hidden-left { transform: translateX(-340px); opacity: 0; pointer-events: none; }
+    .hidden-right { transform: translateX(360px); opacity: 0; pointer-events: none; }
+
     /* TOP BAR */
     #topbar {
       position: fixed; top: 12px; left: 12px; right: 12px; height: 46px;
       display: flex; align-items: center; justify-content: space-between;
-      padding: 0 18px; z-index: 20;
+      padding: 0 16px; z-index: 30; gap: 12px;
     }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-title { font-family: 'Share Tech Mono', monospace; font-size: 18px; letter-spacing: 3px; color: var(--cyan); text-shadow: 0 0 10px rgba(0,240,255,0.6); }
-    .sys-tag { font-size: 10px; padding: 2px 6px; border: 1px solid var(--green); color: var(--green); letter-spacing: 1px; }
-    .telemetry { display: flex; align-items: center; gap: 24px; font-size: 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-title { font-family: 'Share Tech Mono', monospace; font-size: 17px; letter-spacing: 3px; color: var(--cyan); text-shadow: 0 0 10px rgba(0,240,255,0.6); }
+    .sys-tag { font-size: 9.5px; padding: 2px 6px; border: 1px solid var(--green); color: var(--green); letter-spacing: 1px; }
+
+    /* Pulsanti Toggle Barre nel Topbar */
+    .hud-controls { display: flex; align-items: center; gap: 6px; }
+    .btn-hud {
+      background: rgba(0, 240, 255, 0.06); border: 1px solid var(--border);
+      color: var(--text-dim); font-size: 10px; padding: 5px 10px; cursor: pointer;
+      letter-spacing: 1px; transition: 0.2s; font-weight: 600;
+    }
+    .btn-hud:hover { border-color: var(--cyan); color: var(--text-main); }
+    .btn-hud.active { background: rgba(0, 240, 255, 0.18); border-color: var(--cyan); color: var(--cyan); box-shadow: 0 0 10px rgba(0,240,255,0.25); }
+
+    .telemetry { display: flex; align-items: center; gap: 20px; font-size: 12px; }
     .tele-block { display: flex; flex-direction: column; align-items: flex-end; }
     .tele-label { font-size: 9px; color: var(--text-dim); letter-spacing: 1px; }
     .tele-val { color: var(--cyan); font-weight: 600; }
@@ -157,8 +173,9 @@
     .gdelt-links a { color: var(--cyan); text-decoration: none; display: block; margin-top: 4px; border-bottom: 1px dashed rgba(0,240,255,0.2); padding-bottom: 2px; }
 
     @media (max-width: 900px) {
-      #intel-panel, #terminal, .telemetry { display: none; }
-      #sidebar { width: calc(100% - 24px); max-height: 55vh; }
+      .telemetry, .sys-tag { display: none; }
+      #sidebar, #intel-panel { width: calc(100% - 24px); max-height: 60vh; }
+      #terminal { display: none; }
     }
   </style>
 </head>
@@ -169,9 +186,15 @@
   <!-- TOP HUD -->
   <div id="topbar" class="hud-panel">
     <div class="brand">
-      <span class="brand-title">AEGIS // OSINT-CORE</span>
+      <span class="brand-title">AEGIS // OSINT</span>
       <span class="sys-tag">● LIVE 24/7</span>
     </div>
+
+    <div class="hud-controls">
+      <button id="btn-toggle-left" class="btn-hud active" onclick="toggleLeftPanel()">◧ FEEDS</button>
+      <button id="btn-toggle-right" class="btn-hud active" onclick="toggleRightPanel()">◨ INTEL</button>
+    </div>
+
     <div class="telemetry">
       <div class="tele-block">
         <span class="tele-label">CURSOR COORDS</span>
@@ -188,7 +211,6 @@
   <div id="sidebar" class="hud-panel">
     <div class="section-hdr"><span>DATA FEEDS</span><span style="color: var(--green);">ONLINE</span></div>
 
-    <!-- AIRSPACE CON FILTRI TATTICI -->
     <div class="layer-card">
       <div class="layer-row">
         <div class="layer-meta">
@@ -217,7 +239,7 @@
     <div class="layer-card">
       <div class="layer-row">
         <div class="layer-meta">
-          <span class="layer-title"><span style="color: var(--magenta);">✦</span> CONFLICTS (GDELT 12H)</span>
+          <span class="layer-title"><span style="color: var(--magenta);">✦</span> CONFLICTS (INTEL GEO)</span>
           <span class="layer-sub" id="gdelt-count">SYNCING...</span>
         </div>
         <label class="switch"><input type="checkbox" id="toggle-gdelt" checked><span class="slider"></span></label>
@@ -267,7 +289,7 @@
 
   <!-- RIGHT PANEL -->
   <div id="intel-panel" class="hud-panel">
-    <div class="section-hdr"><span>VERIFIED WIRE // LIVE</span><span style="color: var(--green);">FAST</span></div>
+    <div class="section-hdr"><span>VERIFIED WIRE // LIVE</span><span style="color: var(--green);">MULTI-SRC</span></div>
     <div class="filter-tabs">
       <button class="btn-tac active" onclick="setNewsChannel('world', this)">WORLD</button>
       <button class="btn-tac" onclick="setNewsChannel('cyber', this)">CYBER</button>
@@ -279,16 +301,36 @@
 
   <!-- TERMINAL -->
   <div id="terminal" class="hud-panel">
-    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v2.6</span></div>
+    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v2.7</span></div>
     <div id="log-feed"></div>
   </div>
 
   <script>
+    // FONTI VERIFICATE AMPLIATE
     const NEWS_CHANNELS = {
-      world: [{ name: 'BBC WORLD', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' }, { name: 'AL JAZEERA', url: 'https://www.aljazeera.com/xml/rss/all.xml' }],
-      cyber: [{ name: 'THE HACKER NEWS', url: 'https://feeds.feedburner.com/TheHackersNews' }, { name: 'BLEEPINGCOMPUTER', url: 'https://www.bleepingcomputer.com/feed/' }],
-      europe: [{ name: 'FRANCE 24', url: 'https://www.france24.com/en/rss' }, { name: 'BBC EUROPE', url: 'https://feeds.bbci.co.uk/news/world/europe/rss.xml' }],
-      italia: [{ name: 'ANSA MONDO', url: 'https://www.ansa.it/sito/notizie/mondo/mondo_rss.xml' }, { name: 'ANSA CRONACA', url: 'https://www.ansa.it/sito/notizie/cronaca/cronaca_rss.xml' }]
+      world: [
+        { name: 'BBC WORLD', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
+        { name: 'AL JAZEERA', url: 'https://www.aljazeera.com/xml/rss/all.xml' },
+        { name: 'THE GUARDIAN', url: 'https://www.theguardian.com/world/rss' },
+        { name: 'DW WORLD', url: 'https://rss.dw.com/rdf/rss-en-world' }
+      ],
+      cyber: [
+        { name: 'THE HACKER NEWS', url: 'https://feeds.feedburner.com/TheHackersNews' },
+        { name: 'BLEEPINGCOMPUTER', url: 'https://www.bleepingcomputer.com/feed/' },
+        { name: 'KREBS SECURITY', url: 'https://krebsonsecurity.com/feed/' }
+      ],
+      europe: [
+        { name: 'FRANCE 24', url: 'https://www.france24.com/en/rss' },
+        { name: 'BBC EUROPE', url: 'https://feeds.bbci.co.uk/news/world/europe/rss.xml' },
+        { name: 'POLITICO EU', url: 'https://www.politico.eu/feed/' },
+        { name: 'EURONEWS', url: 'https://www.euronews.com/rss' }
+      ],
+      italia: [
+        { name: 'ANSA MONDO', url: 'https://www.ansa.it/sito/notizie/mondo/mondo_rss.xml' },
+        { name: 'ANSA CRONACA', url: 'https://www.ansa.it/sito/notizie/cronaca/cronaca_rss.xml' },
+        { name: 'RAI NEWS', url: 'https://www.rainews.it/rss/tutti' },
+        { name: 'SOLE 24 ORE', url: 'https://www.ilsole24ore.com/rss/mondo.xml' }
+      ]
     };
 
     const state = {
@@ -296,6 +338,23 @@
       rawAircraft: [], lastAirTs: Date.now(),
       airAbort: null, moveTimer: null, airLoading: false
     };
+
+    // TOGGLE VISIBILITÀ PANNELLI LATERALI
+    function toggleLeftPanel() {
+      const sb = document.getElementById('sidebar');
+      const term = document.getElementById('terminal');
+      const btn = document.getElementById('btn-toggle-left');
+      const isHidden = sb.classList.toggle('hidden-left');
+      term.classList.toggle('hidden-left', isHidden);
+      btn.classList.toggle('active', !isHidden);
+    }
+
+    function toggleRightPanel() {
+      const ip = document.getElementById('intel-panel');
+      const btn = document.getElementById('btn-toggle-right');
+      const isHidden = ip.classList.toggle('hidden-right');
+      btn.classList.toggle('active', !isHidden);
+    }
 
     function addLog(msg, type = 'info') {
       const feed = document.getElementById('log-feed');
@@ -341,15 +400,13 @@
       loadVerifiedNews();
     }
 
-    // 1. AIRSPACE: ANIMAZIONE FLUIDA STILE FLIGHTRADAR24 (Dead Reckoning ogni 1s)
+    // 1. AIRSPACE
     function renderFilteredAircraft() {
       if (!map.getSource('aircraft') || !document.getElementById('toggle-air').checked) return;
 
       const typeF = document.getElementById('filter-air-type').value;
       const altF = document.getElementById('filter-air-alt').value;
       const q = document.getElementById('filter-air-search').value.trim().toUpperCase();
-
-      // Secondi trascorsi dall'ultimo pacchetto radar (max 15s per sicurezza)
       const dtSec = Math.min((Date.now() - state.lastAirTs) / 1000, 15);
       const filtered = [];
 
@@ -358,31 +415,20 @@
         if (typeF === 'civ' && p.mil === 1) continue;
         if (typeF === 'mil' && p.mil === 0) continue;
         if (typeF === 'emg' && !['7700', '7600', '7500'].includes(p.squawk)) continue;
-
         if (altF === 'high' && p.altNum <= 30000) continue;
         if (altF === 'mid' && (p.altNum < 10000 || p.altNum > 30000)) continue;
         if (altF === 'low' && p.altNum >= 10000) continue;
-
         if (q && !(p.callsign.includes(q) || p.type.includes(q) || p.reg.includes(q))) continue;
 
-        // Calcolo spostamento fluido (Dead Reckoning)
-        let lon = p.baseLon;
-        let lat = p.baseLat;
+        let lon = p.baseLon, lat = p.baseLat;
         if (p.gsKnots > 25 && p.altNum > 0 && dtSec > 0) {
           const distNm = p.gsKnots * (dtSec / 3600);
           const rad = (p.hdgNum * Math.PI) / 180;
-          const dLat = (distNm / 60) * Math.cos(rad);
-          const cosLat = Math.max(Math.cos((lat * Math.PI) / 180), 0.1);
-          const dLon = (distNm / (60 * cosLat)) * Math.sin(rad);
-          lat += dLat;
-          lon += dLon;
+          lat += (distNm / 60) * Math.cos(rad);
+          lon += (distNm / (60 * Math.max(Math.cos((lat * Math.PI) / 180), 0.1))) * Math.sin(rad);
         }
 
-        filtered.push({
-          type: 'Feature',
-          geometry: { type: 'Point', coordinates: [lon, lat] },
-          properties: p
-        });
+        filtered.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: p });
       }
 
       map.getSource('aircraft').setData({ type: 'FeatureCollection', features: filtered });
@@ -400,8 +446,7 @@
       state.airLoading = true;
 
       const c = map.getCenter();
-      const z = map.getZoom().toFixed(2);
-      const url = `/api/airspace?lat=${c.lat.toFixed(2)}&lon=${c.lng.toFixed(2)}&zoom=${z}`;
+      const url = `/api/airspace?lat=${c.lat.toFixed(2)}&lon=${c.lng.toFixed(2)}&zoom=${map.getZoom().toFixed(2)}`;
 
       try {
         const res = await fetch(url, { signal: state.airAbort.signal });
@@ -414,9 +459,7 @@
           const altNum = a.alt_baro === 'ground' ? 0 : (Number(a.alt_baro) || 0);
           return {
             properties: {
-              baseLat: a.lat,
-              baseLon: a.lon,
-              gsKnots: Number(a.gs) || 0,
+              baseLat: a.lat, baseLon: a.lon, gsKnots: Number(a.gs) || 0,
               callsign: (a.flight || a.r || a.hex || 'N/A').trim().toUpperCase(),
               type: (a.t || 'N/A').toUpperCase(),
               reg: (a.r || 'N/A').toUpperCase(),
@@ -434,16 +477,12 @@
         if (!map.getSource('aircraft')) {
           map.addSource('aircraft', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
           map.addLayer({
-            id: 'air-layer',
-            type: 'symbol',
-            source: 'aircraft',
+            id: 'air-layer', type: 'symbol', source: 'aircraft',
             layout: {
               'icon-image': ['case', ['==', ['get', 'mil'], 1], 'plane-mil', 'plane-civ'],
               'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.42, 6, 0.58, 10, 0.85],
-              'icon-rotate': ['get', 'hdgNum'],
-              'icon-rotation-alignment': 'map',
-              'icon-allow-overlap': true,
-              'icon-ignore-placement': true
+              'icon-rotate': ['get', 'hdgNum'], 'icon-rotation-alignment': 'map',
+              'icon-allow-overlap': true, 'icon-ignore-placement': true
             }
           });
           bindPopup('air-layer', p => `
@@ -457,9 +496,7 @@
         }
         renderFilteredAircraft();
       } catch (e) {
-        if (e.name !== 'AbortError' && state.rawAircraft.length === 0) {
-          document.getElementById('air-count').innerText = 'RETRYING RADAR...';
-        }
+        if (e.name !== 'AbortError' && state.rawAircraft.length === 0) document.getElementById('air-count').innerText = 'RETRYING RADAR...';
       } finally {
         state.airLoading = false;
       }
@@ -473,7 +510,7 @@
       map.on('mouseleave', layerId, () => map.getCanvas().style.cursor = '');
     }
 
-    // 2. VERIFIED NEWS
+    // 2. VERIFIED NEWS (Multi-Fonte)
     async function loadVerifiedNews() {
       const list = document.getElementById('news-list');
       list.innerHTML = '<div style="font-size:10px; color:var(--text-dim); text-align:center; margin-top:15px;">SYNCING WIRE...</div>';
@@ -482,7 +519,7 @@
           fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(f.url)}`)
             .then(r => r.json()).then(d => (d.items || []).map(i => ({ ...i, src: f.name }))).catch(() => [])
         ));
-        const items = res.flat().sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate)).slice(0, 22);
+        const items = res.flat().sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate)).slice(0, 30);
         list.innerHTML = items.map(a => `
           <a class="news-card" href="${a.link}" target="_blank" rel="noopener noreferrer">
             <div class="news-meta"><span>${a.src}</span><span>${a.pubDate ? a.pubDate.substr(11, 5) + ' UTC' : 'LIVE'}</span></div>
@@ -493,7 +530,7 @@
       } catch { addLog('WIRE ERROR', 'err'); }
     }
 
-    // 3. GDELT CONFLICTS
+    // 3. CONFLICTS (Via /api/conflicts)
     async function loadGdeltMap() {
       try {
         const res = await fetch('/api/conflicts');
@@ -568,17 +605,14 @@
       } catch {}
     }
 
-    // EVENTI FILTRI AIRSPACE
     ['filter-air-type', 'filter-air-alt'].forEach(id => document.getElementById(id).addEventListener('change', renderFilteredAircraft));
     document.getElementById('filter-air-search').addEventListener('input', renderFilteredAircraft);
 
-    // DEBOUNCE SU PAN/ZOOM
     map.on('moveend', () => {
       clearTimeout(state.moveTimer);
       state.moveTimer = setTimeout(() => loadAircraft(true), 250);
     });
 
-    // TOGGLE LAYERS
     const toggleLayer = (id, layers, cb) => document.getElementById(id).addEventListener('change', e => {
       const v = e.target.checked ? 'visible' : 'none';
       layers.forEach(l => { if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', v); });
@@ -590,17 +624,22 @@
     toggleLayer('toggle-eq', ['eq-layer']);
     toggleLayer('toggle-nasa', ['nasa-layer']);
 
-    // BOOT
+    // Su mobile parte con i pannelli chiusi per mostrare subito la mappa
+    if (window.innerWidth <= 900) {
+      toggleLeftPanel();
+      toggleRightPanel();
+    }
+
     map.on('load', async () => {
       await Promise.all([
         loadPlaneIcon('plane-civ', '#00f0ff'),
         loadPlaneIcon('plane-mil', '#ff2a4b')
       ]);
-      addLog('AEGIS v2.6 WIDE-RADAR & SMOOTH TRACKING READY');
+      addLog('AEGIS v2.7 HUD & MULTI-WIRE READY');
       loadAircraft(true); loadVerifiedNews(); loadGdeltMap(); loadISS(); loadEarthquakes(); loadNasaEvents();
 
-      setInterval(renderFilteredAircraft, 1000); // Animazione fluida ogni 1s
-      setInterval(() => loadAircraft(false), 6000); // Sync radar ogni 6s
+      setInterval(renderFilteredAircraft, 1000);
+      setInterval(() => loadAircraft(false), 6000);
       setInterval(loadISS, 5000);
       setInterval(loadEarthquakes, 60000);
       setInterval(loadVerifiedNews, 120000);
