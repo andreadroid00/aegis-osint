@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AEGIS // GLOBAL OSINT COMMAND v3.2</title>
+  <title>AEGIS // GLOBAL OSINT COMMAND v3.3</title>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -82,7 +82,7 @@
       </div>
     </div>
 
-    <!-- NUOVO LAYER: TRAFFICO MARITTIMO AIS -->
+    <!-- MARITIME AIS CON FILTRI E LEGENDA COLORI -->
     <div class="layer-card" style="border-color: rgba(250, 204, 21, 0.35);">
       <div class="layer-row">
         <div class="layer-meta">
@@ -90,6 +90,35 @@
           <span class="layer-sub" id="ships-count">CONNECTING AIS...</span>
         </div>
         <label class="switch"><input type="checkbox" id="toggle-ships" checked><span class="slider"></span></label>
+      </div>
+      <div class="air-filters">
+        <select id="filter-ship-type" class="tac-select">
+          <option value="all">TIPO: TUTTE</option>
+          <option value="mil">MILITARI / SAR / POL</option>
+          <option value="tanker">PETROLIERE / TANKER</option>
+          <option value="cargo">CARGO / CONTAINER</option>
+          <option value="pass">PASSEGGERI / TRAGH.</option>
+          <option value="fish">PESCHERECCI</option>
+          <option value="pleasure">YACHT / DIPORTO</option>
+          <option value="tug">RIMORCH. / SERVIZIO</option>
+        </select>
+        <select id="filter-ship-status" class="tac-select">
+          <option value="all">STATO: TUTTE</option>
+          <option value="moving">IN MOTO (>1 kn)</option>
+          <option value="fast">VELOCI (>12 kn)</option>
+          <option value="moored">FERME / ANCORA</option>
+        </select>
+        <input type="text" id="filter-ship-search" class="tac-input" placeholder="FILTRA NOME O MMSI (es. MSC, MAERSK, 247)..." />
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px; font-size:8.5px; color:var(--text-dim); padding-top:2px;">
+        <span><b style="color:#ff2a4b;">●</b>MIL</span>
+        <span><b style="color:#ff7b00;">●</b>TNK</span>
+        <span><b style="color:#00ff66;">●</b>CRG</span>
+        <span><b style="color:#38bdf8;">●</b>PAS</span>
+        <span><b style="color:#c084fc;">●</b>FSH</span>
+        <span><b style="color:#f472b6;">●</b>YCT</span>
+        <span><b style="color:#facc15;">●</b>TUG</span>
+        <span><b style="color:#94a3b8;">●</b>OTH</span>
       </div>
     </div>
 
@@ -177,7 +206,7 @@
 
   <!-- TERMINAL -->
   <div id="terminal" class="hud-panel">
-    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v3.2</span></div>
+    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v3.3</span></div>
     <div id="log-feed"></div>
   </div>
 
