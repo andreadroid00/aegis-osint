@@ -85,7 +85,7 @@ const map = new maplibregl.Map({
   center: [14.5, 38.5],
   zoom: 6.0,
   fadeDuration: 0,
-  maxTileCacheSize: 50
+  maxTileCacheSize: 120
 });
 map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
 
@@ -139,19 +139,19 @@ function toggle3DTerrain() {
         'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
       ],
       encoding: 'terrarium',
-      tileSize: 256,
-      maxzoom: 14
+      tileSize: 512,
+      maxzoom: 11
     });
   }
 
   if (state.terrainEnabled) {
-    map.setTerrain({ source: 'dem-terrain', exaggeration: 2.8 });
-    const nextZoom = map.getZoom() < 9.5 ? 10.5 : map.getZoom();
-    map.easeTo({ pitch: 60, zoom: nextZoom, duration: 700 });
-    addLog('3D ELEVATION TERRAIN ON (EXAG 2.8x)');
+    map.setTerrain({ source: 'dem-terrain', exaggeration: 2.1 });
+    const nextZoom = map.getZoom() < 9.5 ? 10.2 : map.getZoom();
+    map.easeTo({ pitch: 55, zoom: nextZoom, duration: 450 });
+    addLog('3D ELEVATION TERRAIN ON (512px / Z11)');
   } else {
     map.setTerrain(null);
-    map.easeTo({ pitch: 0, duration: 500 });
+    map.easeTo({ pitch: 0, duration: 350 });
     addLog('3D ELEVATION TERRAIN OFF');
   }
 }
@@ -968,7 +968,7 @@ map.on('load', async () => {
     loadSvgIcon('cam-icon', camSvg)
   ]);
 
-  addLog('AEGIS v3.5 SAT / 3D / SEARCH / FIRMS READY');
+  addLog('AEGIS v3.5.1 SAT / 3D / SEARCH / FIRMS READY');
   initMaritimeAIS();
   loadSubseaCables();
   loadWeatherRadar();
