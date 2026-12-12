@@ -102,20 +102,78 @@ function setNewsChannel(ch, btn) {
   loadVerifiedNews();
 }
 
-// --- MARITIME AIS GLOBAL (OPEN WATERS VECTOR TILES) ---
-function decodeShipType(code) {
+// --- MARITIME AIS GLOBAL (COLORI PER CATEGORIA + FILTRI TATTICI) ---
+function decodeShipInfo(code, kind) {
+  if (kind === 'sar') return { label: 'SEARCH & RESCUE', color: '#ff2a4b', mil: true };
+  if (kind === 'aton') return { label: 'NAV AID / BUOY', color: '#94a3b8', mil: false };
+  if (kind === 'base') return { label: 'BASE STATION', color: '#94a3b8', mil: false };
+
   const n = Number(code) || 0;
-  if (n === 35) return 'MILITARY OPS';
-  if (n === 30) return 'FISHING';
-  if (n === 31 || n === 32 || n === 52) return 'TUG / TOWING';
-  if (n === 36 || n === 37) return 'SAILING / YACHT';
-  if (n === 51) return 'SEARCH & RESCUE';
-  if (n === 55) return 'LAW ENFORCEMENT';
-  if (n >= 60 && n <= 69) return 'PASSENGER';
-  if (n >= 70 && n <= 79) return 'CARGO';
-  if (n >= 80 && n <= 89) return 'TANKER';
-  if (n >= 40 && n <= 49) return 'HIGH SPEED CRAFT';
-  return n ? `TYPE ${n}` : 'VESSEL';
+  if (n === 35) return { label: 'MILITARY OPS', color: '#ff2a4b', mil: true };
+  if (n === 51) return { label: 'SEARCH & RESCUE', color: '#ff2a4b', mil: true };
+  if (n === 55) return { label: 'LAW ENFORCEMENT', color: '#ff2a4b', mil: true };
+  if (n >= 80 && n <= 89) return { label: 'TANKER', color: '#ff7b00', mil: false };
+  if (n >= 70 && n <= 79) return { label: 'CARGO', color: '#00ff66', mil: false };
+  if (n >= 60 && n <= 69) return { label: 'PASSENGER', color: '#38bdf8', mil: false };
+  if (n >= 40 && n <= 49) return { label: 'HIGH SPEED CRAFT', color: '#38bdf8', mil: false };
+  if (n === 30) return { label: 'FISHING', color: '#c084fc', mil: false };
+  if (n === 36) return { label: 'SAILING', color: '#f472b6', mil: false };
+  if (n === 37) return { label: 'PLEASURE / YACHT', color: '#f472b6', mil: false };
+  if ((n >= 31 && n <= 34) || (n >= 50 && n <= 59)) return { label: 'TUG / SERVICE', color: '#facc15', mil: false };
+  if (n >= 90 && n <= 99) return { label: `OTHER (${n})`, color: '#94a3b8', mil: false };
+  return { label: n ? `TYPE ${n}` : 'UNKNOWN / UNSPECIFIED', color: '#94a3b8', mil: false };
+}
+
+function applyShipFilters() {
+  if (!map.getLayer('ships-layer')) return;
+
+  const typeF = document.getElementById('filter-ship-type').value;
+  const statusF = document.getElementById('filter-ship-status').value;
+  const q = document.getElementById('filter-ship-search').value.trim().toUpperCase();
+
+  const shipTypeExpr = ['to-number', ['coalesce', ['get', 'type'], ['get', 'ship_type'], 0]];
+  const sogExpr = ['to-number', ['coalesce', ['get', 'sog'], 0]];
+
+  // Mostra solo navi e unità SAR (nasconde boe ATON e stazioni radio fisse)
+  const conditions = [
+    'all',
+    ['any', ['!', ['has', 'kind']], ['==', ['get', 'kind'], 'vessel'], ['==', ['get', 'kind'], 'sar']]
+  ];
+
+  if (typeF === 'mil') {
+    conditions.push(['any', ['==', shipTypeExpr, 35], ['==', shipTypeExpr, 51], ['==', shipTypeExpr, 55], ['==', ['get', 'kind'], 'sar']]);
+  } else if (typeF === 'tanker') {
+    conditions.push(['all', ['>=', shipTypeExpr, 80], ['<=', shipTypeExpr, 89]]);
+  } else if (typeF === 'cargo') {
+    conditions.push(['all', ['>=', shipTypeExpr, 70], ['<=', shipTypeExpr, 79]]);
+  } else if (typeF === 'pass') {
+    conditions.push(['any', ['all', ['>=', shipTypeExpr, 60], ['<=', shipTypeExpr, 69]], ['all', ['>=', shipTypeExpr, 40], ['<=', shipTypeExpr, 49]]]);
+  } else if (typeF === 'fish') {
+    conditions.push(['==', shipTypeExpr, 30]);
+  } else if (typeF === 'pleasure') {
+    conditions.push(['any', ['==', shipTypeExpr, 36], ['==', shipTypeExpr, 37]]);
+  } else if (typeF === 'tug') {
+    conditions.push(['any', ['all', ['>=', shipTypeExpr, 31], ['<=', shipTypeExpr, 34]], ['all', ['>=', shipTypeExpr, 50], ['<=', shipTypeExpr, 59]]]);
+  }
+
+  if (statusF === 'moving') {
+    conditions.push(['>=', sogExpr, 1]);
+  } else if (statusF === 'fast') {
+    conditions.push(['>=', sogExpr, 12]);
+  } else if (statusF === 'moored') {
+    conditions.push(['<', sogExpr, 1]);
+  }
+
+  if (q) {
+    conditions.push([
+      'any',
+      ['>=', ['index-of', q, ['upcase', ['coalesce', ['get', 'name'], '']]], 0],
+      ['>=', ['index-of', q, ['to-string', ['coalesce', ['get', 'mmsi'], '']]], 0]
+    ]);
+  }
+
+  map.setFilter('ships-layer', conditions);
+  setTimeout(updateShipCount, 120);
 }
 
 function updateShipCount() {
@@ -125,13 +183,14 @@ function updateShipCount() {
     const seen = new Set();
     let mil = 0;
     for (const f of feats) {
-      const m = f.properties.mmsi || f.properties.MMSI || f.id;
+      const m = f.properties.mmsi || f.id;
       if (!seen.has(m)) {
         seen.add(m);
-        if (Number(f.properties.ship_type || f.properties.type) === 35) mil++;
+        const t = Number(f.properties.type ?? f.properties.ship_type ?? 0);
+        if (t === 35 || t === 51 || t === 55 || f.properties.kind === 'sar') mil++;
       }
     }
-    document.getElementById('ships-count').innerText = `${seen.size} NAVI IN VISTA${mil ? ` (${mil} MIL)` : ''}`;
+    document.getElementById('ships-count').innerText = `${seen.size} NAVI IN VISTA${mil ? ` (${mil} MIL/SAR)` : ''}`;
   } catch {}
 }
 
@@ -145,6 +204,7 @@ function initMaritimeAIS() {
 
       const vis = document.getElementById('toggle-ships').checked ? 'visible' : 'none';
       const beforeId = map.getLayer('air-layer') ? 'air-layer' : undefined;
+      const shipTypeExpr = ['to-number', ['coalesce', ['get', 'type'], ['get', 'ship_type'], 0]];
 
       map.addLayer({
         id: 'ships-layer',
@@ -154,15 +214,21 @@ function initMaritimeAIS() {
         layout: {
           'icon-image': [
             'case',
-            ['==', ['coalesce', ['get', 'ship_type'], ['get', 'type'], 0], 35], 'ship-mil',
-            'ship-civ'
+            ['any', ['==', shipTypeExpr, 35], ['==', shipTypeExpr, 51], ['==', shipTypeExpr, 55], ['==', ['get', 'kind'], 'sar']], 'ship-mil',
+            ['all', ['>=', shipTypeExpr, 80], ['<=', shipTypeExpr, 89]], 'ship-tanker',
+            ['all', ['>=', shipTypeExpr, 70], ['<=', shipTypeExpr, 79]], 'ship-cargo',
+            ['any', ['all', ['>=', shipTypeExpr, 60], ['<=', shipTypeExpr, 69]], ['all', ['>=', shipTypeExpr, 40], ['<=', shipTypeExpr, 49]]], 'ship-pass',
+            ['==', shipTypeExpr, 30], 'ship-fish',
+            ['any', ['==', shipTypeExpr, 36], ['==', shipTypeExpr, 37]], 'ship-pleasure',
+            ['any', ['all', ['>=', shipTypeExpr, 31], ['<=', shipTypeExpr, 34]], ['all', ['>=', shipTypeExpr, 50], ['<=', shipTypeExpr, 59]]], 'ship-tug',
+            'ship-other'
           ],
           'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.34, 6, 0.52, 10, 0.82],
           'icon-rotate': [
             'case',
-            ['all', ['has', 'heading'], ['<', ['get', 'heading'], 360]], ['get', 'heading'],
-            ['all', ['has', 'true_heading'], ['<', ['get', 'true_heading'], 360]], ['get', 'true_heading'],
-            ['all', ['has', 'cog'], ['<', ['get', 'cog'], 360]], ['get', 'cog'],
+            ['all', ['has', 'hdg'], ['<', ['to-number', ['get', 'hdg']], 360]], ['to-number', ['get', 'hdg']],
+            ['all', ['has', 'heading'], ['<', ['to-number', ['get', 'heading']], 360]], ['to-number', ['get', 'heading']],
+            ['all', ['has', 'cog'], ['<', ['to-number', ['get', 'cog']], 360]], ['to-number', ['get', 'cog']],
             0
           ],
           'icon-rotation-alignment': 'map',
@@ -172,42 +238,45 @@ function initMaritimeAIS() {
         }
       }, beforeId);
 
+      applyShipFilters();
+
       map.on('click', 'ships-layer', async e => {
         const f = e.features[0];
         const p = f.properties || {};
         const coords = f.geometry.coordinates.slice();
-        const mmsi = p.mmsi || p.MMSI || 'N/A';
-        const baseName = (p.name || p.ship_name || `MMSI ${mmsi}`).trim();
-        const baseType = decodeShipType(p.ship_type || p.type);
-        const isMil = Number(p.ship_type || p.type) === 35;
+        const mmsi = p.mmsi || f.id || 'N/A';
+        const baseName = (p.name || `MMSI ${mmsi}`).trim();
+        const baseInfo = decodeShipInfo(p.type ?? p.ship_type, p.kind);
 
         const popup = new maplibregl.Popup()
           .setLngLat(coords)
           .setHTML(`
-            <div class="dossier-hdr">${isMil ? '<span style="color:#ff2a4b;">[MIL]</span> ' : ''}AIS // ${baseName}</div>
+            <div class="dossier-hdr">${baseInfo.mil ? '<span style="color:#ff2a4b;">[MIL/SAR]</span> ' : ''}AIS // ${baseName}</div>
+            <div class="dossier-row"><span class="dossier-k">TYPE:</span><span class="dossier-v" style="color:${baseInfo.color};">${baseInfo.label}</span></div>
             <div class="dossier-row"><span class="dossier-k">MMSI:</span><span class="dossier-v">${mmsi}</span></div>
-            <div class="dossier-row"><span class="dossier-k">TYPE:</span><span class="dossier-v">${baseType}</span></div>
             <div style="font-size:9px; color:var(--text-dim); margin-top:4px;">SYNCING FULL DOSSIER...</div>
           `)
           .addTo(map);
 
         if (mmsi && mmsi !== 'N/A') {
           try {
-            const d = await (await fetch(`/api/ships?mmsi=${mmsi}`)).json();
-            if (!d || d.error) return;
-            const name = (d.name || d.ship_name || baseName).trim();
-            const sType = decodeShipType(d.ship_type ?? d.type ?? p.ship_type);
-            const milTag = Number(d.ship_type ?? d.type) === 35 ? '<span style="color:#ff2a4b;">[MIL]</span> ' : '';
+            const raw = await (await fetch(`/api/ships?mmsi=${mmsi}`)).json();
+            if (!raw || raw.error) return;
+            // Gestisce sia risposta GeoJSON (raw.properties) sia JSON piatto
+            const d = raw.properties || raw.vessel || raw;
+            const name = (d.name || baseName).trim();
+            const typeCode = d.type ?? d.ship_type ?? p.type ?? p.ship_type;
+            const info = decodeShipInfo(typeCode, d.kind || p.kind);
             const sogNum = d.sog ?? p.sog;
-            const speed = (sogNum != null && sogNum < 102) ? `${Number(sogNum).toFixed(1)} kn (${Math.round(sogNum * 1.852)} km/h)` : 'N/A';
-            const cogNum = d.cog ?? p.cog;
-            const course = (cogNum != null && cogNum < 360) ? `${Math.round(cogNum)}°` : 'N/A';
+            const speed = (sogNum != null && Number(sogNum) < 102) ? `${Number(sogNum).toFixed(1)} kn (${Math.round(Number(sogNum) * 1.852)} km/h)` : 'N/A';
+            const cogNum = d.hdg ?? d.cog ?? p.hdg ?? p.cog;
+            const course = (cogNum != null && Number(cogNum) < 360) ? `${Math.round(Number(cogNum))}°` : 'N/A';
             const dest = (d.destination || '').trim() || 'N/A';
             const callsign = (d.callsign || d.call_sign || '').trim() || 'N/A';
 
             popup.setHTML(`
-              <div class="dossier-hdr">${milTag}AIS // ${name}</div>
-              <div class="dossier-row"><span class="dossier-k">TYPE:</span><span class="dossier-v" style="color:#facc15;">${sType}</span></div>
+              <div class="dossier-hdr">${info.mil ? '<span style="color:#ff2a4b;">[MIL/SAR]</span> ' : ''}AIS // ${name}</div>
+              <div class="dossier-row"><span class="dossier-k">TYPE:</span><span class="dossier-v" style="color:${info.color};">${info.label}</span></div>
               <div class="dossier-row"><span class="dossier-k">MMSI / CALL:</span><span class="dossier-v">${mmsi} / ${callsign}</span></div>
               <div class="dossier-row"><span class="dossier-k">SPEED:</span><span class="dossier-v">${speed}</span></div>
               <div class="dossier-row"><span class="dossier-k">COURSE:</span><span class="dossier-v">${course}</span></div>
@@ -222,7 +291,7 @@ function initMaritimeAIS() {
       map.on('mouseleave', 'ships-layer', () => map.getCanvas().style.cursor = '');
       map.on('idle', updateShipCount);
     }
-    addLog('MARITIME AIS VECTOR NETWORK ONLINE');
+    addLog('MARITIME AIS CLASSIFIED NETWORK ONLINE');
   } catch {
     document.getElementById('ships-count').innerText = 'AIS STANDBY';
   }
@@ -588,6 +657,9 @@ async function loadNasaEvents() {
 ['filter-air-type', 'filter-air-alt'].forEach(id => document.getElementById(id).addEventListener('change', renderFilteredAircraft));
 document.getElementById('filter-air-search').addEventListener('input', renderFilteredAircraft);
 
+['filter-ship-type', 'filter-ship-status'].forEach(id => document.getElementById(id).addEventListener('change', applyShipFilters));
+document.getElementById('filter-ship-search').addEventListener('input', applyShipFilters);
+
 map.on('moveend', () => {
   clearTimeout(state.moveTimer);
   state.moveTimer = setTimeout(() => { loadAircraft(true); loadWebcams(); updateShipCount(); }, 300);
@@ -619,12 +691,18 @@ map.on('load', async () => {
   await Promise.all([
     loadSvgIcon('plane-civ', planeSvg('#00f0ff')),
     loadSvgIcon('plane-mil', planeSvg('#ff2a4b')),
-    loadSvgIcon('ship-civ', shipSvg('#facc15')),
     loadSvgIcon('ship-mil', shipSvg('#ff2a4b')),
+    loadSvgIcon('ship-tanker', shipSvg('#ff7b00')),
+    loadSvgIcon('ship-cargo', shipSvg('#00ff66')),
+    loadSvgIcon('ship-pass', shipSvg('#38bdf8')),
+    loadSvgIcon('ship-fish', shipSvg('#c084fc')),
+    loadSvgIcon('ship-pleasure', shipSvg('#f472b6')),
+    loadSvgIcon('ship-tug', shipSvg('#facc15')),
+    loadSvgIcon('ship-other', shipSvg('#94a3b8')),
     loadSvgIcon('cam-icon', camSvg)
   ]);
 
-  addLog('AEGIS v3.2 FULL LOGISTICS CORE READY');
+  addLog('AEGIS v3.3 CLASSIFIED AIS & LOGISTICS READY');
   initMaritimeAIS();
   loadSubseaCables();
   loadWeatherRadar();
