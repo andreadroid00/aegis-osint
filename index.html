@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AEGIS // GLOBAL OSINT COMMAND v2.5</title>
+  <title>AEGIS // GLOBAL OSINT COMMAND v2.6</title>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -192,7 +192,7 @@
     <div class="layer-card">
       <div class="layer-row">
         <div class="layer-meta">
-          <span class="layer-title"><span style="color: var(--cyan);">✈</span> AIRSPACE (MULTI-ADS-B)</span>
+          <span class="layer-title"><span style="color: var(--cyan);">✈</span> AIRSPACE (WIDE-RADAR)</span>
           <span class="layer-sub" id="air-count">SCANNING...</span>
         </div>
         <label class="switch"><input type="checkbox" id="toggle-air" checked><span class="slider"></span></label>
@@ -261,7 +261,7 @@
       <button class="btn-tac" onclick="flyTo(44.0, 31.5, 5.0)">MIDDLE EAST</button>
       <button class="btn-tac" onclick="flyTo(121.0, 23.8, 5.5)">TAIWAN STRAIT</button>
       <button class="btn-tac" onclick="jumpToISS()">TRACK ISS</button>
-      <button class="btn-tac" onclick="flyTo(15.0, 25.0, 2.0)">GLOBAL</button>
+      <button class="btn-tac" onclick="flyTo(15.0, 25.0, 2.5)">GLOBAL</button>
     </div>
   </div>
 
@@ -279,7 +279,7 @@
 
   <!-- TERMINAL -->
   <div id="terminal" class="hud-panel">
-    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v2.5</span></div>
+    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v2.6</span></div>
     <div id="log-feed"></div>
   </div>
 
@@ -291,7 +291,11 @@
       italia: [{ name: 'ANSA MONDO', url: 'https://www.ansa.it/sito/notizie/mondo/mondo_rss.xml' }, { name: 'ANSA CRONACA', url: 'https://www.ansa.it/sito/notizie/cronaca/cronaca_rss.xml' }]
     };
 
-    const state = { channel: 'world', issCoords: null, issTrail: [], rawAircraft: [], airAbort: null, moveTimer: null, airLoading: false };
+    const state = {
+      channel: 'world', issCoords: null, issTrail: [],
+      rawAircraft: [], lastAirTs: Date.now(),
+      airAbort: null, moveTimer: null, airLoading: false
+    };
 
     function addLog(msg, type = 'info') {
       const feed = document.getElementById('log-feed');
@@ -311,7 +315,6 @@
     });
     map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
 
-    // GENERATORE ICONE AEREO SVG (Civile Ciano / Militare Rosso)
     function loadPlaneIcon(name, fillColor) {
       return new Promise(resolve => {
         const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24">
@@ -338,30 +341,54 @@
       loadVerifiedNews();
     }
 
-    // 1. AIRSPACE: RENDER ISTANTANEO CON FILTRI CLIENT-SIDE
+    // 1. AIRSPACE: ANIMAZIONE FLUIDA STILE FLIGHTRADAR24 (Dead Reckoning ogni 1s)
     function renderFilteredAircraft() {
-      if (!map.getSource('aircraft')) return;
+      if (!map.getSource('aircraft') || !document.getElementById('toggle-air').checked) return;
+
       const typeF = document.getElementById('filter-air-type').value;
       const altF = document.getElementById('filter-air-alt').value;
       const q = document.getElementById('filter-air-search').value.trim().toUpperCase();
 
-      const filtered = state.rawAircraft.filter(f => {
+      // Secondi trascorsi dall'ultimo pacchetto radar (max 15s per sicurezza)
+      const dtSec = Math.min((Date.now() - state.lastAirTs) / 1000, 15);
+      const filtered = [];
+
+      for (const f of state.rawAircraft) {
         const p = f.properties;
-        if (typeF === 'civ' && p.mil === 1) return false;
-        if (typeF === 'mil' && p.mil === 0) return false;
-        if (typeF === 'emg' && !['7700', '7600', '7500'].includes(p.squawk)) return false;
+        if (typeF === 'civ' && p.mil === 1) continue;
+        if (typeF === 'mil' && p.mil === 0) continue;
+        if (typeF === 'emg' && !['7700', '7600', '7500'].includes(p.squawk)) continue;
 
-        if (altF === 'high' && p.altNum <= 30000) return false;
-        if (altF === 'mid' && (p.altNum < 10000 || p.altNum > 30000)) return false;
-        if (altF === 'low' && p.altNum >= 10000) return false;
+        if (altF === 'high' && p.altNum <= 30000) continue;
+        if (altF === 'mid' && (p.altNum < 10000 || p.altNum > 30000)) continue;
+        if (altF === 'low' && p.altNum >= 10000) continue;
 
-        if (q && !(p.callsign.includes(q) || p.type.includes(q) || p.reg.includes(q))) return false;
-        return true;
-      });
+        if (q && !(p.callsign.includes(q) || p.type.includes(q) || p.reg.includes(q))) continue;
+
+        // Calcolo spostamento fluido (Dead Reckoning)
+        let lon = p.baseLon;
+        let lat = p.baseLat;
+        if (p.gsKnots > 25 && p.altNum > 0 && dtSec > 0) {
+          const distNm = p.gsKnots * (dtSec / 3600);
+          const rad = (p.hdgNum * Math.PI) / 180;
+          const dLat = (distNm / 60) * Math.cos(rad);
+          const cosLat = Math.max(Math.cos((lat * Math.PI) / 180), 0.1);
+          const dLon = (distNm / (60 * cosLat)) * Math.sin(rad);
+          lat += dLat;
+          lon += dLon;
+        }
+
+        filtered.push({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [lon, lat] },
+          properties: p
+        });
+      }
 
       map.getSource('aircraft').setData({ type: 'FeatureCollection', features: filtered });
       const milCount = filtered.filter(f => f.properties.mil === 1).length;
-      document.getElementById('air-count').innerText = `${filtered.length}/${state.rawAircraft.length} VOLI (${milCount} MIL)`;
+      const modeTag = map.getZoom() <= 5.5 ? 'WIDE' : 'LOCAL';
+      document.getElementById('air-count').innerText = `${filtered.length} VOLI (${milCount} MIL) [${modeTag}]`;
     }
 
     async function loadAircraft(isManualMove = false) {
@@ -373,21 +400,23 @@
       state.airLoading = true;
 
       const c = map.getCenter();
-      const dist = map.getZoom() > 7 ? 120 : 250;
-      const url = `/api/airspace?lat=${c.lat.toFixed(2)}&lon=${c.lng.toFixed(2)}&dist=${dist}`;
+      const z = map.getZoom().toFixed(2);
+      const url = `/api/airspace?lat=${c.lat.toFixed(2)}&lon=${c.lng.toFixed(2)}&zoom=${z}`;
 
       try {
         const res = await fetch(url, { signal: state.airAbort.signal });
         if (!res.ok) throw new Error('Proxy');
         const json = await res.json();
 
+        state.lastAirTs = Date.now();
         state.rawAircraft = (json.ac || []).filter(a => a.lat && a.lon).map(a => {
           const isMil = Boolean(a.dbFlags && (a.dbFlags & 1));
           const altNum = a.alt_baro === 'ground' ? 0 : (Number(a.alt_baro) || 0);
           return {
-            type: 'Feature',
-            geometry: { type: 'Point', coordinates: [a.lon, a.lat] },
             properties: {
+              baseLat: a.lat,
+              baseLon: a.lon,
+              gsKnots: Number(a.gs) || 0,
               callsign: (a.flight || a.r || a.hex || 'N/A').trim().toUpperCase(),
               type: (a.t || 'N/A').toUpperCase(),
               reg: (a.r || 'N/A').toUpperCase(),
@@ -410,7 +439,7 @@
             source: 'aircraft',
             layout: {
               'icon-image': ['case', ['==', ['get', 'mil'], 1], 'plane-mil', 'plane-civ'],
-              'icon-size': ['case', ['==', ['get', 'mil'], 1], 0.8, 0.58],
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.42, 6, 0.58, 10, 0.85],
               'icon-rotate': ['get', 'hdgNum'],
               'icon-rotation-alignment': 'map',
               'icon-allow-overlap': true,
@@ -546,7 +575,7 @@
     // DEBOUNCE SU PAN/ZOOM
     map.on('moveend', () => {
       clearTimeout(state.moveTimer);
-      state.moveTimer = setTimeout(() => loadAircraft(true), 300);
+      state.moveTimer = setTimeout(() => loadAircraft(true), 250);
     });
 
     // TOGGLE LAYERS
@@ -567,9 +596,11 @@
         loadPlaneIcon('plane-civ', '#00f0ff'),
         loadPlaneIcon('plane-mil', '#ff2a4b')
       ]);
-      addLog('AEGIS v2.5 MULTI-RADAR READY');
+      addLog('AEGIS v2.6 WIDE-RADAR & SMOOTH TRACKING READY');
       loadAircraft(true); loadVerifiedNews(); loadGdeltMap(); loadISS(); loadEarthquakes(); loadNasaEvents();
-      setInterval(() => loadAircraft(false), 6000);
+
+      setInterval(renderFilteredAircraft, 1000); // Animazione fluida ogni 1s
+      setInterval(() => loadAircraft(false), 6000); // Sync radar ogni 6s
       setInterval(loadISS, 5000);
       setInterval(loadEarthquakes, 60000);
       setInterval(loadVerifiedNews, 120000);
