@@ -102,21 +102,22 @@ function setNewsChannel(ch, btn) {
   loadVerifiedNews();
 }
 
-// --- NUOVO LAYER 1: WEATHER RADAR LIVE (RAINVIEWER) ---
+// --- WEATHER RADAR LIVE (RAINVIEWER) ---
 async function loadWeatherRadar() {
   try {
     const data = await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json();
     const past = data?.radar?.past;
     if (!past || !past.length) return;
     const latest = past[past.length - 1];
-    const tileUrl = `${data.host}${latest.path}/256/{z}/{x}/{y}/2/1_1.png`;
+    // Tile 512px HD + maxzoom: 7 per eliminare "Zoom level not supported"
+    const tileUrl = `${data.host}${latest.path}/512/{z}/{x}/{y}/2/1_1.png`;
     const timeStr = new Date(latest.time * 1000).toISOString().substr(11, 5) + ' UTC';
     document.getElementById('weather-count').innerText = `RADAR LIVE (${timeStr})`;
 
     if (map.getLayer('weather-layer')) map.removeLayer('weather-layer');
     if (map.getSource('weather')) map.removeSource('weather');
 
-    map.addSource('weather', { type: 'raster', tiles: [tileUrl], tileSize: 256 });
+    map.addSource('weather', { type: 'raster', tiles: [tileUrl], tileSize: 256, maxzoom: 7 });
     const vis = document.getElementById('toggle-weather').checked ? 'visible' : 'none';
     const beforeId = map.getLayer('cables-layer') ? 'cables-layer' : (map.getLayer('air-layer') ? 'air-layer' : undefined);
     map.addLayer({
@@ -130,42 +131,37 @@ async function loadWeatherRadar() {
   }
 }
 
-// --- NUOVO LAYER 2: CAVI SOTTOMARINI INTERNET (TELEGEOGRAPHY) ---
+// --- CAVI SOTTOMARINI INTERNET (TELEGEOGRAPHY via Edge Proxy) ---
 async function loadSubseaCables() {
-  const urls = [
-    'https://raw.githubusercontent.com/telegeography/www.submarinecablemap.com/master/web/public/api/v3/cable/cable-geo.json',
-    'https://www.submarinecablemap.com/api/v3/cable/cable-geo.json'
-  ];
-  for (const url of urls) {
-    try {
-      const res = await fetch(url);
-      if (!res.ok) continue;
-      const data = await res.json();
-      document.getElementById('cables-count').innerText = `${(data.features || []).length} DORSALI GLOBALI`;
+  try {
+    const res = await fetch('/api/cables');
+    if (!res.ok) throw new Error('Proxy');
+    const data = await res.json();
+    if (!data.features || !data.features.length) throw new Error('Empty');
+    document.getElementById('cables-count').innerText = `${data.features.length} DORSALI GLOBALI`;
 
-      if (!map.getSource('cables')) {
-        map.addSource('cables', { type: 'geojson', data });
-        const vis = document.getElementById('toggle-cables').checked ? 'visible' : 'none';
-        map.addLayer({
-          id: 'cables-layer', type: 'line', source: 'cables',
-          layout: { visibility: vis },
-          paint: {
-            'line-color': ['coalesce', ['get', 'color'], '#38bdf8'],
-            'line-width': ['interpolate', ['linear'], ['zoom'], 2, 1.0, 7, 2.2],
-            'line-opacity': 0.65
-          }
-        });
-        bindPopup('cables-layer', p => `
-          <div class="dossier-hdr">SUBSEA FIBER // TELEGEOGRAPHY</div>
-          <div style="color:#fff; font-weight:700;">${p.name || 'UNKNOWN CABLE'}</div>
-          <div class="dossier-row" style="margin-top:4px;"><span class="dossier-k">ID:</span><span class="dossier-v">${p.id || 'N/A'}</span></div>
-        `);
-      }
-      addLog(`SUBSEA CABLES LOADED: ${(data.features || []).length}`);
-      return;
-    } catch {}
+    if (!map.getSource('cables')) {
+      map.addSource('cables', { type: 'geojson', data });
+      const vis = document.getElementById('toggle-cables').checked ? 'visible' : 'none';
+      map.addLayer({
+        id: 'cables-layer', type: 'line', source: 'cables',
+        layout: { visibility: vis },
+        paint: {
+          'line-color': ['coalesce', ['get', 'color'], '#38bdf8'],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 2, 1.0, 7, 2.2],
+          'line-opacity': 0.65
+        }
+      });
+      bindPopup('cables-layer', p => `
+        <div class="dossier-hdr">SUBSEA FIBER // TELEGEOGRAPHY</div>
+        <div style="color:#fff; font-weight:700;">${p.name || 'UNKNOWN CABLE'}</div>
+        <div class="dossier-row" style="margin-top:4px;"><span class="dossier-k">ID:</span><span class="dossier-v">${p.id || 'N/A'}</span></div>
+      `);
+    }
+    addLog(`SUBSEA CABLES LOADED: ${data.features.length}`);
+  } catch {
+    document.getElementById('cables-count').innerText = 'FEED STANDBY';
   }
-  document.getElementById('cables-count').innerText = 'FEED STANDBY';
 }
 
 // --- WINDY WEBCAMS ---
