@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AEGIS // GLOBAL OSINT COMMAND v3.3</title>
+  <title>AEGIS // GLOBAL OSINT COMMAND v3.4</title>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -152,6 +152,17 @@
       </div>
     </div>
 
+    <!-- NUOVO LAYER: EW // GPS JAMMING -->
+    <div class="layer-card" style="border-color: rgba(255, 42, 75, 0.4);">
+      <div class="layer-row">
+        <div class="layer-meta">
+          <span class="layer-title"><span style="color: var(--red);">📡</span> EW // GPS JAMMING</span>
+          <span class="layer-sub" id="gpsjam-count">SCANNING SPECTRUM...</span>
+        </div>
+        <label class="switch"><input type="checkbox" id="toggle-gpsjam" checked><span class="slider"></span></label>
+      </div>
+    </div>
+
     <div class="layer-card">
       <div class="layer-row">
         <div class="layer-meta">
@@ -206,7 +217,7 @@
 
   <!-- TERMINAL -->
   <div id="terminal" class="hud-panel">
-    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v3.3</span></div>
+    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v3.4</span></div>
     <div id="log-feed"></div>
   </div>
 
