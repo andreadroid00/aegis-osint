@@ -32,7 +32,6 @@ const state = {
   webcams: [], activeCam: null, camMode: 'player'
 };
 
-// Riferimenti DOM cachati per evitare query ripetute
 const DOM = {
   coords: document.getElementById('coords-display'),
   clock: document.getElementById('utc-clock'),
@@ -76,7 +75,6 @@ setInterval(() => {
   DOM.clock.innerText = new Date().toISOString().substr(11, 8) + ' Z';
 }, 1000);
 
-// Mappa ottimizzata: fadeDuration 0 elimina il lag sui simboli durante zoom/pan
 const map = new maplibregl.Map({
   container: 'map',
   style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
@@ -106,7 +104,6 @@ function bindPopup(layerId, htmlFn) {
   map.on('mouseleave', layerId, () => map.getCanvas().style.cursor = '');
 }
 
-// Mousemove throttled con requestAnimationFrame (zero lag DOM)
 let coordsRaf = null;
 let lastLngLat = null;
 map.on('mousemove', e => {
@@ -485,7 +482,7 @@ async function loadWebcams() {
   }
 }
 
-// --- AIRSPACE (PAUSA AUTOMATICA DURANTE PAN/ZOOM PER 60 FPS) ---
+// --- AIRSPACE ---
 function renderFilteredAircraft() {
   if (state.isMoving || !map.getSource('aircraft') || !DOM.toggleAir.checked) return;
 
@@ -626,6 +623,60 @@ async function loadGdeltMap() {
   } catch { document.getElementById('gdelt-count').innerText = 'STANDBY'; }
 }
 
+// --- EW // GPS JAMMING (GITHUB ACTIONS GEOJSON) ---
+async function loadGpsJam() {
+  try {
+    const res = await fetch('/data/gpsjam.geojson');
+    if (!res.ok) throw new Error('Not ready');
+    const data = await res.json();
+    const feats = data.features || [];
+    const dateTag = data.metadata?.date || 'LIVE';
+    document.getElementById('gpsjam-count').innerText = `${feats.length} ZONE EW (${dateTag})`;
+
+    if (map.getSource('gpsjam')) {
+      map.getSource('gpsjam').setData(data);
+    } else {
+      map.addSource('gpsjam', { type: 'geojson', data });
+      const vis = document.getElementById('toggle-gpsjam').checked ? 'visible' : 'none';
+      const beforeId = map.getLayer('ships-layer') ? 'ships-layer' : undefined;
+
+      map.addLayer({
+        id: 'gpsjam-fill',
+        type: 'fill',
+        source: 'gpsjam',
+        layout: { visibility: vis },
+        paint: {
+          'fill-color': ['match', ['get', 'level'], 'high', '#ff2a4b', '#ffb800'],
+          'fill-opacity': ['match', ['get', 'level'], 'high', 0.42, 0.25]
+        }
+      }, beforeId);
+
+      map.addLayer({
+        id: 'gpsjam-outline',
+        type: 'line',
+        source: 'gpsjam',
+        layout: { visibility: vis },
+        paint: {
+          'line-color': ['match', ['get', 'level'], 'high', '#ff2a4b', '#ffb800'],
+          'line-width': 1,
+          'line-opacity': 0.75
+        }
+      }, beforeId);
+
+      bindPopup('gpsjam-fill', p => `
+        <div class="dossier-hdr" style="color:${p.level === 'high' ? '#ff2a4b' : '#ffb800'};">EW // GPS JAMMING (${p.level.toUpperCase()})</div>
+        <div class="dossier-row"><span class="dossier-k">INTERFERENCE:</span><span class="dossier-v">${p.pct}% AIRCRAFT</span></div>
+        <div class="dossier-row"><span class="dossier-k">AFFECTED / OK:</span><span class="dossier-v">${p.bad} BAD / ${p.good} GOOD</span></div>
+        <div class="dossier-row"><span class="dossier-k">H3 CELL:</span><span class="dossier-v">${p.hex}</span></div>
+        <div class="dossier-row"><span class="dossier-k">DATE:</span><span class="dossier-v">${p.date}</span></div>
+      `);
+    }
+    addLog(`EW GPSJAM SYNCED: ${feats.length} HEX ZONES`);
+  } catch {
+    document.getElementById('gpsjam-count').innerText = 'RUN GITHUB ACTION';
+  }
+}
+
 // --- ISS ORBITAL ---
 async function loadISS() {
   try {
@@ -717,6 +768,7 @@ toggleLayer('toggle-cables', ['cables-layer']);
 toggleLayer('toggle-cams', ['cams-layer'], loadWebcams);
 toggleLayer('toggle-air', ['air-layer'], loadAircraft);
 toggleLayer('toggle-gdelt', ['gdelt-layer']);
+toggleLayer('toggle-gpsjam', ['gpsjam-fill', 'gpsjam-outline']);
 toggleLayer('toggle-iss', ['iss-layer', 'iss-trail-layer']);
 toggleLayer('toggle-eq', ['eq-layer']);
 toggleLayer('toggle-nasa', ['nasa-layer']);
@@ -742,7 +794,7 @@ map.on('load', async () => {
     loadSvgIcon('cam-icon', camSvg)
   ]);
 
-  addLog('AEGIS v3.3.1 ENGINE OPTIMIZED (60 FPS)');
+  addLog('AEGIS v3.4 EW GPSJAM & LOGISTICS ONLINE');
   initMaritimeAIS();
   loadSubseaCables();
   loadWeatherRadar();
@@ -750,6 +802,7 @@ map.on('load', async () => {
   loadAircraft(true);
   loadVerifiedNews();
   loadGdeltMap();
+  loadGpsJam();
   loadISS();
   loadEarthquakes();
   loadNasaEvents();
