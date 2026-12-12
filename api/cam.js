@@ -12,12 +12,11 @@ async function resolveChannelLive(handle) {
   if (!res.ok) return null;
   const html = await res.text();
 
-  // Estrae l'ID dello stream attualmente in diretta sul canale
-  const canonical = html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})"/);
-  if (canonical) return canonical[1];
+  // Controllo rigido: accetta SOLO se lo stream è realmente in diretta ora
+  if (!html.includes('"isLiveNow":true')) return null;
 
-  const liveId = html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
-  return liveId ? liveId[1] : null;
+  const canonical = html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})"/);
+  return canonical ? canonical[1] : null;
 }
 
 export default async function handler(req) {
@@ -38,7 +37,7 @@ export default async function handler(req) {
       status: 200,
       headers: {
         'Content-Type': 'application/json',
-        'Cache-Control': 's-maxage=120, stale-while-revalidate=300'
+        'Cache-Control': 's-maxage=60, stale-while-revalidate=120'
       }
     });
   } catch {
