@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AEGIS // GLOBAL OSINT COMMAND v3.1</title>
+  <title>AEGIS // GLOBAL OSINT COMMAND v3.2</title>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -79,6 +79,17 @@
           <option value="low">BASSA (<10k ft)</option>
         </select>
         <input type="text" id="filter-air-search" class="tac-input" placeholder="FILTRA CALLSIGN / TIPO (es. RYR, NATO, C130)..." />
+      </div>
+    </div>
+
+    <!-- NUOVO LAYER: TRAFFICO MARITTIMO AIS -->
+    <div class="layer-card" style="border-color: rgba(250, 204, 21, 0.35);">
+      <div class="layer-row">
+        <div class="layer-meta">
+          <span class="layer-title"><span style="color: #facc15;">🚢</span> MARITIME (AIS GLOBAL)</span>
+          <span class="layer-sub" id="ships-count">CONNECTING AIS...</span>
+        </div>
+        <label class="switch"><input type="checkbox" id="toggle-ships" checked><span class="slider"></span></label>
       </div>
     </div>
 
@@ -166,7 +177,7 @@
 
   <!-- TERMINAL -->
   <div id="terminal" class="hud-panel">
-    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v3.1</span></div>
+    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v3.2</span></div>
     <div id="log-feed"></div>
   </div>
 
