@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AEGIS // GLOBAL OSINT COMMAND v2.8</title>
+  <title>AEGIS // GLOBAL OSINT COMMAND v2.9</title>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -79,14 +79,14 @@
     #btn-toggle-right { right: 12px; width: 420px; }
     .drawer-toggle.collapsed { width: auto !important; border-color: var(--border); color: var(--text-main); }
 
-    /* LEFT SIDEBAR (PIÙ GRANDE: 350px) */
+    /* LEFT SIDEBAR */
     #sidebar {
       position: fixed; top: 104px; left: 12px; width: 350px;
       padding: 14px; z-index: 20; display: flex; flex-direction: column; gap: 8px;
       max-height: calc(100vh - 255px); overflow-y: auto;
     }
-    #sidebar::-webkit-scrollbar, #news-list::-webkit-scrollbar { width: 4px; }
-    #sidebar::-webkit-scrollbar-thumb, #news-list::-webkit-scrollbar-thumb { background: var(--border); }
+    #sidebar::-webkit-scrollbar, #news-list::-webkit-scrollbar, .cctv-strip::-webkit-scrollbar { width: 4px; height: 4px; }
+    #sidebar::-webkit-scrollbar-thumb, #news-list::-webkit-scrollbar-thumb, .cctv-strip::-webkit-scrollbar-thumb { background: var(--border); }
 
     .section-hdr {
       font-size: 11px; color: var(--cyan); letter-spacing: 2px;
@@ -129,11 +129,13 @@
     .btn-tac {
       background: rgba(0, 240, 255, 0.06); border: 1px solid var(--border);
       color: var(--text-main); font-size: 9.5px; padding: 7px; cursor: pointer;
-      letter-spacing: 1px; transition: 0.2s; text-transform: uppercase;
+      letter-spacing: 1px; transition: 0.2s; text-transform: uppercase; text-decoration: none; text-align: center;
     }
     .btn-tac:hover, .btn-tac.active { background: var(--cyan); color: #000; font-weight: 700; box-shadow: 0 0 10px var(--cyan); }
+    .btn-green { border-color: var(--green); color: var(--green); background: rgba(0, 255, 102, 0.08); }
+    .btn-green:hover { background: var(--green); color: #000; box-shadow: 0 0 12px var(--green); }
 
-    /* RIGHT SIDEBAR: NOTIZIE POTENZIATE (PIÙ GRANDE: 420px) */
+    /* RIGHT SIDEBAR */
     #intel-panel {
       position: fixed; top: 104px; right: 12px; bottom: 16px; width: 420px;
       padding: 14px; z-index: 20; display: flex; flex-direction: column; gap: 10px;
@@ -147,17 +149,11 @@
       text-decoration: none; color: inherit; display: flex; gap: 12px; align-items: flex-start;
     }
     .news-card:hover { background: rgba(0, 240, 255, 0.1); border-color: var(--cyan); border-left-color: var(--green); }
-    .news-thumb {
-      width: 96px; height: 74px; object-fit: cover; flex-shrink: 0;
-      border: 1px solid rgba(0, 240, 255, 0.3); background: #06101c;
-    }
+    .news-thumb { width: 96px; height: 74px; object-fit: cover; flex-shrink: 0; border: 1px solid rgba(0, 240, 255, 0.3); background: #06101c; }
     .news-body { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
     .news-meta { display: flex; justify-content: space-between; font-size: 9.5px; color: var(--green); font-weight: 700; letter-spacing: 0.5px; }
     .news-title { font-size: 12px; line-height: 1.35; color: #f0f9ff; font-weight: 700; }
-    .news-desc {
-      font-size: 10px; line-height: 1.4; color: #94b2c4;
-      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-    }
+    .news-desc { font-size: 10px; line-height: 1.4; color: #94b2c4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
     /* TERMINAL LOG */
     #terminal {
@@ -170,6 +166,44 @@
     .log-time { color: var(--text-dim); margin-right: 5px; }
     .log-warn { color: var(--amber); }
     .log-err { color: var(--red); }
+
+    /* CCTV SURVEILLANCE MONITOR (HD / 4K MODAL) */
+    #cctv-modal {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: min(780px, 94vw); z-index: 60; padding: 12px;
+      display: none; flex-direction: column; gap: 10px;
+      border: 1px solid var(--green);
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.9), 0 0 25px rgba(0, 255, 102, 0.2);
+    }
+    #cctv-modal.open { display: flex; }
+    .cctv-hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid rgba(0, 255, 102, 0.3); padding-bottom: 8px;
+    }
+    .cctv-title-wrap { display: flex; align-items: center; gap: 10px; }
+    .rec-dot { width: 9px; height: 9px; background: var(--red); border-radius: 50%; animation: blink 1s infinite; box-shadow: 0 0 8px var(--red); }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+    .cctv-name { font-size: 13px; font-weight: 700; color: var(--green); letter-spacing: 1.5px; }
+    .cctv-coords { font-size: 10px; color: var(--text-dim); }
+    .cctv-actions { display: flex; gap: 6px; align-items: center; }
+
+    .cctv-video-box {
+      position: relative; width: 100%; aspect-ratio: 16 / 9;
+      background: #000; border: 1px solid rgba(0, 255, 102, 0.35); overflow: hidden;
+    }
+    .cctv-video-box iframe { width: 100%; height: 100%; border: none; }
+
+    .cctv-strip {
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;
+    }
+    .cctv-chip {
+      flex-shrink: 0; background: rgba(0, 255, 102, 0.06); border: 1px solid rgba(0, 255, 102, 0.25);
+      color: var(--text-main); font-size: 9.5px; padding: 5px 9px; cursor: pointer; transition: 0.2s;
+    }
+    .cctv-chip:hover, .cctv-chip.active { background: var(--green); color: #000; font-weight: 700; }
+
+    .cctv-custom { display: flex; gap: 6px; }
+    .cctv-custom input { flex: 1; }
 
     /* POPUP */
     .maplibregl-popup-content {
@@ -216,7 +250,7 @@
     </div>
   </div>
 
-  <!-- PULSANTI TOGGLE ANCORATI SOPRA LE RISPETTIVE BARRE -->
+  <!-- TOGGLE BARRE -->
   <button id="btn-toggle-left" class="drawer-toggle" onclick="toggleLeftPanel()">
     <span>◧ DATA FEEDS & RADAR</span>
     <span id="icon-left">▼ HIDE</span>
@@ -229,6 +263,21 @@
 
   <!-- LEFT PANEL -->
   <div id="sidebar" class="hud-panel">
+    <!-- NUOVO LAYER: WEBCAM CCTV -->
+    <div class="layer-card" style="border-color: rgba(0,255,102,0.35);">
+      <div class="layer-row">
+        <div class="layer-meta">
+          <span class="layer-title"><span style="color: var(--green);">📹</span> WEBCAMS (CCTV HD)</span>
+          <span class="layer-sub" id="cam-count">9 LIVE FEEDS READY</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button class="btn-tac btn-green" style="padding:3px 7px;" onclick="openCctv(WEBCAMS[0])">OPEN</button>
+          <label class="switch"><input type="checkbox" id="toggle-cams" checked><span class="slider"></span></label>
+        </div>
+      </div>
+    </div>
+
+    <!-- AIRSPACE -->
     <div class="layer-card">
       <div class="layer-row">
         <div class="layer-meta">
@@ -238,13 +287,13 @@
         <label class="switch"><input type="checkbox" id="toggle-air" checked><span class="slider"></span></label>
       </div>
       <div class="air-filters">
-        <select id="filter-air-type" class="tac-select" title="Filtra per natura">
+        <select id="filter-air-type" class="tac-select">
           <option value="all">NATURA: TUTTI</option>
           <option value="civ">SOLO CIVILI</option>
           <option value="mil">SOLO MILITARI</option>
           <option value="emg">EMERGENZE (7700)</option>
         </select>
-        <select id="filter-air-alt" class="tac-select" title="Filtra per quota">
+        <select id="filter-air-alt" class="tac-select">
           <option value="all">QUOTA: TUTTE</option>
           <option value="high">ALTA (>30k ft)</option>
           <option value="mid">MEDIA (10k-30k)</option>
@@ -318,11 +367,52 @@
 
   <!-- TERMINAL -->
   <div id="terminal" class="hud-panel">
-    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v2.8</span></div>
+    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v2.9</span></div>
     <div id="log-feed"></div>
   </div>
 
+  <!-- CCTV SURVEILLANCE MODAL (HD / 4K) -->
+  <div id="cctv-modal" class="hud-panel">
+    <div class="cctv-hdr">
+      <div class="cctv-title-wrap">
+        <span class="rec-dot"></span>
+        <div>
+          <div class="cctv-name" id="cctv-title">CAM-01 // LIVE FEED</div>
+          <div class="cctv-coords" id="cctv-meta">HD 1080P/4K STREAM</div>
+        </div>
+      </div>
+      <div class="cctv-actions">
+        <a id="cctv-fallback-link" href="#" target="_blank" rel="noopener" class="btn-tac" style="padding:4px 8px;">FIND LIVE ↗</a>
+        <button class="btn-tac" style="padding:4px 10px; border-color:var(--red); color:var(--red);" onclick="closeCctv()">✕ CLOSE</button>
+      </div>
+    </div>
+
+    <div class="cctv-video-box">
+      <iframe id="cctv-iframe" src="" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+    </div>
+
+    <div class="cctv-strip" id="cctv-switcher"></div>
+
+    <div class="cctv-custom">
+      <input type="text" id="custom-cam-url" class="tac-input" style="grid-column:auto;" placeholder="Incolla un link YouTube Live qualsiasi per vederlo qui in HD..." />
+      <button class="btn-tac btn-green" style="padding:5px 12px;" onclick="loadCustomCam()">+ LOAD</button>
+    </div>
+  </div>
+
   <script>
+    // CATALOGO WEBCAM STRATEGICHE 24/7 (HD/4K YouTube Live)
+    const WEBCAMS = [
+      { id: 'CAM-01', name: 'JERUSALEM // WESTERN WALL', coords: [35.2345, 31.7767], yt: 'LueIPEfeFyo', q: 'Jerusalem live webcam' },
+      { id: 'CAM-02', name: 'NYC // MANHATTAN SKYLINE', coords: [-73.9855, 40.7580], yt: 'ovLS4Ah4fcM', q: 'Times Square EarthCam live' },
+      { id: 'CAM-03', name: 'VENICE // GRAND CANAL 4K', coords: [12.3359, 45.4371], yt: 'ph1vpnYIxJk', q: 'Venice Italy live webcam 4k' },
+      { id: 'CAM-04', name: 'TOKYO // SHIBUYA CROSSING', coords: [139.7006, 35.6595], yt: 'dfVK7ld38Ys', q: 'Shibuya crossing live camera' },
+      { id: 'CAM-05', name: 'ETNA // VOLCANO MONITOR', coords: [14.9934, 37.7510], yt: '2m1b9h3zX6k', q: 'Etna volcano live webcam' },
+      { id: 'CAM-06', name: 'KYIV // SECTOR MONITOR', coords: [30.5234, 50.4501], yt: 'e2gC37ILQmk', q: 'Kyiv Ukraine live webcam' },
+      { id: 'CAM-07', name: 'TAIPEI // TAIWAN STRAIT', coords: [121.5654, 25.0330], yt: 'z_fY1pj1VBw', q: 'Taipei Taiwan live webcam' },
+      { id: 'CAM-08', name: 'LONDON // ABBEY ROAD', coords: [-0.1774, 51.5320], yt: '57w2gYXjRic', q: 'London live webcam 4k' },
+      { id: 'CAM-09', name: 'ORBIT // EARTH FROM ISS', coords: [0.0, 20.0], yt: 'P9C25Un7xaM', q: 'NASA ISS live earth view' }
+    ];
+
     const NEWS_CHANNELS = {
       world: [
         { name: 'BBC WORLD', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
@@ -352,14 +442,12 @@
     const state = {
       channel: 'world', issCoords: null, issTrail: [],
       rawAircraft: [], lastAirTs: Date.now(),
-      airAbort: null, moveTimer: null, airLoading: false
+      airAbort: null, moveTimer: null, airLoading: false, activeCamId: null
     };
 
     function toggleLeftPanel() {
-      const sb = document.getElementById('sidebar');
-      const term = document.getElementById('terminal');
-      const btn = document.getElementById('btn-toggle-left');
-      const icon = document.getElementById('icon-left');
+      const sb = document.getElementById('sidebar'), term = document.getElementById('terminal');
+      const btn = document.getElementById('btn-toggle-left'), icon = document.getElementById('icon-left');
       const isHidden = sb.classList.toggle('hidden-left');
       term.classList.toggle('hidden-left', isHidden);
       btn.classList.toggle('collapsed', isHidden);
@@ -368,8 +456,7 @@
 
     function toggleRightPanel() {
       const ip = document.getElementById('intel-panel');
-      const btn = document.getElementById('btn-toggle-right');
-      const icon = document.getElementById('icon-right');
+      const btn = document.getElementById('btn-toggle-right'), icon = document.getElementById('icon-right');
       const isHidden = ip.classList.toggle('hidden-right');
       btn.classList.toggle('collapsed', isHidden);
       icon.innerText = isHidden ? '◀ SHOW' : '▼ HIDE';
@@ -389,19 +476,76 @@
     const map = new maplibregl.Map({
       container: 'map',
       style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
-      center: [14.5, 38.5], zoom: 5.2
+      center: [14.5, 38.5], zoom: 5.0
     });
     map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
 
-    function loadPlaneIcon(name, fillColor) {
+    // CARICAMENTO ICONE SVG (Aerei + Telecamere CCTV)
+    function loadSvgIcon(name, svgStr) {
       return new Promise(resolve => {
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24">
-          <path fill="${fillColor}" stroke="#03070c" stroke-width="1.2" d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
-        </svg>`;
         const img = new Image(32, 32);
         img.onload = () => { if (!map.hasImage(name)) map.addImage(name, img); resolve(); };
-        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
       });
+    }
+
+    // GESTIONE MONITOR CCTV HD/4K
+    function openCctv(cam, fly = true) {
+      state.activeCamId = cam.id;
+      document.getElementById('cctv-title').innerText = `${cam.id} // ${cam.name}`;
+      document.getElementById('cctv-meta').innerText = `COORDS: ${cam.coords[1].toFixed(3)}°, ${cam.coords[0].toFixed(3)}° | HD STREAM`;
+      document.getElementById('cctv-iframe').src = `https://www.youtube.com/embed/${cam.yt}?autoplay=1&mute=1&rel=0&modestbranding=1`;
+      document.getElementById('cctv-fallback-link').href = `https://www.youtube.com/results?search_query=${encodeURIComponent(cam.q)}&sp=EgJAAQ%253D%253D`;
+      document.getElementById('cctv-modal').classList.add('open');
+
+      document.querySelectorAll('.cctv-chip').forEach(c => c.classList.toggle('active', c.dataset.id === cam.id));
+      if (fly && cam.id !== 'CAM-09') map.flyTo({ center: cam.coords, zoom: 7.5, speed: 1.4 });
+      addLog(`CCTV LOCKED: ${cam.name}`);
+    }
+
+    function closeCctv() {
+      document.getElementById('cctv-modal').classList.remove('open');
+      document.getElementById('cctv-iframe').src = ''; // Ferma lo stream per risparmiare banda
+    }
+
+    function loadCustomCam() {
+      const val = document.getElementById('custom-cam-url').value.trim();
+      const match = val.match(/(?:v=|youtu\.be\/|embed\/|live\/)([a-zA-Z0-9_-]{11})/);
+      if (!match) { addLog('LINK YOUTUBE NON VALIDO', 'err'); return; }
+      const ytId = match[1];
+      document.getElementById('cctv-title').innerText = 'CUSTOM // LIVE FEED';
+      document.getElementById('cctv-meta').innerText = `YT ID: ${ytId} | CUSTOM HD STREAM`;
+      document.getElementById('cctv-iframe').src = `https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1&rel=0`;
+      document.getElementById('custom-cam-url').value = '';
+      addLog(`CUSTOM CCTV LOADED: ${ytId}`);
+    }
+
+    function initWebcams() {
+      const switcher = document.getElementById('cctv-switcher');
+      switcher.innerHTML = WEBCAMS.map(c => `<button class="cctv-chip" data-id="${c.id}">${c.id}: ${c.name.split(' // ')[0]}</button>`).join('');
+      switcher.querySelectorAll('.cctv-chip').forEach((btn, idx) => btn.addEventListener('click', () => openCctv(WEBCAMS[idx], true)));
+
+      const geojson = {
+        type: 'FeatureCollection',
+        features: WEBCAMS.map(c => ({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: c.coords },
+          properties: { id: c.id }
+        }))
+      };
+
+      map.addSource('webcams', { type: 'geojson', data: geojson });
+      map.addLayer({
+        id: 'cams-layer', type: 'symbol', source: 'webcams',
+        layout: { 'icon-image': 'cam-icon', 'icon-size': 0.82, 'icon-allow-overlap': true }
+      });
+
+      map.on('click', 'cams-layer', e => {
+        const cam = WEBCAMS.find(c => c.id === e.features[0].properties.id);
+        if (cam) openCctv(cam, false);
+      });
+      map.on('mouseenter', 'cams-layer', () => map.getCanvas().style.cursor = 'pointer');
+      map.on('mouseleave', 'cams-layer', () => map.getCanvas().style.cursor = '');
     }
 
     map.on('mousemove', e => {
@@ -445,29 +589,24 @@
           lat += (distNm / 60) * Math.cos(rad);
           lon += (distNm / (60 * Math.max(Math.cos((lat * Math.PI) / 180), 0.1))) * Math.sin(rad);
         }
-
         filtered.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: p });
       }
 
       map.getSource('aircraft').setData({ type: 'FeatureCollection', features: filtered });
       const milCount = filtered.filter(f => f.properties.mil === 1).length;
-      const modeTag = map.getZoom() <= 5.5 ? 'WIDE' : 'LOCAL';
-      document.getElementById('air-count').innerText = `${filtered.length} VOLI (${milCount} MIL) [${modeTag}]`;
+      document.getElementById('air-count').innerText = `${filtered.length} VOLI (${milCount} MIL) [${map.getZoom() <= 5.5 ? 'WIDE' : 'LOCAL'}]`;
     }
 
     async function loadAircraft(isManualMove = false) {
       if (!document.getElementById('toggle-air').checked) return;
       if (state.airLoading && !isManualMove) return;
-
       if (state.airAbort) state.airAbort.abort();
       state.airAbort = new AbortController();
       state.airLoading = true;
 
       const c = map.getCenter();
-      const url = `/api/airspace?lat=${c.lat.toFixed(2)}&lon=${c.lng.toFixed(2)}&zoom=${map.getZoom().toFixed(2)}`;
-
       try {
-        const res = await fetch(url, { signal: state.airAbort.signal });
+        const res = await fetch(`/api/airspace?lat=${c.lat.toFixed(2)}&lon=${c.lng.toFixed(2)}&zoom=${map.getZoom().toFixed(2)}`, { signal: state.airAbort.signal });
         if (!res.ok) throw new Error('Proxy');
         const json = await res.json();
 
@@ -479,14 +618,11 @@
             properties: {
               baseLat: a.lat, baseLon: a.lon, gsKnots: Number(a.gs) || 0,
               callsign: (a.flight || a.r || a.hex || 'N/A').trim().toUpperCase(),
-              type: (a.t || 'N/A').toUpperCase(),
-              reg: (a.r || 'N/A').toUpperCase(),
-              squawk: String(a.squawk || ''),
-              altNum,
+              type: (a.t || 'N/A').toUpperCase(), reg: (a.r || 'N/A').toUpperCase(),
+              squawk: String(a.squawk || ''), altNum,
               alt: a.alt_baro === 'ground' ? 'GND' : (a.alt_baro ? `${a.alt_baro} ft` : 'N/A'),
               vel: a.gs ? `${Math.round(a.gs * 1.852)} km/h` : '0 km/h',
-              hdgNum: Number(a.track) || 0,
-              hdg: a.track ? `${Math.round(a.track)}°` : 'N/A',
+              hdgNum: Number(a.track) || 0, hdg: a.track ? `${Math.round(a.track)}°` : 'N/A',
               mil: isMil ? 1 : 0
             }
           };
@@ -515,9 +651,7 @@
         renderFilteredAircraft();
       } catch (e) {
         if (e.name !== 'AbortError' && state.rawAircraft.length === 0) document.getElementById('air-count').innerText = 'RETRYING RADAR...';
-      } finally {
-        state.airLoading = false;
-      }
+      } finally { state.airLoading = false; }
     }
 
     function bindPopup(layerId, htmlFn) {
@@ -528,17 +662,14 @@
       map.on('mouseleave', layerId, () => map.getCanvas().style.cursor = '');
     }
 
-    // 2. VERIFIED NEWS (Con Foto + Riassunto)
+    // 2. VERIFIED NEWS
     function extractImg(item) {
       if (item.thumbnail && item.thumbnail.startsWith('http')) return item.thumbnail;
       if (item.enclosure && item.enclosure.link && item.enclosure.link.startsWith('http')) return item.enclosure.link;
       const m = (item.description || '').match(/<img[^>]+src=["']([^"']+)["']/i);
       return m ? m[1] : null;
     }
-
-    function cleanText(html) {
-      return (html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-    }
+    const cleanText = html => (html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
     async function loadVerifiedNews() {
       const list = document.getElementById('news-list');
@@ -549,24 +680,17 @@
             .then(r => r.json()).then(d => (d.items || []).map(i => ({ ...i, src: f.name }))).catch(() => [])
         ));
         const items = res.flat().sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate)).slice(0, 30);
-
         list.innerHTML = items.map(a => {
-          const imgUrl = extractImg(a);
-          const snippet = cleanText(a.description);
-          const thumbHtml = imgUrl ? `<img class="news-thumb" src="${imgUrl}" loading="lazy" onerror="this.style.display='none'" />` : '';
+          const imgUrl = extractImg(a), snippet = cleanText(a.description);
           return `
             <a class="news-card" href="${a.link}" target="_blank" rel="noopener noreferrer">
-              ${thumbHtml}
+              ${imgUrl ? `<img class="news-thumb" src="${imgUrl}" loading="lazy" onerror="this.style.display='none'" />` : ''}
               <div class="news-body">
-                <div class="news-meta">
-                  <span>${a.src}</span>
-                  <span>${a.pubDate ? a.pubDate.substr(11, 5) + ' UTC' : 'LIVE'}</span>
-                </div>
+                <div class="news-meta"><span>${a.src}</span><span>${a.pubDate ? a.pubDate.substr(11, 5) + ' UTC' : 'LIVE'}</span></div>
                 <div class="news-title">${a.title}</div>
                 ${snippet ? `<div class="news-desc">${snippet}</div>` : ''}
               </div>
-            </a>
-          `;
+            </a>`;
         }).join('') || '<div style="font-size:10px; color:var(--amber); text-align:center;">FEED BUSY</div>';
         addLog(`WIRE [${state.channel.toUpperCase()}]: ${items.length} DOSSIERS`);
       } catch { addLog('WIRE ERROR', 'err'); }
@@ -575,16 +699,12 @@
     // 3. CONFLICTS
     async function loadGdeltMap() {
       try {
-        const res = await fetch('/api/conflicts');
-        const data = await res.json();
+        const data = await (await fetch('/api/conflicts')).json();
         document.getElementById('gdelt-count').innerText = `${(data.features || []).length} HOTSPOTS`;
         if (map.getSource('gdelt')) map.getSource('gdelt').setData(data);
         else {
           map.addSource('gdelt', { type: 'geojson', data });
-          map.addLayer({
-            id: 'gdelt-layer', type: 'circle', source: 'gdelt',
-            paint: { 'circle-radius': ['interpolate', ['linear'], ['coalesce', ['get', 'count'], 1], 1, 5, 20, 14], 'circle-color': '#d946ef', 'circle-opacity': 0.7, 'circle-stroke-width': 1.5, 'circle-stroke-color': '#00f0ff' }
-          });
+          map.addLayer({ id: 'gdelt-layer', type: 'circle', source: 'gdelt', paint: { 'circle-radius': ['interpolate', ['linear'], ['coalesce', ['get', 'count'], 1], 1, 5, 20, 14], 'circle-color': '#d946ef', 'circle-opacity': 0.7, 'circle-stroke-width': 1.5, 'circle-stroke-color': '#00f0ff' } });
           bindPopup('gdelt-layer', p => `<div class="dossier-hdr">CONFLICT // ${p.name || 'SECTOR'}</div><div class="gdelt-links">${p.html || ''}</div>`);
         }
       } catch { document.getElementById('gdelt-count').innerText = 'STANDBY'; }
@@ -649,34 +769,34 @@
 
     ['filter-air-type', 'filter-air-alt'].forEach(id => document.getElementById(id).addEventListener('change', renderFilteredAircraft));
     document.getElementById('filter-air-search').addEventListener('input', renderFilteredAircraft);
-
-    map.on('moveend', () => {
-      clearTimeout(state.moveTimer);
-      state.moveTimer = setTimeout(() => loadAircraft(true), 250);
-    });
+    map.on('moveend', () => { clearTimeout(state.moveTimer); state.moveTimer = setTimeout(() => loadAircraft(true), 250); });
 
     const toggleLayer = (id, layers, cb) => document.getElementById(id).addEventListener('change', e => {
       const v = e.target.checked ? 'visible' : 'none';
       layers.forEach(l => { if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', v); });
       if (cb && e.target.checked) cb(true);
     });
+    toggleLayer('toggle-cams', ['cams-layer']);
     toggleLayer('toggle-air', ['air-layer'], loadAircraft);
     toggleLayer('toggle-gdelt', ['gdelt-layer']);
     toggleLayer('toggle-iss', ['iss-layer', 'iss-trail-layer']);
     toggleLayer('toggle-eq', ['eq-layer']);
     toggleLayer('toggle-nasa', ['nasa-layer']);
 
-    if (window.innerWidth <= 900) {
-      toggleLeftPanel();
-      toggleRightPanel();
-    }
+    if (window.innerWidth <= 900) { toggleLeftPanel(); toggleRightPanel(); }
 
     map.on('load', async () => {
+      const planeSvg = c => `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><path fill="${c}" stroke="#03070c" stroke-width="1.2" d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>`;
+      const camSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2" fill="#00ff66" stroke="#03070c" stroke-width="1.5"/><polygon points="16,10 22,7 22,17 16,14" fill="#00ff66" stroke="#03070c" stroke-width="1.5"/><circle cx="7" cy="11" r="2" fill="#03070c"/></svg>`;
+
       await Promise.all([
-        loadPlaneIcon('plane-civ', '#00f0ff'),
-        loadPlaneIcon('plane-mil', '#ff2a4b')
+        loadSvgIcon('plane-civ', planeSvg('#00f0ff')),
+        loadSvgIcon('plane-mil', planeSvg('#ff2a4b')),
+        loadSvgIcon('cam-icon', camSvg)
       ]);
-      addLog('AEGIS v2.8 HUD & RICH WIRE READY');
+
+      initWebcams();
+      addLog('AEGIS v2.9 CCTV SURVEILLANCE ONLINE');
       loadAircraft(true); loadVerifiedNews(); loadGdeltMap(); loadISS(); loadEarthquakes(); loadNasaEvents();
 
       setInterval(renderFilteredAircraft, 1000);
