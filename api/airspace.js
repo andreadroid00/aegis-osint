@@ -4,7 +4,7 @@ export default async function handler(req, res) {
     const response = await fetch(`https://api.adsb.lol/v2/point/${lat}/${lon}/${dist}`);
     if (!response.ok) throw new Error('Upstream error');
     const data = await response.json();
-    res.setHeader('Cache-Control', 's-maxage=5, stale-while-revalidate');
+    res.setHeader('Cache-Control', 's-maxage=2, stale-while-revalidate');
     res.status(200).json(data);
   } catch (error) {
     res.status(500).json({ error: 'Airspace feed unavailable', ac: [] });
