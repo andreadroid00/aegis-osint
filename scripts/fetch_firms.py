@@ -7,28 +7,27 @@ import requests
 MAP_KEY = os.environ.get("FIRMS_MAP_KEY", "").strip()
 OUT_PATH = "data/firms.geojson"
 
-FALLBACK_URLS = [
-    "https://data.humdata.org/dataset/nasa-firms-active-fire-global-viirs/resource/download/viirs-noaa21-c2-global-24h.csv",
-    "https://data.humdata.org/dataset/nasa-firms-active-fire-global-viirs/resource/download/viirs-snpp-c2-global-24h.csv",
+PUBLIC_CSV_URLS = [
+    "https://firms.modaps.eosdis.nasa.gov/data/active_fire/modis-c6.1/csv/MODIS_C6_1_Global_24h.csv",
     "https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_Global_24h.csv",
-    "https://firms.modaps.eosdis.eosdis.nasa.gov/data/active_fire/suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2_Global_24h.csv"
+    "https://firms.modaps.eosdis.nasa.gov/data/active_fire/suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2_Global_24h.csv",
 ]
 
 
-def discover_hdx_csv_urls():
+def discover_hdx_urls():
     urls = []
     try:
         r = requests.get(
-            "https://data.humdata.org/api/3/action/package_show?id=nasa-firms-active-fire-global-viirs",
-            timeout=20
+            "https://data.humdata.org/api/3/action/package_search?q=firms+active+fire&rows=5",
+            timeout=20,
         )
         r.raise_for_status()
-        pkg = r.json().get("result", {})
-        for res in pkg.get("resources", []):
-            dl = res.get("url") or res.get("download_url") or ""
-            fmt = (res.get("format") or "").upper()
-            if dl.lower().endswith(".csv") or fmt == "CSV":
-                urls.append(dl)
+        results = r.json().get("result", {}).get("results", [])
+        for pkg in results:
+            for res in pkg.get("resources", []):
+                u = res.get("url") or ""
+                if ".csv" in u.lower():
+                    urls.append(u)
     except Exception:
         pass
     return urls
@@ -38,29 +37,45 @@ def fetch_csv():
     headers = {"User-Agent": "AEGIS-OSINT/3.4"}
 
     if MAP_KEY:
-        url = f"https://firms.modaps.eosdis.nasa.gov/api/area/csv/{MAP_KEY}/VIIRS_NOAA21_NRT/world/2"
-        r = requests.get(url, headers=headers, timeout=45)
-        r.raise_for_status()
-        if "latitude" in r.text.splitlines()[0].lower():
-            return r.text
-
-    candidates = discover_hdx_csv_urls() + FALLBACK_URLS
-    last_err = None
-    for url in candidates:
         try:
-            r = requests.get(url, headers=headers, timeout=60)
+            url = f"https://firms.modaps.eosdis.nasa.gov/api/area/csv/{MAP_KEY}/VIIRS_NOAA21_NRT/world/2"
+            r = requests.get(url, headers=headers, timeout=45)
             r.raise_for_status()
-            first_line = (r.text.splitlines() or [""])[0].lower()
-            if "latitude" in first_line or "lat" in first_line:
+            first = (r.text.splitlines() or [""])[0].lower()
+            if "latitude" in first or "lat" in first:
                 return r.text
         except Exception as e:
-            last_err = e
+            print(f"FIRMS MAP_KEY fetch failed: {e}")
 
-    raise RuntimeError(f"Nessun feed FIRMS CSV disponibile. Ultimo errore: {last_err}")
+    for url in PUBLIC_CSV_URLS + discover_hdx_urls():
+        try:
+            r = requests.get(url, headers=headers, timeout=45)
+            r.raise_for_status()
+            first = (r.text.splitlines() or [""])[0].lower()
+            if ("latitude" in first or "lat" in first) and ("frp" in first or "brightness" in first):
+                print(f"Using feed: {url}")
+                return r.text
+        except Exception as e:
+            print(f"Skipping {url}: {e}")
+
+    return None
 
 
 def main():
     raw_csv = fetch_csv()
+    os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
+
+    if not raw_csv:
+        print("No public FIRMS CSV reachable without API key.")
+        if not os.path.exists(OUT_PATH):
+            with open(OUT_PATH, "w", encoding="utf-8") as f:
+                json.dump(
+                    {"type": "FeatureCollection", "metadata": {"count": 0}, "features": []},
+                    f,
+                    separators=(",", ":"),
+                )
+        return
+
     reader = csv.DictReader(io.StringIO(raw_csv))
     features = []
 
@@ -83,7 +98,7 @@ def main():
         acq_time = str(row.get("acq_time", "")).zfill(4)
         time_fmt = f"{acq_time[:2]}:{acq_time[2:]} UTC" if len(acq_time) == 4 else ""
         daynight = row.get("daynight", "")
-        sat = row.get("satellite") or row.get("version") or "VIIRS"
+        sat = row.get("satellite") or row.get("version") or "FIRMS"
 
         severity = "extreme" if frp >= 100 else ("high" if frp >= 35 else "mod")
         features.append({
@@ -96,19 +111,18 @@ def main():
                 "time": time_fmt,
                 "dn": daynight,
                 "sat": sat,
-                "sev": severity
-            }
+                "sev": severity,
+            },
         })
 
     features.sort(key=lambda f: f["properties"]["frp"], reverse=True)
     features = features[:3500]
 
-    os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
     with open(OUT_PATH, "w", encoding="utf-8") as f:
         json.dump(
             {"type": "FeatureCollection", "metadata": {"count": len(features)}, "features": features},
             f,
-            separators=(",", ":")
+            separators=(",", ":"),
         )
 
     print(f"Saved {len(features)} NASA FIRMS thermal anomalies to {OUT_PATH}")
