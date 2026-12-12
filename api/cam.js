@@ -1,39 +1,59 @@
 export const config = { runtime: 'edge' };
 
-async function resolveChannelLive(handle) {
-  const path = handle.startsWith('channel/') || handle.startsWith('@') ? handle : `@${handle}`;
-  const res = await fetch(`https://www.youtube.com/${path}/live`, {
-    headers: {
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-      'Accept-Language': 'en-US,en;q=0.9',
-      'Cookie': 'SOCS=CAI'
-    }
-  });
-  if (!res.ok) return null;
-  const html = await res.text();
-
-  // Controllo rigido: accetta SOLO se lo stream è realmente in diretta ora
-  if (!html.includes('"isLiveNow":true')) return null;
-
-  const canonical = html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})"/);
-  return canonical ? canonical[1] : null;
-}
-
 export default async function handler(req) {
-  const { searchParams } = new URL(req.url);
-  const handle = searchParams.get('handle');
-  const fallback = searchParams.get('fallback');
-
-  if (!handle) {
-    return new Response(JSON.stringify({ error: 'Missing handle' }), { status: 400 });
+  const apiKey = process.env.WINDY_API_KEY;
+  if (!apiKey) {
+    return new Response(JSON.stringify({ webcams: [], error: 'MISSING_KEY' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' }
+    });
   }
 
+  const { searchParams } = new URL(req.url);
+  const lat = parseFloat(searchParams.get('lat') || '38.5').toFixed(3);
+  const lon = parseFloat(searchParams.get('lon') || '14.5').toFixed(3);
+  const radius = Math.min(Math.max(parseInt(searchParams.get('radius') || '200', 10), 10), 250);
+
+  const url = `https://api.windy.com/webcams/api/v3/webcams?nearby=${lat},${lon},${radius}&limit=50&include=location,images,player`;
+
   try {
-    let videoId = await resolveChannelLive(handle);
-    if (!videoId && fallback) {
-      videoId = await resolveChannelLive(fallback);
+    const res = await fetch(url, {
+      headers: {
+        'x-windy-api-key': apiKey,
+        'User-Agent': 'AEGIS-OSINT/3.0'
+      }
+    });
+
+    if (!res.ok) {
+      return new Response(JSON.stringify({ webcams: [], error: `WINDY_${res.status}` }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      });
     }
-    return new Response(JSON.stringify({ videoId }), {
+
+    const data = await res.json();
+    const webcams = (data.webcams || [])
+      .filter(w => w.status === 'active' && w.location)
+      .map(w => {
+        const p = w.player || {};
+        const liveUrl = typeof p.live === 'string' ? p.live : (p.live?.embed || null);
+        const dayUrl = typeof p.day === 'string' ? p.day : (p.day?.embed || null);
+        const imgUrl = w.images?.current?.preview || w.images?.daylight?.preview || null;
+
+        return {
+          id: String(w.webcamId),
+          title: w.title || 'LIVE WEBCAM',
+          city: w.location.city || '',
+          country: w.location.country || '',
+          lat: w.location.latitude,
+          lon: w.location.longitude,
+          img: imgUrl,
+          live: liveUrl,
+          day: dayUrl
+        };
+      });
+
+    return new Response(JSON.stringify({ webcams }), {
       status: 200,
       headers: {
         'Content-Type': 'application/json',
@@ -41,7 +61,7 @@ export default async function handler(req) {
       }
     });
   } catch {
-    return new Response(JSON.stringify({ videoId: null }), {
+    return new Response(JSON.stringify({ webcams: [], error: 'FETCH_ERROR' }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' }
     });
