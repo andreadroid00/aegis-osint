@@ -102,6 +102,132 @@ function setNewsChannel(ch, btn) {
   loadVerifiedNews();
 }
 
+// --- MARITIME AIS GLOBAL (OPEN WATERS VECTOR TILES) ---
+function decodeShipType(code) {
+  const n = Number(code) || 0;
+  if (n === 35) return 'MILITARY OPS';
+  if (n === 30) return 'FISHING';
+  if (n === 31 || n === 32 || n === 52) return 'TUG / TOWING';
+  if (n === 36 || n === 37) return 'SAILING / YACHT';
+  if (n === 51) return 'SEARCH & RESCUE';
+  if (n === 55) return 'LAW ENFORCEMENT';
+  if (n >= 60 && n <= 69) return 'PASSENGER';
+  if (n >= 70 && n <= 79) return 'CARGO';
+  if (n >= 80 && n <= 89) return 'TANKER';
+  if (n >= 40 && n <= 49) return 'HIGH SPEED CRAFT';
+  return n ? `TYPE ${n}` : 'VESSEL';
+}
+
+function updateShipCount() {
+  if (!map.getLayer('ships-layer') || !document.getElementById('toggle-ships').checked) return;
+  try {
+    const feats = map.queryRenderedFeatures({ layers: ['ships-layer'] });
+    const seen = new Set();
+    let mil = 0;
+    for (const f of feats) {
+      const m = f.properties.mmsi || f.properties.MMSI || f.id;
+      if (!seen.has(m)) {
+        seen.add(m);
+        if (Number(f.properties.ship_type || f.properties.type) === 35) mil++;
+      }
+    }
+    document.getElementById('ships-count').innerText = `${seen.size} NAVI IN VISTA${mil ? ` (${mil} MIL)` : ''}`;
+  } catch {}
+}
+
+function initMaritimeAIS() {
+  try {
+    if (!map.getSource('vessels')) {
+      map.addSource('vessels', {
+        type: 'vector',
+        url: 'https://ais.openwaters.io/v1/vessels/tiles.json'
+      });
+
+      const vis = document.getElementById('toggle-ships').checked ? 'visible' : 'none';
+      const beforeId = map.getLayer('air-layer') ? 'air-layer' : undefined;
+
+      map.addLayer({
+        id: 'ships-layer',
+        type: 'symbol',
+        source: 'vessels',
+        'source-layer': 'vessels',
+        layout: {
+          'icon-image': [
+            'case',
+            ['==', ['coalesce', ['get', 'ship_type'], ['get', 'type'], 0], 35], 'ship-mil',
+            'ship-civ'
+          ],
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.34, 6, 0.52, 10, 0.82],
+          'icon-rotate': [
+            'case',
+            ['all', ['has', 'heading'], ['<', ['get', 'heading'], 360]], ['get', 'heading'],
+            ['all', ['has', 'true_heading'], ['<', ['get', 'true_heading'], 360]], ['get', 'true_heading'],
+            ['all', ['has', 'cog'], ['<', ['get', 'cog'], 360]], ['get', 'cog'],
+            0
+          ],
+          'icon-rotation-alignment': 'map',
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+          'visibility': vis
+        }
+      }, beforeId);
+
+      map.on('click', 'ships-layer', async e => {
+        const f = e.features[0];
+        const p = f.properties || {};
+        const coords = f.geometry.coordinates.slice();
+        const mmsi = p.mmsi || p.MMSI || 'N/A';
+        const baseName = (p.name || p.ship_name || `MMSI ${mmsi}`).trim();
+        const baseType = decodeShipType(p.ship_type || p.type);
+        const isMil = Number(p.ship_type || p.type) === 35;
+
+        const popup = new maplibregl.Popup()
+          .setLngLat(coords)
+          .setHTML(`
+            <div class="dossier-hdr">${isMil ? '<span style="color:#ff2a4b;">[MIL]</span> ' : ''}AIS // ${baseName}</div>
+            <div class="dossier-row"><span class="dossier-k">MMSI:</span><span class="dossier-v">${mmsi}</span></div>
+            <div class="dossier-row"><span class="dossier-k">TYPE:</span><span class="dossier-v">${baseType}</span></div>
+            <div style="font-size:9px; color:var(--text-dim); margin-top:4px;">SYNCING FULL DOSSIER...</div>
+          `)
+          .addTo(map);
+
+        if (mmsi && mmsi !== 'N/A') {
+          try {
+            const d = await (await fetch(`/api/ships?mmsi=${mmsi}`)).json();
+            if (!d || d.error) return;
+            const name = (d.name || d.ship_name || baseName).trim();
+            const sType = decodeShipType(d.ship_type ?? d.type ?? p.ship_type);
+            const milTag = Number(d.ship_type ?? d.type) === 35 ? '<span style="color:#ff2a4b;">[MIL]</span> ' : '';
+            const sogNum = d.sog ?? p.sog;
+            const speed = (sogNum != null && sogNum < 102) ? `${Number(sogNum).toFixed(1)} kn (${Math.round(sogNum * 1.852)} km/h)` : 'N/A';
+            const cogNum = d.cog ?? p.cog;
+            const course = (cogNum != null && cogNum < 360) ? `${Math.round(cogNum)}°` : 'N/A';
+            const dest = (d.destination || '').trim() || 'N/A';
+            const callsign = (d.callsign || d.call_sign || '').trim() || 'N/A';
+
+            popup.setHTML(`
+              <div class="dossier-hdr">${milTag}AIS // ${name}</div>
+              <div class="dossier-row"><span class="dossier-k">TYPE:</span><span class="dossier-v" style="color:#facc15;">${sType}</span></div>
+              <div class="dossier-row"><span class="dossier-k">MMSI / CALL:</span><span class="dossier-v">${mmsi} / ${callsign}</span></div>
+              <div class="dossier-row"><span class="dossier-k">SPEED:</span><span class="dossier-v">${speed}</span></div>
+              <div class="dossier-row"><span class="dossier-k">COURSE:</span><span class="dossier-v">${course}</span></div>
+              <div class="dossier-row"><span class="dossier-k">DEST:</span><span class="dossier-v">${dest}</span></div>
+              <div class="gdelt-links"><a href="https://openwaters.io/ais/vessels/${mmsi}" target="_blank" rel="noopener">OPEN VESSEL TRACK ↗</a></div>
+            `);
+          } catch {}
+        }
+      });
+
+      map.on('mouseenter', 'ships-layer', () => map.getCanvas().style.cursor = 'pointer');
+      map.on('mouseleave', 'ships-layer', () => map.getCanvas().style.cursor = '');
+      map.on('idle', updateShipCount);
+    }
+    addLog('MARITIME AIS VECTOR NETWORK ONLINE');
+  } catch {
+    document.getElementById('ships-count').innerText = 'AIS STANDBY';
+  }
+}
+
 // --- WEATHER RADAR LIVE (RAINVIEWER) ---
 async function loadWeatherRadar() {
   try {
@@ -109,7 +235,6 @@ async function loadWeatherRadar() {
     const past = data?.radar?.past;
     if (!past || !past.length) return;
     const latest = past[past.length - 1];
-    // Tile 512px HD + maxzoom: 7 per eliminare "Zoom level not supported"
     const tileUrl = `${data.host}${latest.path}/512/{z}/{x}/{y}/2/1_1.png`;
     const timeStr = new Date(latest.time * 1000).toISOString().substr(11, 5) + ' UTC';
     document.getElementById('weather-count').innerText = `RADAR LIVE (${timeStr})`;
@@ -119,7 +244,7 @@ async function loadWeatherRadar() {
 
     map.addSource('weather', { type: 'raster', tiles: [tileUrl], tileSize: 256, maxzoom: 7 });
     const vis = document.getElementById('toggle-weather').checked ? 'visible' : 'none';
-    const beforeId = map.getLayer('cables-layer') ? 'cables-layer' : (map.getLayer('air-layer') ? 'air-layer' : undefined);
+    const beforeId = map.getLayer('cables-layer') ? 'cables-layer' : (map.getLayer('ships-layer') ? 'ships-layer' : undefined);
     map.addLayer({
       id: 'weather-layer', type: 'raster', source: 'weather',
       layout: { visibility: vis },
@@ -131,7 +256,7 @@ async function loadWeatherRadar() {
   }
 }
 
-// --- CAVI SOTTOMARINI INTERNET (TELEGEOGRAPHY via Edge Proxy) ---
+// --- CAVI SOTTOMARINI INTERNET ---
 async function loadSubseaCables() {
   try {
     const res = await fetch('/api/cables');
@@ -143,6 +268,7 @@ async function loadSubseaCables() {
     if (!map.getSource('cables')) {
       map.addSource('cables', { type: 'geojson', data });
       const vis = document.getElementById('toggle-cables').checked ? 'visible' : 'none';
+      const beforeId = map.getLayer('ships-layer') ? 'ships-layer' : undefined;
       map.addLayer({
         id: 'cables-layer', type: 'line', source: 'cables',
         layout: { visibility: vis },
@@ -151,7 +277,7 @@ async function loadSubseaCables() {
           'line-width': ['interpolate', ['linear'], ['zoom'], 2, 1.0, 7, 2.2],
           'line-opacity': 0.65
         }
-      });
+      }, beforeId);
       bindPopup('cables-layer', p => `
         <div class="dossier-hdr">SUBSEA FIBER // TELEGEOGRAPHY</div>
         <div style="color:#fff; font-weight:700;">${p.name || 'UNKNOWN CABLE'}</div>
@@ -464,7 +590,7 @@ document.getElementById('filter-air-search').addEventListener('input', renderFil
 
 map.on('moveend', () => {
   clearTimeout(state.moveTimer);
-  state.moveTimer = setTimeout(() => { loadAircraft(true); loadWebcams(); }, 300);
+  state.moveTimer = setTimeout(() => { loadAircraft(true); loadWebcams(); updateShipCount(); }, 300);
 });
 
 const toggleLayer = (id, layers, cb) => document.getElementById(id).addEventListener('change', e => {
@@ -473,6 +599,7 @@ const toggleLayer = (id, layers, cb) => document.getElementById(id).addEventList
   if (cb && e.target.checked) cb(true);
 });
 
+toggleLayer('toggle-ships', ['ships-layer'], updateShipCount);
 toggleLayer('toggle-weather', ['weather-layer']);
 toggleLayer('toggle-cables', ['cables-layer']);
 toggleLayer('toggle-cams', ['cams-layer'], loadWebcams);
@@ -486,15 +613,19 @@ if (window.innerWidth <= 900) { toggleLeftPanel(); toggleRightPanel(); }
 
 map.on('load', async () => {
   const planeSvg = c => `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><path fill="${c}" stroke="#03070c" stroke-width="1.2" d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>`;
+  const shipSvg = c => `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><path fill="${c}" stroke="#03070c" stroke-width="1.4" d="M12 2L17 10V21L12 18.5L7 21V10L12 2Z"/></svg>`;
   const camSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2" fill="#00ff66" stroke="#03070c" stroke-width="1.5"/><polygon points="16,10 22,7 22,17 16,14" fill="#00ff66" stroke="#03070c" stroke-width="1.5"/><circle cx="7" cy="11" r="2" fill="#03070c"/></svg>`;
 
   await Promise.all([
     loadSvgIcon('plane-civ', planeSvg('#00f0ff')),
     loadSvgIcon('plane-mil', planeSvg('#ff2a4b')),
+    loadSvgIcon('ship-civ', shipSvg('#facc15')),
+    loadSvgIcon('ship-mil', shipSvg('#ff2a4b')),
     loadSvgIcon('cam-icon', camSvg)
   ]);
 
-  addLog('AEGIS v3.1 MODULAR CORE READY');
+  addLog('AEGIS v3.2 FULL LOGISTICS CORE READY');
+  initMaritimeAIS();
   loadSubseaCables();
   loadWeatherRadar();
   loadWebcams();
@@ -507,6 +638,12 @@ map.on('load', async () => {
 
   setInterval(renderFilteredAircraft, 1000);
   setInterval(() => loadAircraft(false), 6000);
+  setInterval(() => {
+    const src = map.getSource('vessels');
+    if (src && src.setUrl && document.getElementById('toggle-ships').checked) {
+      src.setUrl(`https://ais.openwaters.io/v1/vessels/tiles.json?t=${Date.now()}`);
+    }
+  }, 90000);
   setInterval(loadISS, 5000);
   setInterval(loadEarthquakes, 60000);
   setInterval(loadVerifiedNews, 120000);
