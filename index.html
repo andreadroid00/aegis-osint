@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AEGIS // GLOBAL OSINT COMMAND v2.2</title>
+  <title>AEGIS // GLOBAL OSINT COMMAND v2.3</title>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -229,7 +229,7 @@
 
     <div class="layer-card">
       <div class="layer-meta">
-        <span class="layer-title"><span style="color: var(--cyan);">▲</span> AIRSPACE (OPENSKY)</span>
+        <span class="layer-title"><span style="color: var(--cyan);">▲</span> AIRSPACE (ADS-B.LOL)</span>
         <span class="layer-sub" id="air-count">SCANNING SECTOR...</span>
       </div>
       <label class="switch"><input type="checkbox" id="toggle-air" checked><span class="slider"></span></label>
@@ -277,13 +277,12 @@
   <div id="terminal" class="hud-panel">
     <div class="section-hdr">
       <span>SYS // INTEL LOG</span>
-      <span style="color: var(--text-dim);">v2.2</span>
+      <span style="color: var(--text-dim);">v2.3</span>
     </div>
     <div id="log-feed"></div>
   </div>
 
   <script>
-    // FONTI VERIFICATE AD ALTA VELOCITÀ (RSS -> JSON istantaneo)
     const NEWS_CHANNELS = {
       world: [
         { name: 'BBC WORLD', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
@@ -355,7 +354,7 @@
       loadVerifiedNews();
     }
 
-    // 1. NOTIZIE ISTANTANEE VERIFICATE (BBC, AL JAZEERA, FRANCE24, ANSA, THN)
+    // 1. NOTIZIE ISTANTANEE VERIFICATE
     async function loadVerifiedNews() {
       const feeds = NEWS_CHANNELS[currentChannel];
       const list = document.getElementById('news-list');
@@ -399,7 +398,7 @@
       }
     }
 
-    // 2. GDELT CONFLICTS GEO (Ottimizzato 12h + max 120 punti)
+    // 2. GDELT CONFLICTS GEO
     async function loadGdeltMap() {
       const q = encodeURIComponent('(conflict OR airstrike OR missile OR military OR attack)');
       const url = `https://api.gdeltproject.org/api/v2/geo/geo?query=${q}&mode=PointData&format=GeoJSON&timespan=12h&maxpoints=120`;
@@ -445,7 +444,6 @@
         const coords = [d.longitude, d.latitude];
         lastIssCoords = coords;
 
-        // Evita linee trasversali se attraversa l'antimeridiano
         if (issTrail.length > 0 && Math.abs(issTrail[issTrail.length - 1][0] - coords[0]) > 180) {
           issTrail.length = 0;
         }
@@ -565,42 +563,64 @@
       } catch (e) { addLog('NASA EONET ERROR', 'err'); }
     }
 
-    // 6. AEREI LIVE (OPENSKY)
+    // 6. AEREI LIVE (ADS-B.LOL via Vercel Proxy - Civili + Militari)
     async function loadAircraft() {
       if (!document.getElementById('toggle-air').checked) return;
-      if (map.getZoom() < 4) { document.getElementById('air-count').innerText = 'ZOOM IN FOR RADAR'; return; }
-      const b = map.getBounds();
-      const url = `https://opensky-network.org/api/states/all?lamin=${b.getSouth().toFixed(2)}&lomin=${b.getWest().toFixed(2)}&lamax=${b.getNorth().toFixed(2)}&lomax=${b.getEast().toFixed(2)}`;
+      const center = map.getCenter();
+      const url = `/api/airspace?lat=${center.lat.toFixed(2)}&lon=${center.lng.toFixed(2)}&dist=250`;
+
       try {
         const res = await fetch(url);
-        if (!res.ok) throw new Error('Limit');
+        if (!res.ok) throw new Error('Proxy error');
         const json = await res.json();
+        const acList = json.ac || [];
+
         const geojson = {
           type: 'FeatureCollection',
-          features: (json.states || []).filter(s => s[5] && s[6]).map(s => ({
-            type: 'Feature', geometry: { type: 'Point', coordinates: [s[5], s[6]] },
-            properties: {
-              callsign: (s[1] || 'UNKNOWN').trim(), country: s[2],
-              alt: s[7] ? Math.round(s[7]) + ' m' : 'GND',
-              vel: s[9] ? Math.round(s[9] * 3.6) + ' km/h' : '0 km/h',
-              hdg: s[10] ? Math.round(s[10]) + '°' : 'N/A'
-            }
-          }))
+          features: acList.filter(a => a.lat && a.lon).map(a => {
+            const isMil = Boolean(a.dbFlags && (a.dbFlags & 1));
+            return {
+              type: 'Feature',
+              geometry: { type: 'Point', coordinates: [a.lon, a.lat] },
+              properties: {
+                callsign: (a.flight || a.r || a.hex || 'UNKNOWN').trim(),
+                type: a.t || 'N/A',
+                reg: a.r || 'N/A',
+                alt: a.alt_baro === 'ground' ? 'GND' : (a.alt_baro ? `${a.alt_baro} ft` : 'N/A'),
+                vel: a.gs ? `${Math.round(a.gs * 1.852)} km/h` : '0 km/h',
+                hdg: a.track ? `${Math.round(a.track)}°` : 'N/A',
+                mil: isMil ? 1 : 0
+              }
+            };
+          })
         };
-        document.getElementById('air-count').innerText = `${geojson.features.length} CONTACTS`;
+
+        const milCount = geojson.features.filter(f => f.properties.mil === 1).length;
+        document.getElementById('air-count').innerText = `${geojson.features.length} VOLI (${milCount} MIL)`;
+
         if (map.getSource('aircraft')) {
           map.getSource('aircraft').setData(geojson);
         } else {
           map.addSource('aircraft', { type: 'geojson', data: geojson });
           map.addLayer({
-            id: 'air-layer', type: 'circle', source: 'aircraft',
-            paint: { 'circle-radius': 3.5, 'circle-color': '#00f0ff', 'circle-stroke-width': 1, 'circle-stroke-color': '#03070c' }
+            id: 'air-layer',
+            type: 'circle',
+            source: 'aircraft',
+            paint: {
+              'circle-radius': ['case', ['==', ['get', 'mil'], 1], 5.5, 3.5],
+              'circle-color': ['case', ['==', ['get', 'mil'], 1], '#ff2a4b', '#00f0ff'],
+              'circle-stroke-width': 1,
+              'circle-stroke-color': '#03070c'
+            }
           });
+
           map.on('click', 'air-layer', (e) => {
-            const p = e.features[0].properties, c = e.features[0].geometry.coordinates.slice();
+            const p = e.features[0].properties;
+            const c = e.features[0].geometry.coordinates.slice();
+            const badge = p.mil === 1 ? '<span style="color:#ff2a4b;">[MILITARY]</span> ' : '';
             new maplibregl.Popup().setLngLat(c).setHTML(`
-              <div class="dossier-hdr">AIR CONTACT // ${p.callsign}</div>
-              <div class="dossier-row"><span class="dossier-k">ORIGIN:</span><span class="dossier-v">${p.country}</span></div>
+              <div class="dossier-hdr">${badge}AIR // ${p.callsign}</div>
+              <div class="dossier-row"><span class="dossier-k">AIRCRAFT:</span><span class="dossier-v">${p.type} (${p.reg})</span></div>
               <div class="dossier-row"><span class="dossier-k">ALTITUDE:</span><span class="dossier-v">${p.alt}</span></div>
               <div class="dossier-row"><span class="dossier-k">SPEED:</span><span class="dossier-v">${p.vel}</span></div>
               <div class="dossier-row"><span class="dossier-k">HEADING:</span><span class="dossier-v">${p.hdg}</span></div>
@@ -609,12 +629,15 @@
           map.on('mouseenter', 'air-layer', () => map.getCanvas().style.cursor = 'pointer');
           map.on('mouseleave', 'air-layer', () => map.getCanvas().style.cursor = '');
         }
-      } catch (e) { document.getElementById('air-count').innerText = 'COOLDOWN (API LIMIT)'; }
+      } catch (e) {
+        document.getElementById('air-count').innerText = 'RADAR OFFLINE';
+        addLog('ADS-B RADAR ERROR', 'warn');
+      }
     }
 
     // Boot
     map.on('load', () => {
-      addLog('AEGIS v2.2 BOOT COMPLETE');
+      addLog('AEGIS v2.3 BOOT COMPLETE');
       loadVerifiedNews();
       loadGdeltMap();
       loadISS();
@@ -622,9 +645,9 @@
       loadNasaEvents();
       loadAircraft();
 
-      setInterval(loadVerifiedNews, 120000); // News ogni 2 min
-      setInterval(loadGdeltMap, 300000);     // GDELT ogni 5 min
-      setInterval(loadISS, 5000);            // ISS ogni 5 sec
+      setInterval(loadVerifiedNews, 120000);
+      setInterval(loadGdeltMap, 300000);
+      setInterval(loadISS, 5000);
       setInterval(loadEarthquakes, 60000);
       setInterval(loadNasaEvents, 300000);
       setInterval(loadAircraft, 15000);
