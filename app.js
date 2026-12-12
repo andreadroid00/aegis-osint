@@ -27,8 +27,8 @@ const NEWS_CHANNELS = {
 const state = {
   channel: 'world', issCoords: null, issTrail: [],
   rawAircraft: [], lastAirTs: Date.now(),
-  airAbort: null, camAbort: null, moveTimer: null, shipCountTimer: null,
-  airLoading: false, isMoving: false,
+  airAbort: null, camAbort: null, moveTimer: null, shipCountTimer: null, searchTimer: null,
+  airLoading: false, isMoving: false, satEnabled: false, terrainEnabled: false,
   webcams: [], activeCam: null, camMode: 'player'
 };
 
@@ -43,7 +43,11 @@ const DOM = {
   airType: document.getElementById('filter-air-type'),
   airAlt: document.getElementById('filter-air-alt'),
   airSearch: document.getElementById('filter-air-search'),
-  logFeed: document.getElementById('log-feed')
+  logFeed: document.getElementById('log-feed'),
+  geoInput: document.getElementById('geo-search'),
+  geoResults: document.getElementById('geo-results'),
+  btnSat: document.getElementById('btn-sat'),
+  btn3d: document.getElementById('btn-3d')
 };
 
 function toggleLeftPanel() {
@@ -84,6 +88,96 @@ const map = new maplibregl.Map({
   maxTileCacheSize: 50
 });
 map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
+
+// --- SATELLITE & 3D TERRAIN ---
+function toggleSatellite() {
+  state.satEnabled = !state.satEnabled;
+  DOM.btnSat.classList.toggle('active', state.satEnabled);
+
+  if (!map.getSource('satellite')) {
+    map.addSource('satellite', {
+      type: 'raster',
+      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+      tileSize: 256,
+      maxzoom: 18
+    });
+    const firstLayerId = map.getStyle().layers[0]?.id;
+    map.addLayer({
+      id: 'satellite-layer',
+      type: 'raster',
+      source: 'satellite',
+      layout: { visibility: 'none' },
+      paint: { 'raster-opacity': 0.85 }
+    }, firstLayerId);
+  }
+
+  map.setLayoutProperty('satellite-layer', 'visibility', state.satEnabled ? 'visible' : 'none');
+  addLog(state.satEnabled ? 'SATELLITE IMAGERY ON' : 'SATELLITE IMAGERY OFF');
+}
+
+function toggle3DTerrain() {
+  state.terrainEnabled = !state.terrainEnabled;
+  DOM.btn3d.classList.toggle('active', state.terrainEnabled);
+
+  if (!map.getSource('dem-terrain')) {
+    map.addSource('dem-terrain', {
+      type: 'raster-dem',
+      tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+      encoding: 'terrarium',
+      tileSize: 256,
+      maxzoom: 12
+    });
+  }
+
+  if (state.terrainEnabled) {
+    map.setTerrain({ source: 'dem-terrain', exaggeration: 1.4 });
+    map.easeTo({ pitch: 55, duration: 600 });
+    addLog('3D ELEVATION TERRAIN ON');
+  } else {
+    map.setTerrain(null);
+    map.easeTo({ pitch: 0, duration: 500 });
+    addLog('3D ELEVATION TERRAIN OFF');
+  }
+}
+
+// --- RICERCA LOCALITÀ ---
+DOM.geoInput.addEventListener('input', () => {
+  clearTimeout(state.searchTimer);
+  const q = DOM.geoInput.value.trim();
+  if (q.length < 3) {
+    DOM.geoResults.classList.remove('open');
+    return;
+  }
+  state.searchTimer = setTimeout(async () => {
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(q)}`, {
+        headers: { 'Accept': 'application/json' }
+      });
+      const items = await res.json();
+      if (!items.length) {
+        DOM.geoResults.classList.remove('open');
+        return;
+      }
+      DOM.geoResults.innerHTML = items.map(it =>
+        `<div class="search-item" data-lat="${it.lat}" data-lon="${it.lon}" data-name="${it.display_name.replace(/"/g, '&quot;')}">${it.display_name}</div>`
+      ).join('');
+      DOM.geoResults.classList.add('open');
+      DOM.geoResults.querySelectorAll('.search-item').forEach(el => {
+        el.addEventListener('click', () => {
+          const lat = parseFloat(el.dataset.lat);
+          const lon = parseFloat(el.dataset.lon);
+          flyTo(lon, lat, 9.5);
+          DOM.geoInput.value = el.dataset.name.split(',')[0];
+          DOM.geoResults.classList.remove('open');
+        });
+      });
+    } catch {}
+  }, 350);
+});
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.search-box')) DOM.geoResults.classList.remove('open');
+});
 
 function loadSvgIcon(name, svgStr) {
   return new Promise(resolve => {
@@ -623,7 +717,7 @@ async function loadGdeltMap() {
   } catch { document.getElementById('gdelt-count').innerText = 'STANDBY'; }
 }
 
-// --- EW // GPS JAMMING (GITHUB ACTIONS GEOJSON) ---
+// --- EW // GPS JAMMING ---
 async function loadGpsJam() {
   try {
     const res = await fetch('/data/gpsjam.geojson');
@@ -674,6 +768,50 @@ async function loadGpsJam() {
     addLog(`EW GPSJAM SYNCED: ${feats.length} HEX ZONES`);
   } catch {
     document.getElementById('gpsjam-count').innerText = 'RUN GITHUB ACTION';
+  }
+}
+
+// --- THERMAL ANOMALIES (NASA FIRMS) ---
+async function loadFirmsThermal() {
+  try {
+    const res = await fetch('/data/firms.geojson');
+    if (!res.ok) throw new Error('Not ready');
+    const data = await res.json();
+    const feats = data.features || [];
+    document.getElementById('firms-count').innerText = `${feats.length} HOTSPOTS`;
+
+    if (map.getSource('firms')) {
+      map.getSource('firms').setData(data);
+    } else {
+      map.addSource('firms', { type: 'geojson', data });
+      const vis = document.getElementById('toggle-firms').checked ? 'visible' : 'none';
+      const beforeId = map.getLayer('ships-layer') ? 'ships-layer' : undefined;
+
+      map.addLayer({
+        id: 'firms-layer',
+        type: 'circle',
+        source: 'firms',
+        layout: { visibility: vis },
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['get', 'frp'], 15, 3.5, 100, 9],
+          'circle-color': ['match', ['get', 'sev'], 'extreme', '#ff2a4b', 'high', '#ff7b00', '#ffb800'],
+          'circle-opacity': 0.78,
+          'circle-stroke-width': 1,
+          'circle-stroke-color': '#fff'
+        }
+      }, beforeId);
+
+      bindPopup('firms-layer', p => `
+        <div class="dossier-hdr" style="color:#ffb800;">THERMAL // ${p.sat || 'FIRMS'}</div>
+        <div class="dossier-row"><span class="dossier-k">POWER (FRP):</span><span class="dossier-v" style="color:#ff7b00;">${p.frp} MW</span></div>
+        <div class="dossier-row"><span class="dossier-k">CONFIDENCE:</span><span class="dossier-v">${p.conf}</span></div>
+        <div class="dossier-row"><span class="dossier-k">DATE / TIME:</span><span class="dossier-v">${p.date} ${p.time || ''}</span></div>
+        <div class="dossier-row"><span class="dossier-k">CYCLE:</span><span class="dossier-v">${p.dn === 'D' ? 'DAY' : (p.dn === 'N' ? 'NIGHT' : 'N/A')}</span></div>
+      `);
+    }
+    addLog(`FIRMS THERMAL SYNCED: ${feats.length} PTS`);
+  } catch {
+    document.getElementById('firms-count').innerText = 'STANDBY';
   }
 }
 
@@ -769,6 +907,7 @@ toggleLayer('toggle-cams', ['cams-layer'], loadWebcams);
 toggleLayer('toggle-air', ['air-layer'], loadAircraft);
 toggleLayer('toggle-gdelt', ['gdelt-layer']);
 toggleLayer('toggle-gpsjam', ['gpsjam-fill', 'gpsjam-outline']);
+toggleLayer('toggle-firms', ['firms-layer']);
 toggleLayer('toggle-iss', ['iss-layer', 'iss-trail-layer']);
 toggleLayer('toggle-eq', ['eq-layer']);
 toggleLayer('toggle-nasa', ['nasa-layer']);
@@ -794,7 +933,7 @@ map.on('load', async () => {
     loadSvgIcon('cam-icon', camSvg)
   ]);
 
-  addLog('AEGIS v3.4 EW GPSJAM & LOGISTICS ONLINE');
+  addLog('AEGIS v3.5 SAT / 3D / SEARCH / FIRMS READY');
   initMaritimeAIS();
   loadSubseaCables();
   loadWeatherRadar();
@@ -803,6 +942,7 @@ map.on('load', async () => {
   loadVerifiedNews();
   loadGdeltMap();
   loadGpsJam();
+  loadFirmsThermal();
   loadISS();
   loadEarthquakes();
   loadNasaEvents();
