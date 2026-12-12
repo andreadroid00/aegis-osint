@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AEGIS // GLOBAL OSINT COMMAND v3.4</title>
+  <title>AEGIS // GLOBAL OSINT COMMAND v3.5</title>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -19,6 +19,17 @@
       <span class="brand-title">AEGIS // OSINT-CORE</span>
       <span class="sys-tag">● LIVE 24/7</span>
     </div>
+
+    <div class="search-box">
+      <input type="text" id="geo-search" class="search-input" placeholder="CERCA CITTÀ, STRETTO, PORTO..." autocomplete="off" />
+      <div id="geo-results" class="search-results"></div>
+    </div>
+
+    <div class="map-modes">
+      <button id="btn-sat" class="btn-mode" onclick="toggleSatellite()">SAT</button>
+      <button id="btn-3d" class="btn-mode" onclick="toggle3DTerrain()">3D</button>
+    </div>
+
     <div class="telemetry">
       <div class="tele-block">
         <span class="tele-label">CURSOR COORDS</span>
@@ -82,7 +93,6 @@
       </div>
     </div>
 
-    <!-- MARITIME AIS CON FILTRI E LEGENDA COLORI -->
     <div class="layer-card" style="border-color: rgba(250, 204, 21, 0.35);">
       <div class="layer-row">
         <div class="layer-meta">
@@ -152,7 +162,6 @@
       </div>
     </div>
 
-    <!-- NUOVO LAYER: EW // GPS JAMMING -->
     <div class="layer-card" style="border-color: rgba(255, 42, 75, 0.4);">
       <div class="layer-row">
         <div class="layer-meta">
@@ -160,6 +169,16 @@
           <span class="layer-sub" id="gpsjam-count">SCANNING SPECTRUM...</span>
         </div>
         <label class="switch"><input type="checkbox" id="toggle-gpsjam" checked><span class="slider"></span></label>
+      </div>
+    </div>
+
+    <div class="layer-card" style="border-color: rgba(255, 184, 0, 0.4);">
+      <div class="layer-row">
+        <div class="layer-meta">
+          <span class="layer-title"><span style="color: var(--amber);">🔥</span> THERMAL ANOMALIES (FIRMS)</span>
+          <span class="layer-sub" id="firms-count">SCANNING ORBIT...</span>
+        </div>
+        <label class="switch"><input type="checkbox" id="toggle-firms" checked><span class="slider"></span></label>
       </div>
     </div>
 
@@ -217,7 +236,7 @@
 
   <!-- TERMINAL -->
   <div id="terminal" class="hud-panel">
-    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v3.4</span></div>
+    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v3.5</span></div>
     <div id="log-feed"></div>
   </div>
 
