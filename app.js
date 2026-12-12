@@ -97,21 +97,34 @@ function toggleSatellite() {
   if (!map.getSource('satellite')) {
     map.addSource('satellite', {
       type: 'raster',
-      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+      tiles: [
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+      ],
       tileSize: 256,
-      maxzoom: 18
+      maxzoom: 19
     });
-    const firstLayerId = map.getStyle().layers[0]?.id;
-    map.addLayer({
-      id: 'satellite-layer',
-      type: 'raster',
-      source: 'satellite',
-      layout: { visibility: 'none' },
-      paint: { 'raster-opacity': 0.85 }
-    }, firstLayerId);
   }
 
-  map.setLayoutProperty('satellite-layer', 'visibility', state.satEnabled ? 'visible' : 'none');
+  if (!map.getLayer('satellite-layer')) {
+    const layers = map.getStyle().layers || [];
+    const targetBefore = layers.find(l =>
+      ['cables-layer', 'ships-layer', 'air-layer', 'gpsjam-fill', 'firms-layer', 'cams-layer'].includes(l.id)
+    )?.id;
+
+    map.addLayer(
+      {
+        id: 'satellite-layer',
+        type: 'raster',
+        source: 'satellite',
+        layout: { visibility: state.satEnabled ? 'visible' : 'none' },
+        paint: { 'raster-opacity': 1.0 }
+      },
+      targetBefore
+    );
+  } else {
+    map.setLayoutProperty('satellite-layer', 'visibility', state.satEnabled ? 'visible' : 'none');
+  }
+
   addLog(state.satEnabled ? 'SATELLITE IMAGERY ON' : 'SATELLITE IMAGERY OFF');
 }
 
@@ -122,17 +135,20 @@ function toggle3DTerrain() {
   if (!map.getSource('dem-terrain')) {
     map.addSource('dem-terrain', {
       type: 'raster-dem',
-      tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+      tiles: [
+        'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
+      ],
       encoding: 'terrarium',
       tileSize: 256,
-      maxzoom: 12
+      maxzoom: 14
     });
   }
 
   if (state.terrainEnabled) {
-    map.setTerrain({ source: 'dem-terrain', exaggeration: 1.4 });
-    map.easeTo({ pitch: 55, duration: 600 });
-    addLog('3D ELEVATION TERRAIN ON');
+    map.setTerrain({ source: 'dem-terrain', exaggeration: 2.8 });
+    const nextZoom = map.getZoom() < 9.5 ? 10.5 : map.getZoom();
+    map.easeTo({ pitch: 60, zoom: nextZoom, duration: 700 });
+    addLog('3D ELEVATION TERRAIN ON (EXAG 2.8x)');
   } else {
     map.setTerrain(null);
     map.easeTo({ pitch: 0, duration: 500 });
@@ -141,11 +157,16 @@ function toggle3DTerrain() {
 }
 
 // --- RICERCA LOCALITÀ ---
+function closeSearchResults() {
+  DOM.geoResults.classList.remove('open');
+  DOM.geoResults.innerHTML = '';
+}
+
 DOM.geoInput.addEventListener('input', () => {
   clearTimeout(state.searchTimer);
   const q = DOM.geoInput.value.trim();
   if (q.length < 3) {
-    DOM.geoResults.classList.remove('open');
+    closeSearchResults();
     return;
   }
   state.searchTimer = setTimeout(async () => {
@@ -154,8 +175,8 @@ DOM.geoInput.addEventListener('input', () => {
         headers: { 'Accept': 'application/json' }
       });
       const items = await res.json();
-      if (!items.length) {
-        DOM.geoResults.classList.remove('open');
+      if (!Array.isArray(items) || !items.length) {
+        closeSearchResults();
         return;
       }
       DOM.geoResults.innerHTML = items.map(it =>
@@ -166,17 +187,31 @@ DOM.geoInput.addEventListener('input', () => {
         el.addEventListener('click', () => {
           const lat = parseFloat(el.dataset.lat);
           const lon = parseFloat(el.dataset.lon);
-          flyTo(lon, lat, 9.5);
+          closeSearchResults();
           DOM.geoInput.value = el.dataset.name.split(',')[0];
-          DOM.geoResults.classList.remove('open');
+          DOM.geoInput.blur();
+          if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+            flyTo(lon, lat, 9.5);
+          }
         });
       });
-    } catch {}
+    } catch {
+      closeSearchResults();
+    }
   }, 350);
 });
 
+DOM.geoInput.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    closeSearchResults();
+    DOM.geoInput.blur();
+  }
+});
+
 document.addEventListener('click', e => {
-  if (!e.target.closest('.search-box')) DOM.geoResults.classList.remove('open');
+  if (!e.target.closest('.search-box') && !e.target.closest('#geo-results')) {
+    closeSearchResults();
+  }
 });
 
 function loadSvgIcon(name, svgStr) {
