@@ -4,23 +4,59 @@ import json
 import os
 import requests
 
-# Puoi passare FIRMS_MAP_KEY come secret in GitHub Actions (opzionale: se assente usa dataset pubblico HDX)
 MAP_KEY = os.environ.get("FIRMS_MAP_KEY", "").strip()
-HDX_URL = "https://data.humdata.org/dataset/nasa-firms-active-fire-global-viirs/resource/download/viirs-noaa21-c2-global-24h.csv"
 OUT_PATH = "data/firms.geojson"
+
+FALLBACK_URLS = [
+    "https://data.humdata.org/dataset/nasa-firms-active-fire-global-viirs/resource/download/viirs-noaa21-c2-global-24h.csv",
+    "https://data.humdata.org/dataset/nasa-firms-active-fire-global-viirs/resource/download/viirs-snpp-c2-global-24h.csv",
+    "https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_Global_24h.csv",
+    "https://firms.modaps.eosdis.eosdis.nasa.gov/data/active_fire/suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2_Global_24h.csv"
+]
+
+
+def discover_hdx_csv_urls():
+    urls = []
+    try:
+        r = requests.get(
+            "https://data.humdata.org/api/3/action/package_show?id=nasa-firms-active-fire-global-viirs",
+            timeout=20
+        )
+        r.raise_for_status()
+        pkg = r.json().get("result", {})
+        for res in pkg.get("resources", []):
+            dl = res.get("url") or res.get("download_url") or ""
+            fmt = (res.get("format") or "").upper()
+            if dl.lower().endswith(".csv") or fmt == "CSV":
+                urls.append(dl)
+    except Exception:
+        pass
+    return urls
 
 
 def fetch_csv():
-    if MAP_KEY:
-        # Ultimi 2 giorni globali VIIRS NOAA-21 NRT
-        url = f"https://firms.modaps.eosdis.nasa.gov/api/area/csv/{MAP_KEY}/VIIRS_NOAA21_NRT/world/2"
-        r = requests.get(url, timeout=45)
-        r.raise_for_status()
-        return r.text
+    headers = {"User-Agent": "AEGIS-OSINT/3.4"}
 
-    r = requests.get(HDX_URL, timeout=60)
-    r.raise_for_status()
-    return r.text
+    if MAP_KEY:
+        url = f"https://firms.modaps.eosdis.nasa.gov/api/area/csv/{MAP_KEY}/VIIRS_NOAA21_NRT/world/2"
+        r = requests.get(url, headers=headers, timeout=45)
+        r.raise_for_status()
+        if "latitude" in r.text.splitlines()[0].lower():
+            return r.text
+
+    candidates = discover_hdx_csv_urls() + FALLBACK_URLS
+    last_err = None
+    for url in candidates:
+        try:
+            r = requests.get(url, headers=headers, timeout=60)
+            r.raise_for_status()
+            first_line = (r.text.splitlines() or [""])[0].lower()
+            if "latitude" in first_line or "lat" in first_line:
+                return r.text
+        except Exception as e:
+            last_err = e
+
+    raise RuntimeError(f"Nessun feed FIRMS CSV disponibile. Ultimo errore: {last_err}")
 
 
 def main():
@@ -40,7 +76,6 @@ def main():
             continue
 
         conf = str(row.get("confidence") or "").lower()
-        # Tiene anomalie con almeno potenza termica minima (15 MW) o alta confidenza
         if frp < 15.0 and conf not in ("h", "high"):
             continue
 
@@ -65,7 +100,6 @@ def main():
             }
         })
 
-    # Limita ai 3500 punti più intensi per mantenere la mappa scattante
     features.sort(key=lambda f: f["properties"]["frp"], reverse=True)
     features = features[:3500]
 
