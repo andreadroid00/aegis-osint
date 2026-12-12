@@ -496,7 +496,7 @@
     // 3. GDELT CONFLICTS
     async function loadGdeltMap() {
       try {
-        const res = await fetch('https://api.gdeltproject.org/api/v2/geo/geo?query=(conflict%20OR%20airstrike%20OR%20missile%20OR%20military)&mode=PointData&format=GeoJSON&timespan=12h&maxpoints=100');
+        const res = await fetch('/api/conflicts');
         const data = await res.json();
         document.getElementById('gdelt-count').innerText = `${(data.features || []).length} HOTSPOTS`;
         if (map.getSource('gdelt')) map.getSource('gdelt').setData(data);
