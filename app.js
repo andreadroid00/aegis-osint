@@ -27,8 +27,24 @@ const NEWS_CHANNELS = {
 const state = {
   channel: 'world', issCoords: null, issTrail: [],
   rawAircraft: [], lastAirTs: Date.now(),
-  airAbort: null, camAbort: null, moveTimer: null, airLoading: false,
+  airAbort: null, camAbort: null, moveTimer: null, shipCountTimer: null,
+  airLoading: false, isMoving: false,
   webcams: [], activeCam: null, camMode: 'player'
+};
+
+// Riferimenti DOM cachati per evitare query ripetute
+const DOM = {
+  coords: document.getElementById('coords-display'),
+  clock: document.getElementById('utc-clock'),
+  airCount: document.getElementById('air-count'),
+  shipsCount: document.getElementById('ships-count'),
+  toggleAir: document.getElementById('toggle-air'),
+  toggleShips: document.getElementById('toggle-ships'),
+  toggleCams: document.getElementById('toggle-cams'),
+  airType: document.getElementById('filter-air-type'),
+  airAlt: document.getElementById('filter-air-alt'),
+  airSearch: document.getElementById('filter-air-search'),
+  logFeed: document.getElementById('log-feed')
 };
 
 function toggleLeftPanel() {
@@ -49,22 +65,25 @@ function toggleRightPanel() {
 }
 
 function addLog(msg, type = 'info') {
-  const feed = document.getElementById('log-feed');
   const el = document.createElement('div');
   el.className = `log-entry ${type === 'warn' ? 'log-warn' : type === 'err' ? 'log-err' : ''}`;
   el.innerHTML = `<span class="log-time">[${new Date().toISOString().substr(11, 8)}]</span>${msg}`;
-  feed.prepend(el);
-  if (feed.children.length > 25) feed.lastChild.remove();
+  DOM.logFeed.prepend(el);
+  if (DOM.logFeed.children.length > 25) DOM.logFeed.lastChild.remove();
 }
 
 setInterval(() => {
-  document.getElementById('utc-clock').innerText = new Date().toISOString().substr(11, 8) + ' Z';
+  DOM.clock.innerText = new Date().toISOString().substr(11, 8) + ' Z';
 }, 1000);
 
+// Mappa ottimizzata: fadeDuration 0 elimina il lag sui simboli durante zoom/pan
 const map = new maplibregl.Map({
   container: 'map',
   style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
-  center: [14.5, 38.5], zoom: 6.0
+  center: [14.5, 38.5],
+  zoom: 6.0,
+  fadeDuration: 0,
+  maxTileCacheSize: 50
 });
 map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
 
@@ -87,9 +106,18 @@ function bindPopup(layerId, htmlFn) {
   map.on('mouseleave', layerId, () => map.getCanvas().style.cursor = '');
 }
 
+// Mousemove throttled con requestAnimationFrame (zero lag DOM)
+let coordsRaf = null;
+let lastLngLat = null;
 map.on('mousemove', e => {
-  const lat = e.lngLat.lat.toFixed(4), lng = e.lngLat.lng.toFixed(4);
-  document.getElementById('coords-display').innerText = `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lng).toFixed(4)}° ${lng >= 0 ? 'E' : 'W'}`;
+  lastLngLat = e.lngLat;
+  if (!coordsRaf) {
+    coordsRaf = requestAnimationFrame(() => {
+      const lat = lastLngLat.lat, lng = lastLngLat.lng;
+      DOM.coords.innerText = `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lng).toFixed(4)}° ${lng >= 0 ? 'E' : 'W'}`;
+      coordsRaf = null;
+    });
+  }
 });
 
 function flyTo(lng, lat, zoom) { map.flyTo({ center: [lng, lat], zoom, speed: 1.5 }); addLog(`JUMP -> ${lat.toFixed(1)}, ${lng.toFixed(1)}`); }
@@ -102,7 +130,7 @@ function setNewsChannel(ch, btn) {
   loadVerifiedNews();
 }
 
-// --- MARITIME AIS GLOBAL (COLORI PER CATEGORIA + FILTRI TATTICI) ---
+// --- MARITIME AIS GLOBAL ---
 function decodeShipInfo(code, kind) {
   if (kind === 'sar') return { label: 'SEARCH & RESCUE', color: '#ff2a4b', mil: true };
   if (kind === 'aton') return { label: 'NAV AID / BUOY', color: '#94a3b8', mil: false };
@@ -134,7 +162,6 @@ function applyShipFilters() {
   const shipTypeExpr = ['to-number', ['coalesce', ['get', 'type'], ['get', 'ship_type'], 0]];
   const sogExpr = ['to-number', ['coalesce', ['get', 'sog'], 0]];
 
-  // Mostra solo navi e unità SAR (nasconde boe ATON e stazioni radio fisse)
   const conditions = [
     'all',
     ['any', ['!', ['has', 'kind']], ['==', ['get', 'kind'], 'vessel'], ['==', ['get', 'kind'], 'sar']]
@@ -156,13 +183,9 @@ function applyShipFilters() {
     conditions.push(['any', ['all', ['>=', shipTypeExpr, 31], ['<=', shipTypeExpr, 34]], ['all', ['>=', shipTypeExpr, 50], ['<=', shipTypeExpr, 59]]]);
   }
 
-  if (statusF === 'moving') {
-    conditions.push(['>=', sogExpr, 1]);
-  } else if (statusF === 'fast') {
-    conditions.push(['>=', sogExpr, 12]);
-  } else if (statusF === 'moored') {
-    conditions.push(['<', sogExpr, 1]);
-  }
+  if (statusF === 'moving') conditions.push(['>=', sogExpr, 1]);
+  else if (statusF === 'fast') conditions.push(['>=', sogExpr, 12]);
+  else if (statusF === 'moored') conditions.push(['<', sogExpr, 1]);
 
   if (q) {
     conditions.push([
@@ -173,16 +196,22 @@ function applyShipFilters() {
   }
 
   map.setFilter('ships-layer', conditions);
-  setTimeout(updateShipCount, 120);
+  scheduleShipCount();
+}
+
+function scheduleShipCount() {
+  clearTimeout(state.shipCountTimer);
+  state.shipCountTimer = setTimeout(updateShipCount, 250);
 }
 
 function updateShipCount() {
-  if (!map.getLayer('ships-layer') || !document.getElementById('toggle-ships').checked) return;
+  if (state.isMoving || !map.getLayer('ships-layer') || !DOM.toggleShips.checked) return;
   try {
     const feats = map.queryRenderedFeatures({ layers: ['ships-layer'] });
     const seen = new Set();
     let mil = 0;
-    for (const f of feats) {
+    for (let i = 0; i < feats.length; i++) {
+      const f = feats[i];
       const m = f.properties.mmsi || f.id;
       if (!seen.has(m)) {
         seen.add(m);
@@ -190,7 +219,7 @@ function updateShipCount() {
         if (t === 35 || t === 51 || t === 55 || f.properties.kind === 'sar') mil++;
       }
     }
-    document.getElementById('ships-count').innerText = `${seen.size} NAVI IN VISTA${mil ? ` (${mil} MIL/SAR)` : ''}`;
+    DOM.shipsCount.innerText = `${seen.size} NAVI IN VISTA${mil ? ` (${mil} MIL/SAR)` : ''}`;
   } catch {}
 }
 
@@ -202,7 +231,7 @@ function initMaritimeAIS() {
         url: 'https://ais.openwaters.io/v1/vessels/tiles.json'
       });
 
-      const vis = document.getElementById('toggle-ships').checked ? 'visible' : 'none';
+      const vis = DOM.toggleShips.checked ? 'visible' : 'none';
       const beforeId = map.getLayer('air-layer') ? 'air-layer' : undefined;
       const shipTypeExpr = ['to-number', ['coalesce', ['get', 'type'], ['get', 'ship_type'], 0]];
 
@@ -262,7 +291,6 @@ function initMaritimeAIS() {
           try {
             const raw = await (await fetch(`/api/ships?mmsi=${mmsi}`)).json();
             if (!raw || raw.error) return;
-            // Gestisce sia risposta GeoJSON (raw.properties) sia JSON piatto
             const d = raw.properties || raw.vessel || raw;
             const name = (d.name || baseName).trim();
             const typeCode = d.type ?? d.ship_type ?? p.type ?? p.ship_type;
@@ -289,15 +317,15 @@ function initMaritimeAIS() {
 
       map.on('mouseenter', 'ships-layer', () => map.getCanvas().style.cursor = 'pointer');
       map.on('mouseleave', 'ships-layer', () => map.getCanvas().style.cursor = '');
-      map.on('idle', updateShipCount);
+      map.on('idle', scheduleShipCount);
     }
     addLog('MARITIME AIS CLASSIFIED NETWORK ONLINE');
   } catch {
-    document.getElementById('ships-count').innerText = 'AIS STANDBY';
+    DOM.shipsCount.innerText = 'AIS STANDBY';
   }
 }
 
-// --- WEATHER RADAR LIVE (RAINVIEWER) ---
+// --- WEATHER RADAR LIVE ---
 async function loadWeatherRadar() {
   try {
     const data = await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json();
@@ -335,7 +363,7 @@ async function loadSubseaCables() {
     document.getElementById('cables-count').innerText = `${data.features.length} DORSALI GLOBALI`;
 
     if (!map.getSource('cables')) {
-      map.addSource('cables', { type: 'geojson', data });
+      map.addSource('cables', { type: 'geojson', data, tolerance: 0.6 });
       const vis = document.getElementById('toggle-cables').checked ? 'visible' : 'none';
       const beforeId = map.getLayer('ships-layer') ? 'ships-layer' : undefined;
       map.addLayer({
@@ -404,7 +432,7 @@ function closeCctv() {
 }
 
 async function loadWebcams() {
-  if (!document.getElementById('toggle-cams').checked) return;
+  if (!DOM.toggleCams.checked) return;
   if (state.camAbort) state.camAbort.abort();
   state.camAbort = new AbortController();
 
@@ -457,20 +485,22 @@ async function loadWebcams() {
   }
 }
 
-// --- AIRSPACE ---
+// --- AIRSPACE (PAUSA AUTOMATICA DURANTE PAN/ZOOM PER 60 FPS) ---
 function renderFilteredAircraft() {
-  if (!map.getSource('aircraft') || !document.getElementById('toggle-air').checked) return;
-  const typeF = document.getElementById('filter-air-type').value;
-  const altF = document.getElementById('filter-air-alt').value;
-  const q = document.getElementById('filter-air-search').value.trim().toUpperCase();
+  if (state.isMoving || !map.getSource('aircraft') || !DOM.toggleAir.checked) return;
+
+  const typeF = DOM.airType.value;
+  const altF = DOM.airAlt.value;
+  const q = DOM.airSearch.value.trim().toUpperCase();
   const dtSec = Math.min((Date.now() - state.lastAirTs) / 1000, 15);
   const filtered = [];
+  let milCount = 0;
 
-  for (const f of state.rawAircraft) {
-    const p = f.properties;
+  for (let i = 0; i < state.rawAircraft.length; i++) {
+    const p = state.rawAircraft[i].properties;
     if (typeF === 'civ' && p.mil === 1) continue;
     if (typeF === 'mil' && p.mil === 0) continue;
-    if (typeF === 'emg' && !['7700', '7600', '7500'].includes(p.squawk)) continue;
+    if (typeF === 'emg' && p.squawk !== '7700' && p.squawk !== '7600' && p.squawk !== '7500') continue;
     if (altF === 'high' && p.altNum <= 30000) continue;
     if (altF === 'mid' && (p.altNum < 10000 || p.altNum > 30000)) continue;
     if (altF === 'low' && p.altNum >= 10000) continue;
@@ -479,20 +509,20 @@ function renderFilteredAircraft() {
     let lon = p.baseLon, lat = p.baseLat;
     if (p.gsKnots > 25 && p.altNum > 0 && dtSec > 0) {
       const distNm = p.gsKnots * (dtSec / 3600);
-      const rad = (p.hdgNum * Math.PI) / 180;
+      const rad = p.hdgNum * 0.0174532925;
       lat += (distNm / 60) * Math.cos(rad);
-      lon += (distNm / (60 * Math.max(Math.cos((lat * Math.PI) / 180), 0.1))) * Math.sin(rad);
+      lon += (distNm / (60 * Math.max(Math.cos(lat * 0.0174532925), 0.1))) * Math.sin(rad);
     }
+    if (p.mil === 1) milCount++;
     filtered.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: p });
   }
 
   map.getSource('aircraft').setData({ type: 'FeatureCollection', features: filtered });
-  const milCount = filtered.filter(f => f.properties.mil === 1).length;
-  document.getElementById('air-count').innerText = `${filtered.length} VOLI (${milCount} MIL) [${map.getZoom() <= 5.5 ? 'WIDE' : 'LOCAL'}]`;
+  DOM.airCount.innerText = `${filtered.length} VOLI (${milCount} MIL) [${map.getZoom() <= 5.5 ? 'WIDE' : 'LOCAL'}]`;
 }
 
 async function loadAircraft(isManualMove = false) {
-  if (!document.getElementById('toggle-air').checked) return;
+  if (!DOM.toggleAir.checked) return;
   if (state.airLoading && !isManualMove) return;
   if (state.airAbort) state.airAbort.abort();
   state.airAbort = new AbortController();
@@ -544,7 +574,7 @@ async function loadAircraft(isManualMove = false) {
     }
     renderFilteredAircraft();
   } catch (e) {
-    if (e.name !== 'AbortError' && state.rawAircraft.length === 0) document.getElementById('air-count').innerText = 'RETRYING RADAR...';
+    if (e.name !== 'AbortError' && state.rawAircraft.length === 0) DOM.airCount.innerText = 'RETRYING RADAR...';
   } finally { state.airLoading = false; }
 }
 
@@ -653,16 +683,26 @@ async function loadNasaEvents() {
   } catch {}
 }
 
-// --- EVENTI E TOGGLE ---
-['filter-air-type', 'filter-air-alt'].forEach(id => document.getElementById(id).addEventListener('change', renderFilteredAircraft));
-document.getElementById('filter-air-search').addEventListener('input', renderFilteredAircraft);
+// --- EVENTI MOVIMENTO E FILTRI ---
+[DOM.airType, DOM.airAlt].forEach(el => el.addEventListener('change', renderFilteredAircraft));
+DOM.airSearch.addEventListener('input', renderFilteredAircraft);
 
 ['filter-ship-type', 'filter-ship-status'].forEach(id => document.getElementById(id).addEventListener('change', applyShipFilters));
 document.getElementById('filter-ship-search').addEventListener('input', applyShipFilters);
 
-map.on('moveend', () => {
+map.on('movestart', () => {
+  state.isMoving = true;
   clearTimeout(state.moveTimer);
-  state.moveTimer = setTimeout(() => { loadAircraft(true); loadWebcams(); updateShipCount(); }, 300);
+});
+
+map.on('moveend', () => {
+  state.isMoving = false;
+  clearTimeout(state.moveTimer);
+  state.moveTimer = setTimeout(() => {
+    loadAircraft(true);
+    loadWebcams();
+    scheduleShipCount();
+  }, 450);
 });
 
 const toggleLayer = (id, layers, cb) => document.getElementById(id).addEventListener('change', e => {
@@ -671,7 +711,7 @@ const toggleLayer = (id, layers, cb) => document.getElementById(id).addEventList
   if (cb && e.target.checked) cb(true);
 });
 
-toggleLayer('toggle-ships', ['ships-layer'], updateShipCount);
+toggleLayer('toggle-ships', ['ships-layer'], scheduleShipCount);
 toggleLayer('toggle-weather', ['weather-layer']);
 toggleLayer('toggle-cables', ['cables-layer']);
 toggleLayer('toggle-cams', ['cams-layer'], loadWebcams);
@@ -702,7 +742,7 @@ map.on('load', async () => {
     loadSvgIcon('cam-icon', camSvg)
   ]);
 
-  addLog('AEGIS v3.3 CLASSIFIED AIS & LOGISTICS READY');
+  addLog('AEGIS v3.3.1 ENGINE OPTIMIZED (60 FPS)');
   initMaritimeAIS();
   loadSubseaCables();
   loadWeatherRadar();
@@ -715,10 +755,10 @@ map.on('load', async () => {
   loadNasaEvents();
 
   setInterval(renderFilteredAircraft, 1000);
-  setInterval(() => loadAircraft(false), 6000);
+  setInterval(() => { if (!state.isMoving) loadAircraft(false); }, 6000);
   setInterval(() => {
     const src = map.getSource('vessels');
-    if (src && src.setUrl && document.getElementById('toggle-ships').checked) {
+    if (src && src.setUrl && DOM.toggleShips.checked && !state.isMoving) {
       src.setUrl(`https://ais.openwaters.io/v1/vessels/tiles.json?t=${Date.now()}`);
     }
   }, 90000);
