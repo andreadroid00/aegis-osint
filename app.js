@@ -24,6 +24,26 @@ const NEWS_CHANNELS = {
   ]
 };
 
+const CRITICAL_NEWS_REGEX = /\b(war|attack|missile|airstrike|strike|invasion|nuclear|explosion|earthquake|tsunami|cyberattack|ransomware|zero-day|breach|blackout|sanctions|emergency|alert|hostage|military|guerra|attacco|missil|raid|invasione|nucleare|esplosione|terremoto|emergenza|allerta|ostaggi|militare|crisi|abbattuto|drone)\b/i;
+
+const NEWS_GEO_HOTSPOTS = [
+  { rx: /\b(ukraine|ucraina|kyiv|kiev|kharkiv|odessa|donbas)\b/i, label: 'UKRAINE', lon: 31.5, lat: 48.5, zoom: 5.8 },
+  { rx: /\b(russia|moscow|mosca|kremlin|cremlino)\b/i, label: 'MOSCOW', lon: 37.6, lat: 55.7, zoom: 5.5 },
+  { rx: /\b(gaza|israel|israele|tel aviv|jerusalem|gerusalemme|west bank)\b/i, label: 'LEVANT', lon: 34.8, lat: 31.5, zoom: 7.0 },
+  { rx: /\b(iran|tehran|teheran|hormuz)\b/i, label: 'IRAN / HORMUZ', lon: 54.0, lat: 27.5, zoom: 5.8 },
+  { rx: /\b(red sea|mar rosso|yemen|houthi|bab el-mandeb)\b/i, label: 'RED SEA', lon: 42.5, lat: 15.0, zoom: 6.0 },
+  { rx: /\b(lebanon|libano|beirut|hezbollah)\b/i, label: 'LEBANON', lon: 35.5, lat: 33.9, zoom: 7.5 },
+  { rx: /\b(syria|siria|damascus|damasco)\b/i, label: 'SYRIA', lon: 38.0, lat: 35.0, zoom: 6.5 },
+  { rx: /\b(taiwan|taipei|strait of taiwan)\b/i, label: 'TAIWAN', lon: 121.0, lat: 24.0, zoom: 6.8 },
+  { rx: /\b(china|cina|beijing|pechino|south china sea)\b/i, label: 'CHINA', lon: 116.4, lat: 39.9, zoom: 5.0 },
+  { rx: /\b(north korea|corea del nord|pyongyang)\b/i, label: 'KOREA', lon: 125.7, lat: 39.0, zoom: 6.2 },
+  { rx: /\b(italy|italia|roma|rome|milano|napoli|sicilia)\b/i, label: 'ITALY', lon: 12.5, lat: 41.9, zoom: 6.0 },
+  { rx: /\b(france|francia|paris|parigi)\b/i, label: 'FRANCE', lon: 2.35, lat: 48.85, zoom: 6.0 },
+  { rx: /\b(germany|germania|berlin|berlino)\b/i, label: 'GERMANY', lon: 13.4, lat: 52.5, zoom: 6.0 },
+  { rx: /\b(uk|britain|london|londra)\b/i, label: 'UK', lon: -0.12, lat: 51.5, zoom: 6.0 },
+  { rx: /\b(usa|united states|washington|pentagon|pentagono|new york)\b/i, label: 'USA', lon: -77.0, lat: 38.9, zoom: 5.5 }
+];
+
 const MIL_CALLSIGN_PREFIXES = [
   'NATO', 'RCH', 'CNV', 'IAM', 'MM', 'BAF', 'GAF', 'FAF', 'RAF',
   'USAF', 'NAVY', 'ARMY', 'PAT', 'RRR', 'ASY', 'FNY', 'HKY', 'PLF',
@@ -31,7 +51,12 @@ const MIL_CALLSIGN_PREFIXES = [
 ];
 
 const state = {
-  channel: 'world', issCoords: null, issTrail: [],
+  channel: 'critical',
+  allNews: [],
+  expandedNewsIds: new Set(),
+  newsSearchQuery: '',
+  aiLoading: false,
+  issCoords: null, issTrail: [],
   rawAircraft: [], lastAirTs: Date.now(), airProvider: 'RADAR',
   airHistory: new Map(),
   fetchedTraces: new Set(),
@@ -992,13 +1017,6 @@ map.on('mousemove', e => {
 function flyTo(lng, lat, zoom) { map.flyTo({ center: [lng, lat], zoom, speed: 1.5 }); addLog(`JUMP -> ${lat.toFixed(1)}, ${lng.toFixed(1)}`); }
 function jumpToISS() { if (state.issCoords) { map.flyTo({ center: state.issCoords, zoom: 4.0, speed: 1.5 }); addLog('LOCKED ON ISS'); } }
 
-function setNewsChannel(ch, btn) {
-  state.channel = ch;
-  document.querySelectorAll('.filter-tabs .btn-tac').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
-  loadVerifiedNews();
-}
-
 // --- MARITIME AIS GLOBAL ---
 function decodeShipInfo(code, kind) {
   if (kind === 'sar') return { label: 'SEARCH & RESCUE', color: '#ff2a4b', mil: true };
@@ -1664,39 +1682,349 @@ async function loadAircraft(isManualMove = false) {
   }
 }
 
-// --- VERIFIED NEWS ---
+// --- VERIFIED NEWS (CRITICHE, ULTIMA ORA, ESPANSIONE, GEO & AI) ---
 function extractImg(item) {
   if (item.thumbnail && item.thumbnail.startsWith('http')) return item.thumbnail;
   if (item.enclosure && item.enclosure.link && item.enclosure.link.startsWith('http')) return item.enclosure.link;
   const m = (item.description || '').match(/<img[^>]+src=["']([^"']+)["']/i);
   return m ? m[1] : null;
 }
+
 const cleanText = html => (html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
-async function loadVerifiedNews() {
-  const list = document.getElementById('news-list');
-  list.innerHTML = '<div style="font-size:10px; color:var(--text-dim); text-align:center; margin-top:20px;">DECRYPTING VERIFIED WIRE...</div>';
-  try {
-    const res = await Promise.all(NEWS_CHANNELS[state.channel].map(f =>
-      fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(f.url)}`)
-        .then(r => r.json()).then(d => (d.items || []).map(i => ({ ...i, src: f.name }))).catch(() => [])
-    ));
-    const items = res.flat().sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate)).slice(0, 30);
-    list.innerHTML = items.map(a => {
-      const imgUrl = extractImg(a), snippet = cleanText(a.description);
-      return `
-        <a class="news-card" href="${a.link}" target="_blank" rel="noopener noreferrer">
-          ${imgUrl ? `<img class="news-thumb" src="${imgUrl}" loading="lazy" onerror="this.style.display='none'" />` : ''}
-          <div class="news-body">
-            <div class="news-meta"><span>${a.src}</span><span>${a.pubDate ? a.pubDate.substr(11, 5) + ' UTC' : 'LIVE'}</span></div>
-            <div class="news-title">${a.title}</div>
-            ${snippet ? `<div class="news-desc">${snippet}</div>` : ''}
-          </div>
-        </a>`;
-    }).join('') || '<div style="font-size:10px; color:var(--amber); text-align:center;">FEED BUSY</div>';
-    addLog(`WIRE [${state.channel.toUpperCase()}]: ${items.length} DOSSIERS`);
-  } catch { addLog('WIRE ERROR', 'err'); }
+function detectNewsLocation(text) {
+  for (let i = 0; i < NEWS_GEO_HOTSPOTS.length; i++) {
+    if (NEWS_GEO_HOTSPOTS[i].rx.test(text)) {
+      return NEWS_GEO_HOTSPOTS[i];
+    }
+  }
+  return null;
 }
+
+function formatRelativeTime(ts) {
+  if (!ts || Number.isNaN(ts)) return 'LIVE';
+  const diffMin = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+  if (diffMin < 1) return 'ORA';
+  if (diffMin < 60) return `${diffMin}m fa`;
+  const diffH = Math.floor(diffMin / 60);
+  if (diffH < 24) return `${diffH}h fa`;
+  return new Date(ts).toISOString().substr(11, 5) + ' UTC';
+}
+
+function setNewsChannel(ch, btn) {
+  state.channel = ch;
+  document.querySelectorAll('.news-tabs-grid .btn-tac').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  renderNewsList();
+}
+
+function toggleNewsExpand(id) {
+  if (state.expandedNewsIds.has(id)) {
+    state.expandedNewsIds.delete(id);
+  } else {
+    state.expandedNewsIds.add(id);
+  }
+  renderNewsList();
+}
+
+function renderNewsList() {
+  const list = document.getElementById('news-list');
+  const q = state.newsSearchQuery.trim().toLowerCase();
+
+  let filtered = state.allNews;
+
+  if (state.channel === 'critical') {
+    filtered = filtered.filter(n => n.critical);
+  } else if (state.channel === 'breaking') {
+    filtered = filtered.filter(n => n.breaking);
+  } else {
+    filtered = filtered.filter(n => n.category === state.channel);
+  }
+
+  if (q) {
+    filtered = filtered.filter(
+      n =>
+        n.title.toLowerCase().includes(q) ||
+        n.desc.toLowerCase().includes(q) ||
+        n.src.toLowerCase().includes(q)
+    );
+  }
+
+  if (!filtered.length) {
+    list.innerHTML = `<div style="font-size:10px; color:var(--text-dim); text-align:center; margin-top:20px;">NESSUNA NOTIZIA IN QUESTA CATEGORIA</div>`;
+    return;
+  }
+
+  list.innerHTML = filtered.slice(0, 45).map(a => {
+    const isExp = state.expandedNewsIds.has(a.id);
+    const cardCls = `news-card ${a.critical ? 'is-critical' : (a.breaking ? 'is-breaking' : '')} ${isExp ? 'expanded' : ''}`;
+    const mapBtnHtml = a.geo
+      ? `<button type="button" class="news-mini-btn map-btn" data-fly-lon="${a.geo.lon}" data-fly-lat="${a.geo.lat}" data-fly-zoom="${a.geo.zoom}">📍 ${a.geo.label}</button>`
+      : '';
+
+    return `
+      <div class="${cardCls}" data-news-id="${a.id}">
+        <div class="news-card-top" data-toggle-id="${a.id}">
+          ${a.imgUrl ? `<img class="news-thumb" src="${a.imgUrl}" loading="lazy" onerror="this.style.display='none'" />` : ''}
+          <div class="news-body">
+            <div class="news-meta">
+              <div class="news-pills">
+                <span>${a.src}</span>
+                ${a.critical ? '<span class="news-pill crit">CRITICA</span>' : ''}
+                ${a.breaking ? '<span class="news-pill brk">ULTIMA ORA</span>' : ''}
+              </div>
+              <span>${formatRelativeTime(a.ts)}</span>
+            </div>
+            <div class="news-title">${a.title}</div>
+            ${a.desc ? `<div class="news-desc">${a.desc}</div>` : ''}
+          </div>
+        </div>
+        <div class="news-card-actions">
+          <div style="display:flex; gap:5px; align-items:center;">
+            <button type="button" class="news-mini-btn" data-toggle-id="${a.id}">${isExp ? 'RIDUCI' : 'ESPANDI'}</button>
+            ${mapBtnHtml}
+          </div>
+          <a class="news-mini-btn" href="${a.link}" target="_blank" rel="noopener noreferrer">APRI FONTE ↗</a>
+        </div>
+      </div>`;
+  }).join('');
+
+  list.querySelectorAll('[data-toggle-id]').forEach(el => {
+    el.addEventListener('click', () => toggleNewsExpand(el.dataset.toggleId));
+  });
+
+  list.querySelectorAll('[data-fly-lon]').forEach(el => {
+    el.addEventListener('click', e => {
+      e.stopPropagation();
+      flyTo(Number(el.dataset.flyLon), Number(el.dataset.flyLat), Number(el.dataset.flyZoom));
+    });
+  });
+}
+
+async function loadVerifiedNews(manual = false) {
+  const list = document.getElementById('news-list');
+  if (!state.allNews.length) {
+    list.innerHTML = '<div style="font-size:10px; color:var(--text-dim); text-align:center; margin-top:20px;">DECRYPTING MULTI-CHANNEL WIRE...</div>';
+  }
+
+  try {
+    const tasks = [];
+    for (const [cat, feeds] of Object.entries(NEWS_CHANNELS)) {
+      for (const f of feeds) {
+        tasks.push(
+          fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(f.url)}`)
+            .then(r => r.json())
+            .then(d =>
+              (d.items || []).slice(0, 12).map(i => {
+                const ts = i.pubDate ? Date.parse(i.pubDate.replace(' ', 'T') + 'Z') : Date.now();
+                const validTs = Number.isNaN(ts) ? Date.now() : ts;
+                const title = cleanText(i.title);
+                const desc = cleanText(i.description || i.content);
+                const combined = `${title} ${desc}`;
+                const critical = CRITICAL_NEWS_REGEX.test(combined);
+                const breaking = Date.now() - validTs <= 2 * 3600 * 1000;
+                const geo = detectNewsLocation(combined);
+                return {
+                  id: `${cat}_${f.name}_${title.slice(0, 28)}`,
+                  category: cat,
+                  src: f.name,
+                  title,
+                  desc,
+                  link: i.link,
+                  imgUrl: extractImg(i),
+                  ts: validTs,
+                  timeStr: formatRelativeTime(validTs),
+                  critical,
+                  breaking,
+                  geo
+                };
+              })
+            )
+            .catch(() => [])
+        );
+      }
+    }
+
+    const nested = await Promise.all(tasks);
+    const seenTitles = new Set();
+    const merged = [];
+
+    for (const item of nested.flat().sort((a, b) => b.ts - a.ts)) {
+      const key = item.title.toLowerCase();
+      if (!key || seenTitles.has(key)) continue;
+      seenTitles.add(key);
+      merged.push(item);
+    }
+
+    if (merged.length > 0) {
+      state.allNews = merged;
+    }
+
+    const critCount = state.allNews.filter(n => n.critical).length;
+    const brkCount = state.allNews.filter(n => n.breaking).length;
+    const critBadge = document.getElementById('crit-badge');
+    const brkBadge = document.getElementById('brk-badge');
+    if (critBadge) critBadge.innerText = critCount;
+    if (brkBadge) brkBadge.innerText = brkCount;
+
+    renderNewsList();
+    checkScheduledAiRecap();
+
+    if (manual) {
+      addLog(`WIRE SYNCED: ${state.allNews.length} NEWS (${critCount} CRIT / ${brkCount} BREAKING)`);
+    }
+  } catch {
+    addLog('WIRE ERROR', 'err');
+  }
+}
+
+document.getElementById('news-search-input').addEventListener('input', e => {
+  state.newsSearchQuery = e.target.value;
+  renderNewsList();
+});
+
+// --- AI INTEL ANALYST (RECAP PERIODICO + Q&A) ---
+function toggleAiBox() {
+  const body = document.getElementById('ai-intel-body');
+  const btn = document.getElementById('btn-ai-toggle');
+  const collapsed = body.classList.toggle('collapsed');
+  btn.innerText = collapsed ? '◀' : '▼';
+}
+
+function formatAiMarkdown(text) {
+  return String(text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/\n/g, '<br>');
+}
+
+function loadSavedAiRecap() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('aegis_ai_recap') || 'null');
+    const savedInterval = localStorage.getItem('aegis_ai_interval');
+    if (savedInterval) {
+      document.getElementById('ai-auto-interval').value = savedInterval;
+    }
+    if (saved && saved.reply) {
+      document.getElementById('ai-output').innerHTML = formatAiMarkdown(saved.reply);
+      const ageEl = document.getElementById('ai-recap-age');
+      if (ageEl && saved.ts) {
+        ageEl.innerText = `UPD ${formatRelativeTime(saved.ts).toUpperCase()}`;
+      }
+    }
+  } catch {}
+}
+
+function checkScheduledAiRecap() {
+  const hours = Number(document.getElementById('ai-auto-interval').value || 0);
+  if (!hours || !state.allNews.length || state.aiLoading) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem('aegis_ai_recap') || 'null');
+    const lastTs = saved?.ts || 0;
+    if (Date.now() - lastTs >= hours * 3600 * 1000) {
+      generateAiRecap(false);
+    }
+  } catch {}
+}
+
+document.getElementById('ai-auto-interval').addEventListener('change', e => {
+  try {
+    localStorage.setItem('aegis_ai_interval', e.target.value);
+  } catch {}
+  checkScheduledAiRecap();
+});
+
+async function generateAiRecap(manual = true) {
+  if (state.aiLoading) return;
+  if (!state.allNews.length) {
+    addLog('ATTENDI CARICAMENTO NOTIZIE PER IL RECAP', 'warn');
+    return;
+  }
+
+  state.aiLoading = true;
+  const out = document.getElementById('ai-output');
+  const ageEl = document.getElementById('ai-recap-age');
+  out.innerHTML = '<span style="color:var(--cyan);">ELABORAZIONE BRIEFING AI IN CORSO...</span>';
+  if (ageEl) ageEl.innerText = 'ANALYZING...';
+
+  try {
+    const contextItems = [
+      ...state.allNews.filter(n => n.critical || n.breaking).slice(0, 25),
+      ...state.allNews.slice(0, 20)
+    ].slice(0, 40);
+
+    const res = await fetch('/api/intel-ai', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'recap', items: contextItems })
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      out.innerHTML = `<span style="color:var(--amber);">${data.message || 'Errore AI'}</span>`;
+      if (ageEl) ageEl.innerText = 'SETUP REQ';
+      return;
+    }
+
+    const nowTs = Date.now();
+    out.innerHTML = formatAiMarkdown(data.reply);
+    if (ageEl) ageEl.innerText = 'UPD ORA';
+    try {
+      localStorage.setItem('aegis_ai_recap', JSON.stringify({ reply: data.reply, ts: nowTs, model: data.model }));
+    } catch {}
+    if (manual) addLog(`AI INTEL RECAP GENERATO (${data.model || 'GEMINI'})`);
+  } catch {
+    out.innerHTML = '<span style="color:var(--red);">Connessione AI non disponibile.</span>';
+    if (ageEl) ageEl.innerText = 'ERROR';
+  } finally {
+    state.aiLoading = false;
+  }
+}
+
+async function askAiIntel() {
+  const input = document.getElementById('ai-question');
+  const question = input.value.trim();
+  if (!question || state.aiLoading) return;
+  if (!state.allNews.length) return;
+
+  state.aiLoading = true;
+  const out = document.getElementById('ai-output');
+  out.innerHTML = `<span style="color:var(--cyan);">ANALISI DOMANDA: "${question}"...</span>`;
+
+  try {
+    const res = await fetch('/api/intel-ai', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'ask',
+        question,
+        items: state.allNews.slice(0, 40)
+      })
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      out.innerHTML = `<span style="color:var(--amber);">${data.message || 'Errore AI'}</span>`;
+      return;
+    }
+
+    input.value = '';
+    out.innerHTML = formatAiMarkdown(data.reply);
+    addLog('AI INTEL Q&A COMPLETATA');
+  } catch {
+    out.innerHTML = '<span style="color:var(--red);">Connessione AI non disponibile.</span>';
+  } finally {
+    state.aiLoading = false;
+  }
+}
+
+document.getElementById('ai-question').addEventListener('keydown', e => {
+  if (e.key === 'Enter') askAiIntel();
+});
+
+loadSavedAiRecap();
 
 // --- CONFLICTS ---
 async function loadGdeltMap() {
@@ -1940,13 +2268,13 @@ map.on('load', async () => {
 
   ensureTrackLayers();
   ensureAircraftLayer();
-  addLog('AEGIS v3.7.3 AIRSPACE LABELS + MULTI-ADSB READY');
+  addLog('AEGIS v3.8 INTEL WIRE + AI ANALYST READY');
   initMaritimeAIS();
   loadSubseaCables();
   loadWeatherRadar();
   loadWebcams();
   loadAircraft(true);
-  loadVerifiedNews();
+  loadVerifiedNews(true);
   loadGdeltMap();
   loadGpsJam();
   loadFirmsThermal();
@@ -1965,7 +2293,7 @@ map.on('load', async () => {
   setInterval(() => { if (state.terminatorEnabled) updateTerminatorLayer(); }, 60000);
   setInterval(loadISS, 5000);
   setInterval(loadEarthquakes, 60000);
-  setInterval(loadVerifiedNews, 120000);
+  setInterval(() => loadVerifiedNews(false), 120000);
   setInterval(loadGdeltMap, 300000);
   setInterval(loadNasaEvents, 300000);
   setInterval(loadWeatherRadar, 600000);
