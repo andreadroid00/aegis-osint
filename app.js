@@ -30,7 +30,11 @@ const state = {
   airHistory: new Map(),
   fetchedTraces: new Set(),
   selectedTrack: null,
+  lockedTarget: null, // { kind: 'air' | 'ship', id: string, label: string, coords: [lon, lat] }
+  activePopup: null,
   expandedDossier: false,
+  anomaliesOnly: false,
+  terminatorEnabled: false,
   airAbort: null, camAbort: null, moveTimer: null, shipCountTimer: null, searchTimer: null,
   airLoading: false, isMoving: false, satEnabled: false, terrainEnabled: false,
   webcams: [], activeCam: null, camMode: 'player'
@@ -51,7 +55,9 @@ const DOM = {
   geoInput: document.getElementById('geo-search'),
   geoResults: document.getElementById('geo-results'),
   btnSat: document.getElementById('btn-sat'),
-  btn3d: document.getElementById('btn-3d')
+  btn3d: document.getElementById('btn-3d'),
+  btnAnomalies: document.getElementById('btn-anomalies'),
+  btnTerminator: document.getElementById('btn-terminator')
 };
 
 function toggleLeftPanel() {
@@ -99,6 +105,157 @@ const map = new maplibregl.Map({
   maxTileCacheSize: 120
 });
 map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
+
+// --- 1. TERMINATORE GIORNO / NOTTE ---
+function buildTerminatorGeoJSON(date = new Date()) {
+  const rad = Math.PI / 180;
+  const deg = 180 / Math.PI;
+  const jd = date.getTime() / 86400000 + 2440587.5;
+  const d = jd - 2451545.0;
+
+  const g = (357.529 + 0.98560028 * d) % 360;
+  const q = (280.459 + 0.98564736 * d) % 360;
+  const L = (q + 1.915 * Math.sin(g * rad) + 0.020 * Math.sin(2 * g * rad)) % 360;
+  const e = 23.439 - 0.00000036 * d;
+  const dec = Math.asin(Math.sin(e * rad) * Math.sin(L * rad)) * deg;
+
+  const gmst = (18.697374558 + 24.06570982441908 * d) % 24;
+  const ra = Math.atan2(Math.cos(e * rad) * Math.sin(L * rad), Math.cos(L * rad)) * deg / 15;
+  let subsolarLon = (ra - gmst) * 15;
+  subsolarLon = ((subsolarLon + 540) % 360) - 180;
+
+  const nightPoleLat = dec >= 0 ? -90 : 90;
+  const coords = [];
+
+  for (let lon = -180; lon <= 180; lon += 2) {
+    const ha = (lon - subsolarLon) * rad;
+    let lat;
+    if (Math.abs(dec) < 0.05) {
+      lat = Math.cos(ha) >= 0 ? -89.9 : 89.9;
+    } else {
+      lat = Math.atan(-Math.cos(ha) / Math.tan(dec * rad)) * deg;
+    }
+    coords.push([lon, Number(lat.toFixed(3))]);
+  }
+
+  coords.push([180, nightPoleLat]);
+  coords.push([-180, nightPoleLat]);
+  coords.push(coords[0]);
+
+  return {
+    type: 'FeatureCollection',
+    features: [{
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'Polygon', coordinates: [coords] }
+    }]
+  };
+}
+
+function updateTerminatorLayer() {
+  if (!state.terminatorEnabled) {
+    if (map.getLayer('terminator-layer')) {
+      map.setLayoutProperty('terminator-layer', 'visibility', 'none');
+    }
+    return;
+  }
+
+  const geo = buildTerminatorGeoJSON(new Date());
+  const isLight = (document.documentElement.getAttribute('data-theme') || 'dark') === 'light';
+
+  if (!map.getSource('terminator')) {
+    map.addSource('terminator', { type: 'geojson', data: geo });
+  } else {
+    map.getSource('terminator').setData(geo);
+  }
+
+  if (!map.getLayer('terminator-layer')) {
+    const layers = map.getStyle().layers || [];
+    const targetBefore = layers.find(l =>
+      ['cables-layer', 'ships-layer', 'air-layer', 'gpsjam-fill', 'firms-layer', 'cams-layer'].includes(l.id)
+    )?.id;
+
+    map.addLayer({
+      id: 'terminator-layer',
+      type: 'fill',
+      source: 'terminator',
+      layout: { visibility: 'visible' },
+      paint: {
+        'fill-color': isLight ? '#0f172a' : '#010308',
+        'fill-opacity': isLight ? 0.24 : 0.44
+      }
+    }, targetBefore);
+  } else {
+    map.setLayoutProperty('terminator-layer', 'visibility', 'visible');
+    map.setPaintProperty('terminator-layer', 'fill-color', isLight ? '#0f172a' : '#010308');
+    map.setPaintProperty('terminator-layer', 'fill-opacity', isLight ? 0.24 : 0.44);
+  }
+}
+
+function toggleDayNight() {
+  state.terminatorEnabled = !state.terminatorEnabled;
+  DOM.btnTerminator.classList.toggle('active', state.terminatorEnabled);
+  updateTerminatorLayer();
+  addLog(state.terminatorEnabled ? 'DAY/NIGHT SOLAR TERMINATOR ON' : 'DAY/NIGHT SOLAR TERMINATOR OFF');
+}
+
+// --- 2. MODALITÀ SOLO ANOMALIE ---
+function applyAnomaliesLayerFilters() {
+  const on = state.anomaliesOnly;
+
+  // GPSJam: in modalità anomalie mostra solo interferenza HIGH
+  if (map.getLayer('gpsjam-fill') && map.getLayer('gpsjam-outline')) {
+    const f = on ? ['==', ['get', 'level'], 'high'] : null;
+    map.setFilter('gpsjam-fill', f);
+    map.setFilter('gpsjam-outline', f);
+  }
+
+  // FIRMS Thermal: in modalità anomalie mostra solo intensità HIGH o EXTREME
+  if (map.getLayer('firms-layer')) {
+    const f = on ? ['in', ['get', 'sev'], ['literal', ['high', 'extreme']]] : null;
+    map.setFilter('firms-layer', f);
+  }
+
+  // Terremoti USGS: in modalità anomalie mostra solo M >= 4.0
+  if (map.getLayer('eq-layer')) {
+    const f = on ? ['>=', ['to-number', ['coalesce', ['get', 'mag'], 0]], 4.0] : null;
+    map.setFilter('eq-layer', f);
+  }
+}
+
+function toggleAnomaliesMode() {
+  state.anomaliesOnly = !state.anomaliesOnly;
+  DOM.btnAnomalies.classList.toggle('active', state.anomaliesOnly);
+  applyShipFilters();
+  applyAnomaliesLayerFilters();
+  renderFilteredAircraft();
+  addLog(state.anomaliesOnly ? 'ANOMALIES ONLY MODE: ACTIVE (MIL / EMG / HIGH EW)' : 'ANOMALIES ONLY MODE: OFF', state.anomaliesOnly ? 'warn' : 'info');
+}
+
+// --- 3. AGGANCIO CAMERA (LOCK TARGET) ---
+function toggleLockTarget(kind, id, label, coords) {
+  if (state.lockedTarget && state.lockedTarget.kind === kind && state.lockedTarget.id === id) {
+    state.lockedTarget = null;
+    addLog(`CAMERA UNLOCKED: ${label}`);
+    return false;
+  }
+  state.lockedTarget = { kind, id, label, coords };
+  if (Array.isArray(coords) && coords.length === 2) {
+    map.easeTo({ center: coords, duration: 400 });
+  }
+  addLog(`CAMERA LOCKED -> ${label}`, 'warn');
+  return true;
+}
+
+function releaseCameraLockOnDrag() {
+  if (state.lockedTarget) {
+    const prev = state.lockedTarget.label;
+    state.lockedTarget = null;
+    addLog(`CAMERA LOCK RELEASED (${prev})`);
+  }
+}
+
+map.on('dragstart', releaseCameraLockOnDrag);
 
 // --- SCIE & PROIEZIONI ROTTA (AIR & SHIP) ---
 function projectPoint(lon, lat, bearingDeg, distanceNm) {
@@ -327,8 +484,8 @@ function toggleTrackForTarget(kind, id, label, color, coords, hdg, speedKn, hex 
   return true;
 }
 
-// --- POPUP COMPATTO + ESPANSIONE AVANZATA ---
-function formatAirDossierHtml(p, expanded, isTracked) {
+// --- POPUP COMPATTO + ESPANSIONE AVANZATA + LOCK CAM ---
+function formatAirDossierHtml(p, expanded, isTracked, isLocked) {
   const meters = p.altNum > 0 ? `${Math.round(p.altNum * 0.3048).toLocaleString()} m` : '0 m';
   const knots = p.gsKnots ? `${Math.round(p.gsKnots)} kn` : '0 kn';
   const mach = p.gsKnots > 180 ? `~M ${(p.gsKnots / 661.5).toFixed(2)}` : 'N/A';
@@ -363,7 +520,8 @@ function formatAirDossierHtml(p, expanded, isTracked) {
     ${extraHtml}
     <div class="dossier-actions">
       <button type="button" class="dossier-btn ${expanded ? 'active' : ''}" data-action="expand">${expanded ? 'RIDUCI' : 'ESPANDI'}</button>
-      <button type="button" class="dossier-btn trail-btn ${isTracked ? 'active' : ''}" data-action="trail">${isTracked ? 'STOP SCIA' : 'SCIA / ROTTA'}</button>
+      <button type="button" class="dossier-btn trail-btn ${isTracked ? 'active' : ''}" data-action="trail">${isTracked ? 'STOP SCIA' : 'SCIA'}</button>
+      <button type="button" class="dossier-btn lock-btn ${isLocked ? 'active' : ''}" data-action="lock">${isLocked ? 'UNLOCK' : 'LOCK CAM'}</button>
     </div>
   `;
 }
@@ -373,6 +531,8 @@ function attachPopupControls(popup, renderFn) {
   if (!el) return;
   const btnExp = el.querySelector('[data-action="expand"]');
   const btnTrail = el.querySelector('[data-action="trail"]');
+  const btnLock = el.querySelector('[data-action="lock"]');
+
   if (btnExp) {
     btnExp.addEventListener('click', e => {
       e.stopPropagation();
@@ -391,6 +551,44 @@ function attachPopupControls(popup, renderFn) {
       attachPopupControls(popup, renderFn);
     });
   }
+  if (btnLock) {
+    btnLock.addEventListener('click', e => {
+      e.stopPropagation();
+      if (typeof popup._onToggleLock === 'function') {
+        popup._onToggleLock();
+      }
+      popup.setHTML(renderFn(state.expandedDossier));
+      attachPopupControls(popup, renderFn);
+    });
+  }
+}
+
+function openAirDossierPopup(p, coords) {
+  if (state.activePopup) {
+    state.activePopup.remove();
+  }
+  state.expandedDossier = false;
+  const trackColor = p.mil ? '#ff2a4b' : '#00f0ff';
+  const isTrackedNow = () => Boolean(state.selectedTrack && state.selectedTrack.kind === 'air' && state.selectedTrack.id === p.trackId);
+  const isLockedNow = () => Boolean(state.lockedTarget && state.lockedTarget.kind === 'air' && state.lockedTarget.id === p.trackId);
+
+  const popup = new maplibregl.Popup()
+    .setLngLat(coords)
+    .setHTML(formatAirDossierHtml(p, false, isTrackedNow(), isLockedNow()))
+    .addTo(map);
+
+  state.activePopup = popup;
+  popup.on('close', () => {
+    if (state.activePopup === popup) state.activePopup = null;
+  });
+
+  popup._onToggleTrail = () => {
+    toggleTrackForTarget('air', p.trackId, p.callsign, trackColor, coords, p.hdgNum, p.gsKnots, p.hex);
+  };
+  popup._onToggleLock = () => {
+    toggleLockTarget('air', p.trackId, p.callsign, coords);
+  };
+  attachPopupControls(popup, exp => formatAirDossierHtml(p, exp, isTrackedNow(), isLockedNow()));
 }
 
 // --- SATELLITE & 3D TERRAIN ---
@@ -486,6 +684,9 @@ function reapplyMapOverlaysAfterStyleChange() {
   if (state.terrainEnabled && map.getSource('dem-terrain')) {
     map.setTerrain({ source: 'dem-terrain', exaggeration: 2.1 });
   }
+  if (state.terminatorEnabled) {
+    updateTerminatorLayer();
+  }
   ensureTrackLayers();
   initMaritimeAIS();
   loadSubseaCables();
@@ -543,49 +744,164 @@ function toggleTheme() {
 
 syncThemeButton();
 
-// --- RICERCA LOCALITÀ ---
+// --- 4. RICERCA GLOBALE (VOLI, NAVI E LOCALITÀ) ---
 function closeSearchResults() {
   DOM.geoResults.classList.remove('open');
   DOM.geoResults.innerHTML = '';
 }
 
-DOM.geoInput.addEventListener('input', () => {
-  clearTimeout(state.searchTimer);
-  const q = DOM.geoInput.value.trim();
-  if (q.length < 3) {
+function findMatchingTargets(queryUpper) {
+  const matches = [];
+  const dtSec = Math.min((Date.now() - state.lastAirTs) / 1000, 15);
+
+  // Cerca tra tutti gli aerei caricati
+  for (let i = 0; i < state.rawAircraft.length; i++) {
+    const p = state.rawAircraft[i].properties;
+    if (
+      p.callsign.includes(queryUpper) ||
+      p.reg.includes(queryUpper) ||
+      p.type.includes(queryUpper) ||
+      p.hex.includes(queryUpper)
+    ) {
+      const [lon, lat] = computeInterpolatedAirPos(p, dtSec);
+      matches.push({
+        kind: 'air',
+        title: `${p.callsign} · ${p.type} (${p.reg})`,
+        sub: `${p.alt} · ${p.vel}`,
+        badge: p.mil ? 'MIL AIR' : 'AIR',
+        badgeColor: p.mil ? 'var(--red)' : 'var(--cyan)',
+        lon,
+        lat,
+        airProps: p
+      });
+      if (matches.length >= 6) break;
+    }
+  }
+
+  // Cerca tra le navi AIS renderizzate nel settore
+  if (map.getLayer('ships-layer')) {
+    try {
+      const shipFeats = map.queryRenderedFeatures({ layers: ['ships-layer'] });
+      const seenMmsi = new Set();
+      for (let i = 0; i < shipFeats.length; i++) {
+        const f = shipFeats[i];
+        const sp = f.properties || {};
+        const mmsi = String(sp.mmsi || f.id || '');
+        if (!mmsi || seenMmsi.has(mmsi)) continue;
+        const name = String(sp.name || '').toUpperCase();
+        if (name.includes(queryUpper) || mmsi.includes(queryUpper)) {
+          seenMmsi.add(mmsi);
+          const coords = f.geometry.coordinates.slice();
+          const info = decodeShipInfo(sp.type ?? sp.ship_type, sp.kind);
+          matches.push({
+            kind: 'ship',
+            title: `${(sp.name || 'MMSI ' + mmsi).trim()}`,
+            sub: `MMSI ${mmsi} · ${info.label}`,
+            badge: info.mil ? 'MIL/SAR' : 'AIS',
+            badgeColor: info.color,
+            lon: coords[0],
+            lat: coords[1],
+            shipFeature: f
+          });
+          if (matches.length >= 10) break;
+        }
+      }
+    } catch {}
+  }
+
+  return matches;
+}
+
+function renderSearchDropdown(targetMatches, geoItems) {
+  let html = '';
+
+  if (targetMatches.length > 0) {
+    html += `<div class="search-group-hdr">LIVE RADAR & AIS TARGETS (${targetMatches.length})</div>`;
+    html += targetMatches.map((t, idx) => `
+      <div class="search-item" data-target-idx="${idx}">
+        <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+          <strong style="color:var(--text-strong);">${t.title}</strong>
+          <div style="font-size:9.5px; color:var(--text-dim);">${t.sub}</div>
+        </div>
+        <span class="search-badge" style="color:${t.badgeColor};">${t.badge}</span>
+      </div>
+    `).join('');
+  }
+
+  if (geoItems.length > 0) {
+    html += `<div class="search-group-hdr">LOCATIONS & SECTORS</div>`;
+    html += geoItems.map(it => `
+      <div class="search-item" data-lat="${it.lat}" data-lon="${it.lon}" data-name="${it.display_name.replace(/"/g, '&quot;')}">
+        <span>${it.display_name}</span>
+        <span class="search-badge" style="color:var(--green);">GEO</span>
+      </div>
+    `).join('');
+  }
+
+  if (!html) {
     closeSearchResults();
     return;
   }
+
+  DOM.geoResults.innerHTML = html;
+  DOM.geoResults.classList.add('open');
+
+  DOM.geoResults.querySelectorAll('[data-target-idx]').forEach(el => {
+    el.addEventListener('click', () => {
+      const item = targetMatches[Number(el.dataset.targetIdx)];
+      closeSearchResults();
+      DOM.geoInput.blur();
+      if (!item) return;
+      map.flyTo({ center: [item.lon, item.lat], zoom: Math.max(map.getZoom(), 8.2), speed: 1.5 });
+      if (item.kind === 'air' && item.airProps) {
+        openAirDossierPopup(item.airProps, [item.lon, item.lat]);
+      } else if (item.kind === 'ship' && item.shipFeature) {
+        openShipDossierFromFeature(item.shipFeature);
+      }
+      addLog(`TARGET ACQUIRED: ${item.title}`);
+    });
+  });
+
+  DOM.geoResults.querySelectorAll('[data-lat]').forEach(el => {
+    el.addEventListener('click', () => {
+      const lat = parseFloat(el.dataset.lat);
+      const lon = parseFloat(el.dataset.lon);
+      closeSearchResults();
+      DOM.geoInput.value = el.dataset.name.split(',')[0];
+      DOM.geoInput.blur();
+      if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+        flyTo(lon, lat, 9.5);
+      }
+    });
+  });
+}
+
+DOM.geoInput.addEventListener('input', () => {
+  clearTimeout(state.searchTimer);
+  const q = DOM.geoInput.value.trim();
+  if (q.length < 2) {
+    closeSearchResults();
+    return;
+  }
+
+  const targetMatches = findMatchingTargets(q.toUpperCase());
+  renderSearchDropdown(targetMatches, []);
+
+  if (q.length < 3) return;
+
   state.searchTimer = setTimeout(async () => {
     try {
       const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(q)}`, {
         headers: { 'Accept': 'application/json' }
       });
       const items = await res.json();
-      if (!Array.isArray(items) || !items.length) {
-        closeSearchResults();
-        return;
-      }
-      DOM.geoResults.innerHTML = items.map(it =>
-        `<div class="search-item" data-lat="${it.lat}" data-lon="${it.lon}" data-name="${it.display_name.replace(/"/g, '&quot;')}">${it.display_name}</div>`
-      ).join('');
-      DOM.geoResults.classList.add('open');
-      DOM.geoResults.querySelectorAll('.search-item').forEach(el => {
-        el.addEventListener('click', () => {
-          const lat = parseFloat(el.dataset.lat);
-          const lon = parseFloat(el.dataset.lon);
-          closeSearchResults();
-          DOM.geoInput.value = el.dataset.name.split(',')[0];
-          DOM.geoInput.blur();
-          if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
-            flyTo(lon, lat, 9.5);
-          }
-        });
-      });
+      const freshTargets = findMatchingTargets(DOM.geoInput.value.trim().toUpperCase());
+      renderSearchDropdown(freshTargets, Array.isArray(items) ? items : []);
     } catch {
-      closeSearchResults();
+      const freshTargets = findMatchingTargets(DOM.geoInput.value.trim().toUpperCase());
+      renderSearchDropdown(freshTargets, []);
     }
-  }, 350);
+  }, 320);
 });
 
 DOM.geoInput.addEventListener('keydown', e => {
@@ -674,7 +990,7 @@ function getShipNavStatus(sogNum) {
   return 'HIGH SPEED TRANSIT';
 }
 
-function buildShipPopupHtml(d, expanded, isTracked) {
+function buildShipPopupHtml(d, expanded, isTracked, isLocked) {
   const { mil, name, color, label, mmsi, callsign, speedKnText, speedKmhText, course, dest, navStatus, coordsText, imo } = d;
   const extraHtml = expanded ? `
     <div class="dossier-extra">
@@ -696,15 +1012,115 @@ function buildShipPopupHtml(d, expanded, isTracked) {
     ${extraHtml}
     <div class="dossier-actions">
       <button type="button" class="dossier-btn ${expanded ? 'active' : ''}" data-action="expand">${expanded ? 'RIDUCI' : 'ESPANDI'}</button>
-      <button type="button" class="dossier-btn trail-btn ${isTracked ? 'active' : ''}" data-action="trail">${isTracked ? 'STOP ROTTA' : 'ROTTA PROJ'}</button>
+      <button type="button" class="dossier-btn trail-btn ${isTracked ? 'active' : ''}" data-action="trail">${isTracked ? 'STOP ROTTA' : 'ROTTA'}</button>
+      <button type="button" class="dossier-btn lock-btn ${isLocked ? 'active' : ''}" data-action="lock">${isLocked ? 'UNLOCK' : 'LOCK CAM'}</button>
     </div>
   `;
+}
+
+async function openShipDossierFromFeature(f) {
+  if (state.activePopup) {
+    state.activePopup.remove();
+  }
+  const p = f.properties || {};
+  const coords = f.geometry.coordinates.slice();
+  const mmsi = String(p.mmsi || f.id || 'N/A');
+  const baseName = (p.name || `MMSI ${mmsi}`).trim();
+  const baseInfo = decodeShipInfo(p.type ?? p.ship_type, p.kind);
+  const initSog = p.sog;
+  const rawCog = (p.cog != null && Number(p.cog) < 360) ? Number(p.cog)
+    : ((p.hdg != null && Number(p.hdg) < 360) ? Number(p.hdg)
+    : ((p.heading != null && Number(p.heading) < 360) ? Number(p.heading) : null));
+
+  state.expandedDossier = false;
+
+  let dossierData = {
+    mil: baseInfo.mil,
+    name: baseName,
+    color: baseInfo.color,
+    label: baseInfo.label,
+    mmsi,
+    callsign: 'N/A',
+    imo: 'N/A',
+    speedKnText: (initSog != null && Number(initSog) < 102) ? `${Number(initSog).toFixed(1)} kn` : 'N/A',
+    speedKmhText: (initSog != null && Number(initSog) < 102) ? `${Math.round(Number(initSog) * 1.852)} km/h` : 'N/A',
+    course: rawCog != null ? `${Math.round(rawCog)}°` : 'N/A',
+    dest: 'N/A',
+    navStatus: getShipNavStatus(initSog),
+    coordsText: `${coords[1].toFixed(4)}°, ${coords[0].toFixed(4)}°`,
+    hdgNum: rawCog != null ? rawCog : 0,
+    sogNum: (initSog != null && Number(initSog) < 102) ? Number(initSog) : 0
+  };
+
+  const isTrackedNow = () => Boolean(state.selectedTrack && state.selectedTrack.kind === 'ship' && state.selectedTrack.id === mmsi);
+  const isLockedNow = () => Boolean(state.lockedTarget && state.lockedTarget.kind === 'ship' && state.lockedTarget.id === mmsi);
+
+  const popup = new maplibregl.Popup()
+    .setLngLat(coords)
+    .setHTML(buildShipPopupHtml(dossierData, false, isTrackedNow(), isLockedNow()))
+    .addTo(map);
+
+  state.activePopup = popup;
+  popup.on('close', () => {
+    if (state.activePopup === popup) state.activePopup = null;
+  });
+
+  popup._onToggleTrail = () => {
+    toggleTrackForTarget('ship', mmsi, dossierData.name, dossierData.color, coords, dossierData.hdgNum, dossierData.sogNum);
+  };
+  popup._onToggleLock = () => {
+    toggleLockTarget('ship', mmsi, dossierData.name, coords);
+  };
+  attachPopupControls(popup, exp => buildShipPopupHtml(dossierData, exp, isTrackedNow(), isLockedNow()));
+
+  if (mmsi && mmsi !== 'N/A') {
+    try {
+      const raw = await (await fetch(`/api/ships?mmsi=${encodeURIComponent(mmsi)}`)).json();
+      if (!raw || raw.error) return;
+      const d = raw.properties || raw.vessel || raw;
+      const name = (d.name || baseName).trim();
+      const typeCode = d.type ?? d.ship_type ?? p.type ?? p.ship_type;
+      const info = decodeShipInfo(typeCode, d.kind || p.kind);
+      const sogNum = d.sog ?? p.sog;
+      const dCog = (d.cog != null && Number(d.cog) < 360) ? Number(d.cog)
+        : ((d.hdg != null && Number(d.hdg) < 360) ? Number(d.hdg)
+        : ((d.heading != null && Number(d.heading) < 360) ? Number(d.heading) : rawCog));
+      const validSog = sogNum != null && !Number.isNaN(Number(sogNum)) && Number(sogNum) < 102;
+
+      dossierData = {
+        mil: info.mil,
+        name,
+        color: info.color,
+        label: info.label,
+        mmsi,
+        callsign: (d.callsign || d.call_sign || '').trim() || 'N/A',
+        imo: String(d.imo || d.imo_number || 'N/A'),
+        speedKnText: validSog ? `${Number(sogNum).toFixed(1)} kn` : dossierData.speedKnText,
+        speedKmhText: validSog ? `${Math.round(Number(sogNum) * 1.852)} km/h` : dossierData.speedKmhText,
+        course: dCog != null ? `${Math.round(dCog)}°` : dossierData.course,
+        dest: (d.destination || '').trim() || 'N/A',
+        navStatus: getShipNavStatus(sogNum),
+        coordsText: `${coords[1].toFixed(4)}°, ${coords[0].toFixed(4)}°`,
+        hdgNum: dCog != null ? dCog : 0,
+        sogNum: validSog ? Number(sogNum) : 0
+      };
+
+      if (isTrackedNow()) {
+        state.selectedTrack.hdg = dossierData.hdgNum;
+        state.selectedTrack.speedKn = dossierData.sogNum;
+        renderTacticalTrack();
+      }
+
+      popup.setHTML(buildShipPopupHtml(dossierData, state.expandedDossier, isTrackedNow(), isLockedNow()));
+      attachPopupControls(popup, exp => buildShipPopupHtml(dossierData, exp, isTrackedNow(), isLockedNow()));
+    } catch {}
+  }
 }
 
 function applyShipFilters() {
   if (!map.getLayer('ships-layer')) return;
 
-  const typeF = document.getElementById('filter-ship-type').value;
+  const typeF = state.anomaliesOnly ? 'mil' : document.getElementById('filter-ship-type').value;
   const statusF = document.getElementById('filter-ship-status').value;
   const q = document.getElementById('filter-ship-search').value.trim().toUpperCase();
 
@@ -769,6 +1185,19 @@ function updateShipCount() {
       }
     }
     DOM.shipsCount.innerText = `${seen.size} NAVI IN VISTA${mil ? ` (${mil} MIL/SAR)` : ''}`;
+
+    // Se la camera è agganciata a una nave, aggiorna il centro se il tile ha aggiornato le coordinate
+    if (state.lockedTarget && state.lockedTarget.kind === 'ship') {
+      const lockedFeat = feats.find(f => String(f.properties.mmsi || f.id) === state.lockedTarget.id);
+      if (lockedFeat) {
+        const nextCoords = lockedFeat.geometry.coordinates.slice();
+        state.lockedTarget.coords = nextCoords;
+        map.easeTo({ center: nextCoords, duration: 500 });
+        if (state.activePopup) {
+          state.activePopup.setLngLat(nextCoords);
+        }
+      }
+    }
   } catch {}
 }
 
@@ -818,92 +1247,8 @@ function initMaritimeAIS() {
 
       applyShipFilters();
 
-      map.on('click', 'ships-layer', async e => {
-        const f = e.features[0];
-        const p = f.properties || {};
-        const coords = f.geometry.coordinates.slice();
-        const mmsi = String(p.mmsi || f.id || 'N/A');
-        const baseName = (p.name || `MMSI ${mmsi}`).trim();
-        const baseInfo = decodeShipInfo(p.type ?? p.ship_type, p.kind);
-        const initSog = p.sog;
-        const rawCog = (p.cog != null && Number(p.cog) < 360) ? Number(p.cog)
-          : ((p.hdg != null && Number(p.hdg) < 360) ? Number(p.hdg)
-          : ((p.heading != null && Number(p.heading) < 360) ? Number(p.heading) : null));
-
-        state.expandedDossier = false;
-
-        let dossierData = {
-          mil: baseInfo.mil,
-          name: baseName,
-          color: baseInfo.color,
-          label: baseInfo.label,
-          mmsi,
-          callsign: 'N/A',
-          imo: 'N/A',
-          speedKnText: (initSog != null && Number(initSog) < 102) ? `${Number(initSog).toFixed(1)} kn` : 'N/A',
-          speedKmhText: (initSog != null && Number(initSog) < 102) ? `${Math.round(Number(initSog) * 1.852)} km/h` : 'N/A',
-          course: rawCog != null ? `${Math.round(rawCog)}°` : 'N/A',
-          dest: 'N/A',
-          navStatus: getShipNavStatus(initSog),
-          coordsText: `${coords[1].toFixed(4)}°, ${coords[0].toFixed(4)}°`,
-          hdgNum: rawCog != null ? rawCog : 0,
-          sogNum: (initSog != null && Number(initSog) < 102) ? Number(initSog) : 0
-        };
-
-        const isTrackedNow = () => Boolean(state.selectedTrack && state.selectedTrack.kind === 'ship' && state.selectedTrack.id === mmsi);
-
-        const popup = new maplibregl.Popup()
-          .setLngLat(coords)
-          .setHTML(buildShipPopupHtml(dossierData, false, isTrackedNow()))
-          .addTo(map);
-
-        popup._onToggleTrail = () => {
-          toggleTrackForTarget('ship', mmsi, dossierData.name, dossierData.color, coords, dossierData.hdgNum, dossierData.sogNum);
-        };
-        attachPopupControls(popup, exp => buildShipPopupHtml(dossierData, exp, isTrackedNow()));
-
-        if (mmsi && mmsi !== 'N/A') {
-          try {
-            const raw = await (await fetch(`/api/ships?mmsi=${encodeURIComponent(mmsi)}`)).json();
-            if (!raw || raw.error) return;
-            const d = raw.properties || raw.vessel || raw;
-            const name = (d.name || baseName).trim();
-            const typeCode = d.type ?? d.ship_type ?? p.type ?? p.ship_type;
-            const info = decodeShipInfo(typeCode, d.kind || p.kind);
-            const sogNum = d.sog ?? p.sog;
-            const dCog = (d.cog != null && Number(d.cog) < 360) ? Number(d.cog)
-              : ((d.hdg != null && Number(d.hdg) < 360) ? Number(d.hdg)
-              : ((d.heading != null && Number(d.heading) < 360) ? Number(d.heading) : rawCog));
-            const validSog = sogNum != null && !Number.isNaN(Number(sogNum)) && Number(sogNum) < 102;
-
-            dossierData = {
-              mil: info.mil,
-              name,
-              color: info.color,
-              label: info.label,
-              mmsi,
-              callsign: (d.callsign || d.call_sign || '').trim() || 'N/A',
-              imo: String(d.imo || d.imo_number || 'N/A'),
-              speedKnText: validSog ? `${Number(sogNum).toFixed(1)} kn` : dossierData.speedKnText,
-              speedKmhText: validSog ? `${Math.round(Number(sogNum) * 1.852)} km/h` : dossierData.speedKmhText,
-              course: dCog != null ? `${Math.round(dCog)}°` : dossierData.course,
-              dest: (d.destination || '').trim() || 'N/A',
-              navStatus: getShipNavStatus(sogNum),
-              coordsText: `${coords[1].toFixed(4)}°, ${coords[0].toFixed(4)}°`,
-              hdgNum: dCog != null ? dCog : 0,
-              sogNum: validSog ? Number(sogNum) : 0
-            };
-
-            if (isTrackedNow()) {
-              state.selectedTrack.hdg = dossierData.hdgNum;
-              state.selectedTrack.speedKn = dossierData.sogNum;
-              renderTacticalTrack();
-            }
-
-            popup.setHTML(buildShipPopupHtml(dossierData, state.expandedDossier, isTrackedNow()));
-            attachPopupControls(popup, exp => buildShipPopupHtml(dossierData, exp, isTrackedNow()));
-          } catch {}
-        }
+      map.on('click', 'ships-layer', e => {
+        openShipDossierFromFeature(e.features[0]);
       });
 
       map.on('mouseenter', 'ships-layer', () => map.getCanvas().style.cursor = 'pointer');
@@ -970,7 +1315,7 @@ async function loadSubseaCables() {
       }, beforeId);
       bindPopup('cables-layer', p => `
         <div class="dossier-hdr">SUBSEA FIBER // TELEGEOGRAPHY</div>
-        <div style="color:#fff; font-weight:700;">${p.name || 'UNKNOWN CABLE'}</div>
+        <div style="font-weight:700;">${p.name || 'UNKNOWN CABLE'}</div>
         <div class="dossier-row" style="margin-top:4px;"><span class="dossier-k">ID:</span><span class="dossier-v">${p.id || 'N/A'}</span></div>
       `);
     }
@@ -1099,9 +1444,21 @@ function renderFilteredAircraft() {
       recordAircraftHistory(p.trackId, lon, lat, nowTs);
     }
 
+    // Aggancio camera live sull'aereo selezionato
+    if (state.lockedTarget && state.lockedTarget.kind === 'air' && state.lockedTarget.id === p.trackId) {
+      state.lockedTarget.coords = [lon, lat];
+      map.jumpTo({ center: [lon, lat] });
+      if (state.activePopup) {
+        state.activePopup.setLngLat([lon, lat]);
+      }
+    }
+
+    const isEmg = p.squawk === '7700' || p.squawk === '7600' || p.squawk === '7500';
+    if (state.anomaliesOnly && !(p.mil === 1 || isEmg)) continue;
+
     if (typeF === 'civ' && p.mil === 1) continue;
     if (typeF === 'mil' && p.mil === 0) continue;
-    if (typeF === 'emg' && p.squawk !== '7700' && p.squawk !== '7600' && p.squawk !== '7500') continue;
+    if (typeF === 'emg' && !isEmg) continue;
     if (altF === 'high' && p.altNum <= 30000) continue;
     if (altF === 'mid' && (p.altNum < 10000 || p.altNum > 30000)) continue;
     if (altF === 'low' && p.altNum >= 10000) continue;
@@ -1112,7 +1469,7 @@ function renderFilteredAircraft() {
   }
 
   map.getSource('aircraft').setData({ type: 'FeatureCollection', features: filtered });
-  DOM.airCount.innerText = `${filtered.length} VOLI (${milCount} MIL) [${map.getZoom() <= 5.5 ? 'WIDE' : 'LOCAL'}]`;
+  DOM.airCount.innerText = `${filtered.length} VOLI (${milCount} MIL)${state.anomaliesOnly ? ' [ANOM]' : ''}`;
   renderTacticalTrack();
 }
 
@@ -1169,19 +1526,7 @@ async function loadAircraft(isManualMove = false) {
       map.on('click', 'air-layer', e => {
         const p = e.features[0].properties;
         const coords = e.features[0].geometry.coordinates.slice();
-        state.expandedDossier = false;
-        const trackColor = p.mil ? '#ff2a4b' : '#00f0ff';
-        const isTrackedNow = () => Boolean(state.selectedTrack && state.selectedTrack.kind === 'air' && state.selectedTrack.id === p.trackId);
-
-        const popup = new maplibregl.Popup()
-          .setLngLat(coords)
-          .setHTML(formatAirDossierHtml(p, false, isTrackedNow()))
-          .addTo(map);
-
-        popup._onToggleTrail = () => {
-          toggleTrackForTarget('air', p.trackId, p.callsign, trackColor, coords, p.hdgNum, p.gsKnots, p.hex);
-        };
-        attachPopupControls(popup, exp => formatAirDossierHtml(p, exp, isTrackedNow()));
+        openAirDossierPopup(p, coords);
       });
 
       map.on('mouseenter', 'air-layer', () => map.getCanvas().style.cursor = 'pointer');
@@ -1290,6 +1635,7 @@ async function loadGpsJam() {
         <div class="dossier-row"><span class="dossier-k">DATE:</span><span class="dossier-v">${p.date}</span></div>
       `);
     }
+    applyAnomaliesLayerFilters();
     bringTrackLayersToTop();
     addLog(`EW GPSJAM SYNCED: ${feats.length} HEX ZONES`);
   } catch {
@@ -1335,6 +1681,7 @@ async function loadFirmsThermal() {
         <div class="dossier-row"><span class="dossier-k">CYCLE:</span><span class="dossier-v">${p.dn === 'D' ? 'DAY' : (p.dn === 'N' ? 'NIGHT' : 'N/A')}</span></div>
       `);
     }
+    applyAnomaliesLayerFilters();
     bringTrackLayersToTop();
     addLog(`FIRMS THERMAL SYNCED: ${feats.length} PTS`);
   } catch {
@@ -1378,6 +1725,7 @@ async function loadEarthquakes() {
       map.addLayer({ id: 'eq-layer', type: 'circle', source: 'earthquakes', paint: { 'circle-radius': ['interpolate', ['linear'], ['get', 'mag'], 2.5, 4, 7.0, 20], 'circle-color': ['interpolate', ['linear'], ['get', 'mag'], 2.5, '#ffb800', 5.0, '#ff2a4b'], 'circle-opacity': 0.65, 'circle-stroke-width': 1, 'circle-stroke-color': '#fff' } });
       bindPopup('eq-layer', p => `<div class="dossier-hdr">SEISMIC // USGS</div><div class="dossier-row"><span class="dossier-k">MAG:</span><span class="dossier-v" style="color:#ff2a4b;">M ${p.mag}</span></div><div class="dossier-row"><span class="dossier-k">LOC:</span><span class="dossier-v">${p.place}</span></div>`);
     }
+    applyAnomaliesLayerFilters();
     bringTrackLayersToTop();
   } catch {}
 }
@@ -1464,7 +1812,7 @@ map.on('load', async () => {
   ]);
 
   ensureTrackLayers();
-  addLog('AEGIS v3.6 DUAL THEME + TRAILS READY');
+  addLog('AEGIS v3.7 ANOMALIES + DAY/NIGHT + LOCK CAM READY');
   initMaritimeAIS();
   loadSubseaCables();
   loadWeatherRadar();
@@ -1486,6 +1834,7 @@ map.on('load', async () => {
       src.setUrl(`https://ais.openwaters.io/v1/vessels/tiles.json?t=${Date.now()}`);
     }
   }, 90000);
+  setInterval(() => { if (state.terminatorEnabled) updateTerminatorLayer(); }, 60000);
   setInterval(loadISS, 5000);
   setInterval(loadEarthquakes, 60000);
   setInterval(loadVerifiedNews, 120000);
