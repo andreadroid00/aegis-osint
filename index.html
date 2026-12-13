@@ -109,6 +109,8 @@
           <option value="/api/radio?ch=jfk">119.10 MHz · JFK TOWER ATC</option>
           <option value="/api/radio?ch=lhr">118.50 MHz · LONDON HEATHROW</option>
           <option value="/api/radio?ch=eddf">118.70 MHz · FRANKFURT ATC</option>
+          <option value="https://ice1.somafm.com/missioncontrol-128-mp3">COMMS // NASA MISSION CONTROL</option>
+          <option value="https://ice1.somafm.com/secretagent-128-mp3">HF SDR // SECRET AGENT FEED</option>
         </select>
         <canvas id="radio-visualizer" width="280" height="22"></canvas>
       </div>
@@ -314,10 +316,10 @@
     <div class="filter-tabs news-tabs-grid">
       <button class="btn-tac btn-crit active" id="tab-critical" onclick="setNewsChannel('critical', this)">🚨 CRITICHE <span id="crit-badge">0</span></button>
       <button class="btn-tac" id="tab-breaking" onclick="setNewsChannel('breaking', this)">⚡ ULTIMA ORA <span id="brk-badge">0</span></button>
-      <button class="btn-tac" onclick="setNewsChannel('world', this)">WORLD</button>
-      <button class="btn-tac" onclick="setNewsChannel('cyber', this)">CYBER</button>
-      <button class="btn-tac" onclick="setNewsChannel('europe', this)">EUROPE</button>
-      <button class="btn-tac" onclick="setNewsChannel('italia', this)">ITALIA</button>
+      <button class="btn-tac" id="tab-world" onclick="setNewsChannel('world', this)">WORLD</button>
+      <button class="btn-tac" id="tab-cyber" onclick="setNewsChannel('cyber', this)">CYBER</button>
+      <button class="btn-tac" id="tab-europe" onclick="setNewsChannel('europe', this)">EUROPE</button>
+      <button class="btn-tac" id="tab-italia" onclick="setNewsChannel('italia', this)">ITALIA</button>
     </div>
 
     <!-- FILTRO RICERCA NEWS -->
