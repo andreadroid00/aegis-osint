@@ -37,19 +37,19 @@ export default async function handler(req, res) {
       .join('\n');
 
     const systemInstruction =
-      'Sei l’analista OSINT di AEGIS. Rispondi in italiano chiaro, conciso e operativo. ' +
+      'Sei l’analista OSINT di AEGIS. Rispondi in italiano chiaro, completo e operativo. ' +
       'Basati esclusivamente sulle notizie fornite nel contesto senza inventare fatti esterni. ' +
-      'Usa elenchi puntati brevi e grassetti per i punti chiave.';
+      'Completa sempre tutte le sezioni richieste senza interrompere le frasi.';
 
     const userPrompt =
       mode === 'ask'
         ? `CONTESTO NOTIZIE ATTIVE:\n${feedDigest}\n\nDOMANDA OPERATORE:\n${question}`
-        : `Genera un RECAP INTELLIGENCE sintetico delle notizie raccolte.\n` +
-          `Struttura la risposta in 4 brevi sezioni con punti elenco:\n` +
-          `1. **ALLERTE CRITICHE** (conflitti, attacchi, emergenze, sismi)\n` +
-          `2. **ULTIMA ORA** (sviluppi più recenti)\n` +
-          `3. **CYBER & INFRASTRUTTURE**\n` +
-          `4. **QUADRO GENERALE** (2 righe di sintesi)\n\n` +
+        : `Genera un RECAP INTELLIGENCE completo e ben strutturato delle notizie raccolte.\n` +
+          `Usa esattamente queste 4 sezioni con punti elenco sintetici ma completi:\n` +
+          `### 1. ALLERTE CRITICHE\n` +
+          `### 2. ULTIMA ORA\n` +
+          `### 3. CYBER & INFRASTRUTTURE\n` +
+          `### 4. QUADRO GENERALE\n\n` +
           `NOTIZIE RACCOLTE:\n${feedDigest}`;
 
     const models = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-4-neon'];
@@ -76,7 +76,8 @@ export default async function handler(req, res) {
             ],
             generationConfig: {
               temperature: 0.25,
-              maxOutputTokens: 700
+              maxOutputTokens: 2400,
+              thinkingConfig: { thinkingBudget: 0 }
             }
           })
         });
