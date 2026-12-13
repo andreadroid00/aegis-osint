@@ -17,57 +17,60 @@ export default async function handler(req, res) {
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
     const mode = ['ask', 'cascade', 'infowar'].includes(body.mode) ? body.mode : 'recap';
-    const question = String(body.question || '').trim().slice(0, 600);
-    const items = Array.isArray(body.items) ? body.items.slice(0, 45) : [];
+    const question = String(body.question || '').trim().slice(0, 500);
+    const items = Array.isArray(body.items) ? body.items.slice(0, 28) : [];
     const simContext = body.simContext || null;
 
+    // Digest compatto per risparmiare token/minuto sul Free Tier
     const feedDigest = items
       .map((n, idx) => {
-        const flags = [n.critical ? 'CRITICA' : '', n.breaking ? 'ULTIMA_ORA' : ''].filter(Boolean).join('/');
-        return `${idx + 1}. [${n.src || 'WIRE'}${flags ? ' | ' + flags : ''}] (${n.timeStr || ''}) ${n.title} — ${n.desc || ''}`;
+        const flags = [n.critical ? 'CRIT' : '', n.breaking ? 'NEW' : ''].filter(Boolean).join('/');
+        const shortDesc = String(n.desc || '').slice(0, 140);
+        return `${idx + 1}. [${n.src || 'WIRE'}${flags ? '|' + flags : ''}] ${n.title}${shortDesc ? ' — ' + shortDesc : ''}`;
       })
       .join('\n');
 
     const systemInstruction =
-      'Sei l’analista strategico OSINT di AEGIS v4.0. Rispondi in italiano chiaro, tecnico e operativo. ' +
-      'Escludi cronaca leggera, sport o spettacolo. Completa sempre tutte le sezioni senza troncare le frasi.';
+      'Sei l’analista strategico OSINT di AEGIS. Rispondi in italiano chiaro, oggettivo e operativo. ' +
+      'Escludi cronaca leggera, sport o spettacolo. Non usare tabelle ASCII con caratteri + o |; usa solo titoli ### e punti elenco.';
 
     let userPrompt = '';
 
     if (mode === 'ask') {
-      userPrompt = `CONTESTO NOTIZIE ATTIVE:\n${feedDigest}\n\nDOMANDA OPERATORE:\n${question}`;
+      userPrompt = `NOTIZIE ATTIVE:\n${feedDigest}\n\nDOMANDA:\n${question}`;
     } else if (mode === 'cascade') {
       userPrompt =
-        `SIMULAZIONE EFFETTO DOMINO ("WHAT-IF") SU INFRASTRUTTURA CRITICA:\n` +
-        `Coordinate impatto: ${simContext?.lat}, ${simContext?.lon} (Raggio: ${simContext?.radiusKm || 120} km)\n` +
-        `Cavi sottomarini nel raggio: ${(simContext?.cables || []).join(', ') || 'Nessuno rilevato'}\n` +
-        `Unità navali AIS nell'area: ${simContext?.shipsCount || 0} (di cui militari/SAR: ${simContext?.milShips || 0})\n` +
+        `SIMULAZIONE EFFETTO DOMINO ("WHAT-IF"):\n` +
+        `Coordinate: ${simContext?.lat}, ${simContext?.lon} (Raggio: ${simContext?.radiusKm || 140} km)\n` +
+        `Cavi sottomarini impattati: ${(simContext?.cables || []).join(', ') || 'Nessuno rilevato nel raggio'}\n` +
+        `Navi AIS nell'area: ${simContext?.shipsCount || 0} (Militari/SAR: ${simContext?.milShips || 0})\n` +
         `Velivoli nell'area: ${simContext?.airCount || 0}\n\n` +
-        `Analizza in 3 brevi sezioni:\n` +
+        `Fornisci una valutazione tecnica in 3 sezioni:\n` +
         `### 1. IMPATTO TELECOMUNICAZIONI & ROTTE\n` +
         `### 2. RISCHI ENERGETICI & LOGISTICI (24-72H)\n` +
-        `### 3. CONTROMISURE & SCENARIO PROBABLE`;
+        `### 3. SCENARIO PROBABLE & CONTROMISURE`;
     } else if (mode === 'infowar') {
       userPrompt =
-        `ANALISI GUERRA COGNITIVA & DIVERGENZA NARRATIVA:\n` +
-        `Confronta i titoli e le fonti seguenti identificando differenze di framing tra media occidentali/europei e internazionali, eventuali campagne coordinate o narrazioni polarizzanti.\n` +
-        `Struttura in 3 sezioni:\n` +
-        `### 1. INDICE DI DIVERGENZA NARRATIVA\n` +
-        `### 2. NARRATIVE DOMINANTI A CONFRONTO\n` +
-        `### 3. SEGNALI DI AMPLIFICAZIONE / DISINFORMAZIONE\n\n` +
+        `ANALISI COMPARATIVA DELLE FONTI (INFO-WAR):\n` +
+        `Confronta i titoli seguenti evidenziando differenze di enfasi e copertura tra fonti occidentali/europee e internazionali, oltre a eventuali discrepanze numeriche o fattuali.\n` +
+        `Mantieni un tono analitico e neutrale, senza tabelle ASCII. Usa 3 sezioni:\n` +
+        `### 1. INDICE DI DIVERGENZA TRA FONTI\n` +
+        `### 2. CONFRONTO TEMATICO OCCIDENTE VS INTERNAZIONALE\n` +
+        `### 3. DISCREPANZE FATTUALI O SEGNALI DI AMPLIFICAZIONE\n\n` +
         `NOTIZIE:\n${feedDigest}`;
     } else {
       userPrompt =
-        `Genera un RECAP INTELLIGENCE completo e strutturato delle notizie geopolitiche, militari, cyber ed emergenziali.\n` +
-        `Usa esattamente queste 4 sezioni:\n` +
+        `Genera un RECAP INTELLIGENCE sintetico delle notizie geopolitiche, militari, cyber ed emergenziali.\n` +
+        `Usa esattamente queste 4 sezioni con punti elenco:\n` +
         `### 1. ALLERTE CRITICHE\n` +
         `### 2. ULTIMA ORA\n` +
         `### 3. CYBER & INFRASTRUTTURE\n` +
         `### 4. QUADRO GENERALE\n\n` +
-        `NOTIZIE RACCOLTE:\n${feedDigest}`;
+        `NOTIZIE:\n${feedDigest}`;
     }
 
-    const models = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-4-neon'];
+    // Modelli con Free Tier attivo su Google AI Studio
+    const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
     let lastError = 'AI_UNAVAILABLE';
 
     for (const model of models) {
@@ -84,8 +87,7 @@ export default async function handler(req, res) {
             contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
             generationConfig: {
               temperature: 0.25,
-              maxOutputTokens: 2400,
-              thinkingConfig: { thinkingBudget: 0 }
+              maxOutputTokens: 1800
             }
           })
         });
@@ -110,7 +112,7 @@ export default async function handler(req, res) {
       }
     }
 
-    return res.status(502).json({ error: 'GEMINI_FAILED', message: lastError });
+    return res.status(429).json({ error: 'GEMINI_QUOTA_OR_MODEL', message: lastError });
   } catch (err) {
     return res.status(500).json({ error: 'SERVER_ERROR', message: err?.message || 'Errore interno' });
   }
