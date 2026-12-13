@@ -94,7 +94,8 @@ map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
 
 // --- SCIE & PROIEZIONI ROTTA (AIR & SHIP) ---
 function projectPoint(lon, lat, bearingDeg, distanceNm) {
-  const rad = (Number(bearingDeg) || 0) * 0.0174532925;
+  const normBearing = (((Number(bearingDeg) || 0) % 360) + 360) % 360;
+  const rad = normBearing * 0.0174532925;
   const dLat = (distanceNm / 60) * Math.cos(rad);
   const cosLat = Math.max(Math.cos(lat * 0.0174532925), 0.1);
   const dLon = (distanceNm / (60 * cosLat)) * Math.sin(rad);
@@ -122,9 +123,9 @@ function recordAircraftHistory(id, lon, lat, ts = Date.now()) {
   }
   const last = pts[pts.length - 1];
   const distApprox = last ? Math.hypot(last[0] - lon, last[1] - lat) : 999;
-  if (!last || distApprox > 0.0008) {
+  if (!last || distApprox > 0.0005) {
     pts.push([Number(lon.toFixed(5)), Number(lat.toFixed(5)), ts]);
-    if (pts.length > 120) pts.shift();
+    if (pts.length > 200) pts.shift();
   }
   if (state.airHistory.size > 1500) {
     const firstKey = state.airHistory.keys().next().value;
@@ -229,7 +230,7 @@ function renderTacticalTrack() {
   const projFeatures = [];
   if (Array.isArray(liveCoords) && liveCoords.length === 2) {
     if (sel.kind === 'air') {
-      const horizonNm = Math.max((liveSpeedKn || 250) * 0.5, 25);
+      const horizonNm = Math.max((liveSpeedKn || 350) * 1.0, 60);
       const endPt = projectPoint(liveCoords[0], liveCoords[1], liveHdg, horizonNm);
       projFeatures.push({
         type: 'Feature',
@@ -237,11 +238,11 @@ function renderTacticalTrack() {
         geometry: { type: 'LineString', coordinates: [liveCoords, endPt] }
       });
     } else if (sel.kind === 'ship') {
-      const horizonNm = liveSpeedKn > 0.2 ? Math.max(liveSpeedKn * 0.75, 10) : 8;
+      const horizonNm = liveSpeedKn > 0.2 ? Math.max(liveSpeedKn * 1.0, 12) : 10;
       const endPt = projectPoint(liveCoords[0], liveCoords[1], liveHdg, horizonNm);
       projFeatures.push({
         type: 'Feature',
-        properties: { color: sel.color || '#38bdf8' },
+        properties: { color: sel.color || '#00ff66' },
         geometry: { type: 'LineString', coordinates: [liveCoords, endPt] }
       });
     }
@@ -664,9 +665,9 @@ function initMaritimeAIS() {
           'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.34, 6, 0.52, 10, 0.82],
           'icon-rotate': [
             'case',
+            ['all', ['has', 'cog'], ['<', ['to-number', ['get', 'cog']], 360]], ['to-number', ['get', 'cog']],
             ['all', ['has', 'hdg'], ['<', ['to-number', ['get', 'hdg']], 360]], ['to-number', ['get', 'hdg']],
             ['all', ['has', 'heading'], ['<', ['to-number', ['get', 'heading']], 360]], ['to-number', ['get', 'heading']],
-            ['all', ['has', 'cog'], ['<', ['to-number', ['get', 'cog']], 360]], ['to-number', ['get', 'cog']],
             0
           ],
           'icon-rotation-alignment': 'map',
@@ -686,7 +687,9 @@ function initMaritimeAIS() {
         const baseName = (p.name || `MMSI ${mmsi}`).trim();
         const baseInfo = decodeShipInfo(p.type ?? p.ship_type, p.kind);
         const initSog = p.sog;
-        const initCog = p.cog ?? p.hdg ?? p.heading ?? 0;
+        const rawCog = (p.cog != null && Number(p.cog) < 360) ? Number(p.cog)
+          : ((p.hdg != null && Number(p.hdg) < 360) ? Number(p.hdg)
+          : ((p.heading != null && Number(p.heading) < 360) ? Number(p.heading) : null));
 
         state.expandedDossier = false;
 
@@ -700,11 +703,11 @@ function initMaritimeAIS() {
           imo: 'N/A',
           speedKnText: (initSog != null && Number(initSog) < 102) ? `${Number(initSog).toFixed(1)} kn` : 'N/A',
           speedKmhText: (initSog != null && Number(initSog) < 102) ? `${Math.round(Number(initSog) * 1.852)} km/h` : 'N/A',
-          course: (initCog != null && Number(initCog) < 360) ? `${Math.round(Number(initCog))}°` : 'N/A',
+          course: rawCog != null ? `${Math.round(rawCog)}°` : 'N/A',
           dest: 'N/A',
           navStatus: getShipNavStatus(initSog),
           coordsText: `${coords[1].toFixed(4)}°, ${coords[0].toFixed(4)}°`,
-          hdgNum: Number(initCog) || 0,
+          hdgNum: rawCog != null ? rawCog : 0,
           sogNum: (initSog != null && Number(initSog) < 102) ? Number(initSog) : 0
         };
 
@@ -729,7 +732,9 @@ function initMaritimeAIS() {
             const typeCode = d.type ?? d.ship_type ?? p.type ?? p.ship_type;
             const info = decodeShipInfo(typeCode, d.kind || p.kind);
             const sogNum = d.sog ?? p.sog;
-            const cogNum = d.cog ?? d.hdg ?? p.cog ?? p.hdg ?? initCog;
+            const dCog = (d.cog != null && Number(d.cog) < 360) ? Number(d.cog)
+              : ((d.hdg != null && Number(d.hdg) < 360) ? Number(d.hdg)
+              : ((d.heading != null && Number(d.heading) < 360) ? Number(d.heading) : rawCog));
             const validSog = sogNum != null && !Number.isNaN(Number(sogNum)) && Number(sogNum) < 102;
 
             dossierData = {
@@ -742,11 +747,11 @@ function initMaritimeAIS() {
               imo: String(d.imo || d.imo_number || 'N/A'),
               speedKnText: validSog ? `${Number(sogNum).toFixed(1)} kn` : dossierData.speedKnText,
               speedKmhText: validSog ? `${Math.round(Number(sogNum) * 1.852)} km/h` : dossierData.speedKmhText,
-              course: (cogNum != null && Number(cogNum) < 360) ? `${Math.round(Number(cogNum))}°` : dossierData.course,
+              course: dCog != null ? `${Math.round(dCog)}°` : dossierData.course,
               dest: (d.destination || '').trim() || 'N/A',
               navStatus: getShipNavStatus(sogNum),
               coordsText: `${coords[1].toFixed(4)}°, ${coords[0].toFixed(4)}°`,
-              hdgNum: Number(cogNum) || 0,
+              hdgNum: dCog != null ? dCog : 0,
               sogNum: validSog ? Number(sogNum) : 0
             };
 
@@ -1320,7 +1325,7 @@ map.on('load', async () => {
   ]);
 
   ensureTrackLayers();
-  addLog('AEGIS v3.6.1 FULL TRAILS + PROJECTIONS READY');
+  addLog('AEGIS v3.6.2 TRAILS + EXTENDED PROJECTIONS READY');
   initMaritimeAIS();
   loadSubseaCables();
   loadWeatherRadar();
