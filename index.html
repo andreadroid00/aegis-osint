@@ -109,9 +109,11 @@
           <option value="/api/radio?ch=jfk">119.10 MHz · JFK TOWER ATC</option>
           <option value="/api/radio?ch=lhr">118.50 MHz · LONDON HEATHROW</option>
           <option value="/api/radio?ch=eddf">118.70 MHz · FRANKFURT ATC</option>
-          <option value="https://ice1.somafm.com/missioncontrol-128-mp3">COMMS // NASA MISSION CONTROL</option>
-          <option value="https://ice1.somafm.com/secretagent-128-mp3">HF SDR // SECRET AGENT FEED</option>
         </select>
+        <div style="display:flex; align-items:center; gap:6px; margin-top:6px;">
+          <span style="font-size:9px; color:var(--text-dim);">VOL</span>
+          <input type="range" id="radio-volume" min="0" max="1" step="0.05" value="0.4" oninput="setRadioVolume(this.value)" style="flex:1; accent-color:var(--magenta); cursor:pointer;" />
+        </div>
         <canvas id="radio-visualizer" width="280" height="22"></canvas>
       </div>
       <audio id="radio-audio" crossorigin="anonymous" preload="none"></audio>
