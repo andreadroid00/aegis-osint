@@ -1,6 +1,6 @@
 :root,
 :root[data-theme="dark"] {
-  --bg-dark: #02050a;
+  --bg-dark: #02050b;
   --panel-bg: rgba(5, 13, 23, 0.94);
   --surface-elevated: #071322;
   --surface-card: rgba(0, 240, 255, 0.045);
@@ -47,15 +47,24 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'JetBrains Mono', monospace; }
 body {
-  background: radial-gradient(circle at center, #081526 0%, var(--bg-dark) 85%);
+  background: var(--bg-dark);
   color: var(--text-main);
   overflow: hidden;
   user-select: none;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
-#map { position: absolute; inset: 0; width: 100%; height: 100%; }
-#map { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; }
-.maplibregl-canvas { background: transparent !important; }
+#map { position: absolute; inset: 0; width: 100%; height: 100%; background: var(--bg-dark) !important; }
+:root[data-theme="dark"] #map,
+:root[data-theme="dark"] .maplibregl-map,
+:root[data-theme="dark"] .maplibregl-canvas {
+  background: #02050b !important;
+}
+:root[data-theme="light"] #map,
+:root[data-theme="light"] .maplibregl-map,
+:root[data-theme="light"] .maplibregl-canvas {
+  background: #dde7f2 !important;
+}
+
 .scanlines {
   position: fixed; inset: 0; pointer-events: none; z-index: 99;
   background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.14) 50%);
@@ -110,7 +119,6 @@ body {
   white-space: nowrap;
 }
 
-/* TENSION SCORE PILL */
 .tension-pill {
   display: flex;
   align-items: center;
