@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="AEGIS OSINT" />
   <link rel="manifest" href="/manifest.json" />
-  <title>AEGIS // GLOBAL OSINT COMMAND v3.8</title>
+  <title>AEGIS // GLOBAL OSINT COMMAND v3.8.1</title>
   <script>
     (function () {
       const savedTheme = localStorage.getItem('aegis_theme') || 'dark';
@@ -62,10 +62,13 @@
     <span id="icon-left">▼ HIDE</span>
   </button>
 
-  <button id="btn-toggle-right" class="drawer-toggle" onclick="toggleRightPanel()">
-    <span>◨ BREAKING INTEL WIRE</span>
-    <span id="icon-right">▼ HIDE</span>
-  </button>
+  <div id="right-drawer-bar" class="drawer-toggle">
+    <span style="cursor:pointer; flex:1;" onclick="toggleRightPanel()">◨ BREAKING INTEL WIRE</span>
+    <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+      <button type="button" id="btn-expand-right" class="drawer-mini-btn" onclick="toggleRightExpand(event)" title="Espandi o riduci il pannello notizie">⤢ EXPAND</button>
+      <span id="icon-right" style="cursor:pointer;" onclick="toggleRightPanel()">▼ HIDE</span>
+    </div>
+  </div>
 
   <!-- LEFT PANEL -->
   <div id="sidebar" class="hud-panel">
@@ -239,6 +242,11 @@
 
   <!-- RIGHT PANEL: INTEL WIRE + AI ANALYST -->
   <div id="intel-panel" class="hud-panel">
+    <!-- Linguetta laterale per espandere/ridurre a schermo pieno -->
+    <button type="button" id="intel-side-edge-btn" class="intel-edge-tab" onclick="toggleRightExpand(event)" title="Espandi o riduci pannello notizie">
+      <span id="edge-expand-icon">⤢</span>
+    </button>
+
     <!-- AI BRIEFING & Q&A BOX -->
     <div class="ai-intel-box" id="ai-intel-box">
       <div class="ai-intel-hdr">
@@ -288,7 +296,7 @@
 
   <!-- TERMINAL -->
   <div id="terminal" class="hud-panel">
-    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v3.8</span></div>
+    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v3.8.1</span></div>
     <div id="log-feed"></div>
   </div>
 
