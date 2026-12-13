@@ -27,6 +27,9 @@ const NEWS_CHANNELS = {
 const state = {
   channel: 'world', issCoords: null, issTrail: [],
   rawAircraft: [], lastAirTs: Date.now(),
+  airHistory: new Map(),
+  selectedTrack: null, // { kind: 'air' | 'ship', id: string, label: string, color: string, coords: [lon, lat], hdg: number, speedKn: number }
+  expandedDossier: false,
   airAbort: null, camAbort: null, moveTimer: null, shipCountTimer: null, searchTimer: null,
   airLoading: false, isMoving: false, satEnabled: false, terrainEnabled: false,
   webcams: [], activeCam: null, camMode: 'player'
@@ -88,6 +91,204 @@ const map = new maplibregl.Map({
   maxTileCacheSize: 120
 });
 map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
+
+// --- SCIE & PROIEZIONI ROTTA (AIR & SHIP) ---
+function projectPoint(lon, lat, bearingDeg, distanceNm) {
+  const rad = (Number(bearingDeg) || 0) * 0.0174532925;
+  const dLat = (distanceNm / 60) * Math.cos(rad);
+  const cosLat = Math.max(Math.cos(lat * 0.0174532925), 0.1);
+  const dLon = (distanceNm / (60 * cosLat)) * Math.sin(rad);
+  return [Number((lon + dLon).toFixed(5)), Number((lat + dLat).toFixed(5))];
+}
+
+function recordAircraftHistory(id, lon, lat, ts = Date.now()) {
+  if (!id || Number.isNaN(lon) || Number.isNaN(lat)) return;
+  let pts = state.airHistory.get(id);
+  if (!pts) {
+    pts = [];
+    state.airHistory.set(id, pts);
+  }
+  const last = pts[pts.length - 1];
+  const distApprox = last ? Math.hypot(last[0] - lon, last[1] - lat) : 999;
+  if (!last || distApprox > 0.004) {
+    pts.push([Number(lon.toFixed(5)), Number(lat.toFixed(5)), ts]);
+    if (pts.length > 45) pts.shift();
+  }
+  if (state.airHistory.size > 1200) {
+    const firstKey = state.airHistory.keys().next().value;
+    state.airHistory.delete(firstKey);
+  }
+}
+
+function ensureTrackLayers() {
+  if (!map.getSource('tactical-trail')) {
+    map.addSource('tactical-trail', {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [] }
+    });
+  }
+  if (!map.getSource('tactical-projection')) {
+    map.addSource('tactical-projection', {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [] }
+    });
+  }
+  if (!map.getLayer('tactical-trail-layer')) {
+    map.addLayer({
+      id: 'tactical-trail-layer',
+      type: 'line',
+      source: 'tactical-trail',
+      paint: {
+        'line-color': ['coalesce', ['get', 'color'], '#00ff66'],
+        'line-width': 2.6,
+        'line-opacity': 0.9
+      }
+    });
+  }
+  if (!map.getLayer('tactical-projection-layer')) {
+    map.addLayer({
+      id: 'tactical-projection-layer',
+      type: 'line',
+      source: 'tactical-projection',
+      paint: {
+        'line-color': ['coalesce', ['get', 'color'], '#00f0ff'],
+        'line-width': 2,
+        'line-dasharray': [4, 3],
+        'line-opacity': 0.85
+      }
+    });
+  }
+}
+
+function renderTacticalTrack() {
+  if (!map.getSource('tactical-trail') || !map.getSource('tactical-projection')) return;
+
+  const sel = state.selectedTrack;
+  if (!sel) {
+    map.getSource('tactical-trail').setData({ type: 'FeatureCollection', features: [] });
+    map.getSource('tactical-projection').setData({ type: 'FeatureCollection', features: [] });
+    return;
+  }
+
+  let liveCoords = sel.coords;
+  let liveHdg = sel.hdg;
+  let liveSpeedKn = sel.speedKn;
+
+  if (sel.kind === 'air') {
+    const match = state.rawAircraft.find(a => a.properties.trackId === sel.id);
+    if (match) {
+      liveCoords = [match.properties.baseLon, match.properties.baseLat];
+      liveHdg = match.properties.hdgNum;
+      liveSpeedKn = match.properties.gsKnots;
+    }
+  }
+
+  const trailFeatures = [];
+  if (sel.kind === 'air') {
+    const hist = (state.airHistory.get(sel.id) || []).map(p => [p[0], p[1]]);
+    if (hist.length >= 2) {
+      trailFeatures.push({
+        type: 'Feature',
+        properties: { color: sel.color || '#00ff66' },
+        geometry: { type: 'LineString', coordinates: hist }
+      });
+    }
+  }
+
+  const projFeatures = [];
+  if (liveSpeedKn > 0.5 && Array.isArray(liveCoords) && liveCoords.length === 2) {
+    const horizonNm = sel.kind === 'air' ? (liveSpeedKn * 0.25) : (liveSpeedKn * 0.5);
+    const endPt = projectPoint(liveCoords[0], liveCoords[1], liveHdg, Math.max(horizonNm, 2));
+    projFeatures.push({
+      type: 'Feature',
+      properties: { color: sel.color || '#00f0ff' },
+      geometry: { type: 'LineString', coordinates: [liveCoords, endPt] }
+    });
+  }
+
+  map.getSource('tactical-trail').setData({ type: 'FeatureCollection', features: trailFeatures });
+  map.getSource('tactical-projection').setData({ type: 'FeatureCollection', features: projFeatures });
+}
+
+function toggleTrackForTarget(kind, id, label, color, coords, hdg, speedKn) {
+  ensureTrackLayers();
+  if (state.selectedTrack && state.selectedTrack.kind === kind && state.selectedTrack.id === id) {
+    state.selectedTrack = null;
+    renderTacticalTrack();
+    addLog(`SCIA RIMOSSA: ${label}`);
+    return false;
+  }
+  state.selectedTrack = { kind, id, label, color, coords, hdg, speedKn };
+  renderTacticalTrack();
+  addLog(`SCIA ATTIVA: ${label}`);
+  return true;
+}
+
+// --- POPUP COMPATTO + ESPANSIONE AVANZATA ---
+function formatAirDossierHtml(p, expanded, isTracked) {
+  const meters = p.altNum > 0 ? `${Math.round(p.altNum * 0.3048).toLocaleString()} m` : '0 m';
+  const knots = p.gsKnots ? `${Math.round(p.gsKnots)} kn` : '0 kn';
+  const mach = p.gsKnots > 180 ? `~M ${(p.gsKnots / 661.5).toFixed(2)}` : 'N/A';
+  const emgMap = {
+    '7700': 'EMERGENZA GENERALE (7700)',
+    '7600': 'PERDITA COMUNICAZIONI RADIO (7600)',
+    '7500': 'INTERFERENZA ILLECITA / HIJACK (7500)'
+  };
+  const emgAlert = emgMap[p.squawk]
+    ? `<div class="dossier-alert">⚠ ${emgMap[p.squawk]}</div>`
+    : '';
+
+  const extraHtml = expanded ? `
+    <div class="dossier-extra">
+      <div class="dossier-row"><span class="dossier-k">ALT (METRI):</span><span class="dossier-v">${meters}</span></div>
+      <div class="dossier-row"><span class="dossier-k">SPEED (KN / MACH):</span><span class="dossier-v">${knots} / ${mach}</span></div>
+      <div class="dossier-row"><span class="dossier-k">ICAO HEX:</span><span class="dossier-v">${p.hex || 'N/A'}</span></div>
+      <div class="dossier-row"><span class="dossier-k">COORDS:</span><span class="dossier-v">${p.baseLat.toFixed(4)}°, ${p.baseLon.toFixed(4)}°</span></div>
+      <div class="dossier-row"><span class="dossier-k">TRAIL PTS:</span><span class="dossier-v">${(state.airHistory.get(p.trackId) || []).length}</span></div>
+      ${emgAlert}
+      <div class="gdelt-links"><a href="https://globe.adsbexchange.com/?icao=${encodeURIComponent(p.hex || '')}" target="_blank" rel="noopener">ADSBX TELEMETRY ↗</a></div>
+    </div>
+  ` : '';
+
+  return `
+    <div class="dossier-hdr">${p.mil ? '<span style="color:#ff2a4b;">[MIL]</span> ' : ''}AIR // ${p.callsign}</div>
+    <div class="dossier-row"><span class="dossier-k">MODEL:</span><span class="dossier-v">${p.type} (${p.reg})</span></div>
+    <div class="dossier-row"><span class="dossier-k">ALTITUDE:</span><span class="dossier-v">${p.alt}</span></div>
+    <div class="dossier-row"><span class="dossier-k">SPEED:</span><span class="dossier-v">${p.vel}</span></div>
+    <div class="dossier-row"><span class="dossier-k">HEADING:</span><span class="dossier-v">${p.hdg}</span></div>
+    <div class="dossier-row"><span class="dossier-k">SQUAWK:</span><span class="dossier-v">${p.squawk || 'N/A'}</span></div>
+    ${extraHtml}
+    <div class="dossier-actions">
+      <button type="button" class="dossier-btn ${expanded ? 'active' : ''}" data-action="expand">${expanded ? 'RIDUCI' : 'ESPANDI'}</button>
+      <button type="button" class="dossier-btn trail-btn ${isTracked ? 'active' : ''}" data-action="trail">${isTracked ? 'STOP SCIA' : 'SCIA / ROTTA'}</button>
+    </div>
+  `;
+}
+
+function attachPopupControls(popup, renderFn) {
+  const el = popup.getElement();
+  if (!el) return;
+  const btnExp = el.querySelector('[data-action="expand"]');
+  const btnTrail = el.querySelector('[data-action="trail"]');
+  if (btnExp) {
+    btnExp.addEventListener('click', e => {
+      e.stopPropagation();
+      state.expandedDossier = !state.expandedDossier;
+      popup.setHTML(renderFn(state.expandedDossier));
+      attachPopupControls(popup, renderFn);
+    });
+  }
+  if (btnTrail) {
+    btnTrail.addEventListener('click', e => {
+      e.stopPropagation();
+      if (typeof popup._onToggleTrail === 'function') {
+        popup._onToggleTrail();
+      }
+      popup.setHTML(renderFn(state.expandedDossier));
+      attachPopupControls(popup, renderFn);
+    });
+  }
+}
 
 // --- SATELLITE & 3D TERRAIN ---
 function toggleSatellite() {
@@ -278,6 +479,42 @@ function decodeShipInfo(code, kind) {
   return { label: n ? `TYPE ${n}` : 'UNKNOWN / UNSPECIFIED', color: '#94a3b8', mil: false };
 }
 
+function getShipNavStatus(sogNum) {
+  if (sogNum == null || Number.isNaN(Number(sogNum)) || Number(sogNum) >= 102) return 'UNKNOWN';
+  const v = Number(sogNum);
+  if (v < 0.6) return 'AT ANCHOR / MOORED';
+  if (v < 6) return 'SLOW MANEUVER';
+  if (v < 14) return 'UNDERWAY / CRUISE';
+  return 'HIGH SPEED TRANSIT';
+}
+
+function buildShipPopupHtml(d, expanded, isTracked) {
+  const { mil, name, color, label, mmsi, callsign, speedKnText, speedKmhText, course, dest, navStatus, coordsText, imo } = d;
+  const extraHtml = expanded ? `
+    <div class="dossier-extra">
+      <div class="dossier-row"><span class="dossier-k">NAV STATUS:</span><span class="dossier-v">${navStatus}</span></div>
+      <div class="dossier-row"><span class="dossier-k">SPEED (KTS):</span><span class="dossier-v">${speedKnText}</span></div>
+      <div class="dossier-row"><span class="dossier-k">IMO / CALL:</span><span class="dossier-v">${imo} / ${callsign}</span></div>
+      <div class="dossier-row"><span class="dossier-k">COORDS:</span><span class="dossier-v">${coordsText}</span></div>
+      <div class="gdelt-links"><a href="https://openwaters.io/ais/vessels/${encodeURIComponent(mmsi)}" target="_blank" rel="noopener">OPEN VESSEL TRACK ↗</a></div>
+    </div>
+  ` : '';
+
+  return `
+    <div class="dossier-hdr">${mil ? '<span style="color:#ff2a4b;">[MIL/SAR]</span> ' : ''}AIS // ${name}</div>
+    <div class="dossier-row"><span class="dossier-k">TYPE:</span><span class="dossier-v" style="color:${color};">${label}</span></div>
+    <div class="dossier-row"><span class="dossier-k">MMSI:</span><span class="dossier-v">${mmsi}</span></div>
+    <div class="dossier-row"><span class="dossier-k">SPEED:</span><span class="dossier-v">${speedKmhText}</span></div>
+    <div class="dossier-row"><span class="dossier-k">COURSE:</span><span class="dossier-v">${course}</span></div>
+    <div class="dossier-row"><span class="dossier-k">DEST:</span><span class="dossier-v">${dest}</span></div>
+    ${extraHtml}
+    <div class="dossier-actions">
+      <button type="button" class="dossier-btn ${expanded ? 'active' : ''}" data-action="expand">${expanded ? 'RIDUCI' : 'ESPANDI'}</button>
+      <button type="button" class="dossier-btn trail-btn ${isTracked ? 'active' : ''}" data-action="trail">${isTracked ? 'STOP ROTTA' : 'ROTTA PROJ'}</button>
+    </div>
+  `;
+}
+
 function applyShipFilters() {
   if (!map.getLayer('ships-layer')) return;
 
@@ -399,44 +636,76 @@ function initMaritimeAIS() {
         const f = e.features[0];
         const p = f.properties || {};
         const coords = f.geometry.coordinates.slice();
-        const mmsi = p.mmsi || f.id || 'N/A';
+        const mmsi = String(p.mmsi || f.id || 'N/A');
         const baseName = (p.name || `MMSI ${mmsi}`).trim();
         const baseInfo = decodeShipInfo(p.type ?? p.ship_type, p.kind);
+        const initSog = p.sog;
+        const initCog = p.hdg ?? p.cog ?? p.heading ?? 0;
+
+        state.expandedDossier = false;
+
+        let dossierData = {
+          mil: baseInfo.mil,
+          name: baseName,
+          color: baseInfo.color,
+          label: baseInfo.label,
+          mmsi,
+          callsign: 'N/A',
+          imo: 'N/A',
+          speedKnText: (initSog != null && Number(initSog) < 102) ? `${Number(initSog).toFixed(1)} kn` : 'N/A',
+          speedKmhText: (initSog != null && Number(initSog) < 102) ? `${Math.round(Number(initSog) * 1.852)} km/h` : 'N/A',
+          course: (initCog != null && Number(initCog) < 360) ? `${Math.round(Number(initCog))}°` : 'N/A',
+          dest: 'N/A',
+          navStatus: getShipNavStatus(initSog),
+          coordsText: `${coords[1].toFixed(4)}°, ${coords[0].toFixed(4)}°`,
+          hdgNum: Number(initCog) || 0,
+          sogNum: (initSog != null && Number(initSog) < 102) ? Number(initSog) : 0
+        };
+
+        const isTrackedNow = () => Boolean(state.selectedTrack && state.selectedTrack.kind === 'ship' && state.selectedTrack.id === mmsi);
 
         const popup = new maplibregl.Popup()
           .setLngLat(coords)
-          .setHTML(`
-            <div class="dossier-hdr">${baseInfo.mil ? '<span style="color:#ff2a4b;">[MIL/SAR]</span> ' : ''}AIS // ${baseName}</div>
-            <div class="dossier-row"><span class="dossier-k">TYPE:</span><span class="dossier-v" style="color:${baseInfo.color};">${baseInfo.label}</span></div>
-            <div class="dossier-row"><span class="dossier-k">MMSI:</span><span class="dossier-v">${mmsi}</span></div>
-            <div style="font-size:9px; color:var(--text-dim); margin-top:4px;">SYNCING FULL DOSSIER...</div>
-          `)
+          .setHTML(buildShipPopupHtml(dossierData, false, isTrackedNow()))
           .addTo(map);
+
+        popup._onToggleTrail = () => {
+          toggleTrackForTarget('ship', mmsi, dossierData.name, dossierData.color, coords, dossierData.hdgNum, dossierData.sogNum);
+        };
+        attachPopupControls(popup, exp => buildShipPopupHtml(dossierData, exp, isTrackedNow()));
 
         if (mmsi && mmsi !== 'N/A') {
           try {
-            const raw = await (await fetch(`/api/ships?mmsi=${mmsi}`)).json();
+            const raw = await (await fetch(`/api/ships?mmsi=${encodeURIComponent(mmsi)}`)).json();
             if (!raw || raw.error) return;
             const d = raw.properties || raw.vessel || raw;
             const name = (d.name || baseName).trim();
             const typeCode = d.type ?? d.ship_type ?? p.type ?? p.ship_type;
             const info = decodeShipInfo(typeCode, d.kind || p.kind);
             const sogNum = d.sog ?? p.sog;
-            const speed = (sogNum != null && Number(sogNum) < 102) ? `${Number(sogNum).toFixed(1)} kn (${Math.round(Number(sogNum) * 1.852)} km/h)` : 'N/A';
-            const cogNum = d.hdg ?? d.cog ?? p.hdg ?? p.cog;
-            const course = (cogNum != null && Number(cogNum) < 360) ? `${Math.round(Number(cogNum))}°` : 'N/A';
-            const dest = (d.destination || '').trim() || 'N/A';
-            const callsign = (d.callsign || d.call_sign || '').trim() || 'N/A';
+            const cogNum = d.hdg ?? d.cog ?? p.hdg ?? p.cog ?? initCog;
+            const validSog = sogNum != null && !Number.isNaN(Number(sogNum)) && Number(sogNum) < 102;
 
-            popup.setHTML(`
-              <div class="dossier-hdr">${info.mil ? '<span style="color:#ff2a4b;">[MIL/SAR]</span> ' : ''}AIS // ${name}</div>
-              <div class="dossier-row"><span class="dossier-k">TYPE:</span><span class="dossier-v" style="color:${info.color};">${info.label}</span></div>
-              <div class="dossier-row"><span class="dossier-k">MMSI / CALL:</span><span class="dossier-v">${mmsi} / ${callsign}</span></div>
-              <div class="dossier-row"><span class="dossier-k">SPEED:</span><span class="dossier-v">${speed}</span></div>
-              <div class="dossier-row"><span class="dossier-k">COURSE:</span><span class="dossier-v">${course}</span></div>
-              <div class="dossier-row"><span class="dossier-k">DEST:</span><span class="dossier-v">${dest}</span></div>
-              <div class="gdelt-links"><a href="https://openwaters.io/ais/vessels/${mmsi}" target="_blank" rel="noopener">OPEN VESSEL TRACK ↗</a></div>
-            `);
+            dossierData = {
+              mil: info.mil,
+              name,
+              color: info.color,
+              label: info.label,
+              mmsi,
+              callsign: (d.callsign || d.call_sign || '').trim() || 'N/A',
+              imo: String(d.imo || d.imo_number || 'N/A'),
+              speedKnText: validSog ? `${Number(sogNum).toFixed(1)} kn` : dossierData.speedKnText,
+              speedKmhText: validSog ? `${Math.round(Number(sogNum) * 1.852)} km/h` : dossierData.speedKmhText,
+              course: (cogNum != null && Number(cogNum) < 360) ? `${Math.round(Number(cogNum))}°` : dossierData.course,
+              dest: (d.destination || '').trim() || 'N/A',
+              navStatus: getShipNavStatus(sogNum),
+              coordsText: `${coords[1].toFixed(4)}°, ${coords[0].toFixed(4)}°`,
+              hdgNum: Number(cogNum) || 0,
+              sogNum: validSog ? Number(sogNum) : 0
+            };
+
+            popup.setHTML(buildShipPopupHtml(dossierData, state.expandedDossier, isTrackedNow()));
+            attachPopupControls(popup, exp => buildShipPopupHtml(dossierData, exp, isTrackedNow()));
           } catch {}
         }
       });
@@ -645,6 +914,7 @@ function renderFilteredAircraft() {
 
   map.getSource('aircraft').setData({ type: 'FeatureCollection', features: filtered });
   DOM.airCount.innerText = `${filtered.length} VOLI (${milCount} MIL) [${map.getZoom() <= 5.5 ? 'WIDE' : 'LOCAL'}]`;
+  renderTacticalTrack();
 }
 
 async function loadAircraft(isManualMove = false) {
@@ -660,14 +930,21 @@ async function loadAircraft(isManualMove = false) {
     if (!res.ok) throw new Error('Proxy');
     const json = await res.json();
 
-    state.lastAirTs = Date.now();
+    const nowTs = Date.now();
+    state.lastAirTs = nowTs;
     state.rawAircraft = (json.ac || []).filter(a => a.lat && a.lon).map(a => {
       const isMil = Boolean(a.dbFlags && (a.dbFlags & 1));
       const altNum = a.alt_baro === 'ground' ? 0 : (Number(a.alt_baro) || 0);
+      const callsign = (a.flight || a.r || a.hex || 'N/A').trim().toUpperCase();
+      const hex = (a.hex || '').trim().toUpperCase();
+      const trackId = hex || `${callsign}_${a.r || ''}`;
+      recordAircraftHistory(trackId, a.lon, a.lat, nowTs);
       return {
         properties: {
+          trackId,
+          hex,
           baseLat: a.lat, baseLon: a.lon, gsKnots: Number(a.gs) || 0,
-          callsign: (a.flight || a.r || a.hex || 'N/A').trim().toUpperCase(),
+          callsign,
           type: (a.t || 'N/A').toUpperCase(), reg: (a.r || 'N/A').toUpperCase(),
           squawk: String(a.squawk || ''), altNum,
           alt: a.alt_baro === 'ground' ? 'GND' : (a.alt_baro ? `${a.alt_baro} ft` : 'N/A'),
@@ -689,14 +966,27 @@ async function loadAircraft(isManualMove = false) {
           'icon-allow-overlap': true, 'icon-ignore-placement': true
         }
       });
-      bindPopup('air-layer', p => `
-        <div class="dossier-hdr">${p.mil ? '<span style="color:#ff2a4b;">[MIL]</span> ' : ''}AIR // ${p.callsign}</div>
-        <div class="dossier-row"><span class="dossier-k">MODEL:</span><span class="dossier-v">${p.type} (${p.reg})</span></div>
-        <div class="dossier-row"><span class="dossier-k">ALTITUDE:</span><span class="dossier-v">${p.alt}</span></div>
-        <div class="dossier-row"><span class="dossier-k">SPEED:</span><span class="dossier-v">${p.vel}</span></div>
-        <div class="dossier-row"><span class="dossier-k">HEADING:</span><span class="dossier-v">${p.hdg}</span></div>
-        <div class="dossier-row"><span class="dossier-k">SQUAWK:</span><span class="dossier-v">${p.squawk || 'N/A'}</span></div>
-      `);
+
+      map.on('click', 'air-layer', e => {
+        const p = e.features[0].properties;
+        const coords = e.features[0].geometry.coordinates.slice();
+        state.expandedDossier = false;
+        const trackColor = p.mil ? '#ff2a4b' : '#00f0ff';
+        const isTrackedNow = () => Boolean(state.selectedTrack && state.selectedTrack.kind === 'air' && state.selectedTrack.id === p.trackId);
+
+        const popup = new maplibregl.Popup()
+          .setLngLat(coords)
+          .setHTML(formatAirDossierHtml(p, false, isTrackedNow()))
+          .addTo(map);
+
+        popup._onToggleTrail = () => {
+          toggleTrackForTarget('air', p.trackId, p.callsign, trackColor, [p.baseLon, p.baseLat], p.hdgNum, p.gsKnots);
+        };
+        attachPopupControls(popup, exp => formatAirDossierHtml(p, exp, isTrackedNow()));
+      });
+
+      map.on('mouseenter', 'air-layer', () => map.getCanvas().style.cursor = 'pointer');
+      map.on('mouseleave', 'air-layer', () => map.getCanvas().style.cursor = '');
     }
     renderFilteredAircraft();
   } catch (e) {
@@ -947,7 +1237,7 @@ toggleLayer('toggle-iss', ['iss-layer', 'iss-trail-layer']);
 toggleLayer('toggle-eq', ['eq-layer']);
 toggleLayer('toggle-nasa', ['nasa-layer']);
 
-if (window.innerWidth <= 900) { toggleLeftPanel(); toggleRightPanel(); }
+if (window.innerWidth <= 768) { toggleLeftPanel(); toggleRightPanel(); }
 
 map.on('load', async () => {
   const planeSvg = c => `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><path fill="${c}" stroke="#03070c" stroke-width="1.2" d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>`;
@@ -968,7 +1258,8 @@ map.on('load', async () => {
     loadSvgIcon('cam-icon', camSvg)
   ]);
 
-  addLog('AEGIS v3.5.1 SAT / 3D / SEARCH / FIRMS READY');
+  ensureTrackLayers();
+  addLog('AEGIS v3.6 EXPANDABLE DOSSIER + TRAILS READY');
   initMaritimeAIS();
   loadSubseaCables();
   loadWeatherRadar();
