@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="AEGIS OSINT" />
   <link rel="manifest" href="/manifest.json" />
-  <title>AEGIS // GLOBAL OSINT COMMAND v3.6</title>
+  <title>AEGIS // GLOBAL OSINT COMMAND v3.7</title>
   <script>
     (function () {
       const savedTheme = localStorage.getItem('aegis_theme') || 'dark';
@@ -32,11 +32,13 @@
     </div>
 
     <div class="search-box">
-      <input type="text" id="geo-search" class="search-input" placeholder="CERCA CITTÀ, STRETTO, PORTO..." autocomplete="off" />
+      <input type="text" id="geo-search" class="search-input" placeholder="CERCA VOLO, NAVE, MMSI O LUOGO..." autocomplete="off" />
       <div id="geo-results" class="search-results"></div>
     </div>
 
     <div class="map-modes">
+      <button id="btn-anomalies" class="btn-mode btn-mode-alert" onclick="toggleAnomaliesMode()" title="Mostra solo emergenze, unità militari e anomalie critiche">ANOMALIES</button>
+      <button id="btn-terminator" class="btn-mode" onclick="toggleDayNight()" title="Mostra ombra solare Giorno/Notte">DAY/NIGHT</button>
       <button id="btn-sat" class="btn-mode" onclick="toggleSatellite()">SAT</button>
       <button id="btn-3d" class="btn-mode" onclick="toggle3DTerrain()">3D</button>
       <button id="btn-theme" class="btn-mode" onclick="toggleTheme()">LIGHT</button>
@@ -248,7 +250,7 @@
 
   <!-- TERMINAL -->
   <div id="terminal" class="hud-panel">
-    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v3.6</span></div>
+    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v3.7</span></div>
     <div id="log-feed"></div>
   </div>
 
