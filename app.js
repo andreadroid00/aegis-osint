@@ -2375,7 +2375,7 @@ document.getElementById('ai-question').addEventListener('keydown', e => {
 
 loadSavedAiRecap();
 
-// --- ORBITAL RECON CONSTELLATION ---
+// --- ORBITAL RECON CONSTELLATION + TRAIETTORIE ORBITALI ---
 async function loadSatelliteTles() {
   try {
     const res = await fetch('/api/satellites');
@@ -2395,6 +2395,49 @@ async function loadSatelliteTles() {
   }
 }
 
+function buildOrbitTrackFeatures(sat, satrec, satLib, now) {
+  const features = [];
+  let currentSeg = [];
+  let prevLon = null;
+
+  for (let offsetMin = -30; offsetMin <= 30; offsetMin += 2) {
+    const t = new Date(now.getTime() + offsetMin * 60 * 1000);
+    const pv = satLib.propagate(satrec, t);
+    if (!pv?.position || typeof pv.position === 'boolean') continue;
+
+    const gmst = satLib.gstime(t);
+    const geo = satLib.eciToGeodetic(pv.position, gmst);
+    const lon = satLib.degreesLong(geo.longitude);
+    const lat = satLib.degreesLat(geo.latitude);
+
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue;
+
+    if (prevLon !== null && Math.abs(lon - prevLon) > 180) {
+      if (currentSeg.length >= 2) {
+        features.push({
+          type: 'Feature',
+          properties: { name: sat.name, color: sat.color || '#00f0ff' },
+          geometry: { type: 'LineString', coordinates: currentSeg }
+        });
+      }
+      currentSeg = [];
+    }
+
+    currentSeg.push([Number(lon.toFixed(4)), Number(lat.toFixed(4))]);
+    prevLon = lon;
+  }
+
+  if (currentSeg.length >= 2) {
+    features.push({
+      type: 'Feature',
+      properties: { name: sat.name, color: sat.color || '#00f0ff' },
+      geometry: { type: 'LineString', coordinates: currentSeg }
+    });
+  }
+
+  return features;
+}
+
 function updateOrbitalConstellation() {
   const satLib = window.satellite;
   if (!satLib) return;
@@ -2408,7 +2451,7 @@ function updateOrbitalConstellation() {
   } catch {}
 
   const points = [];
-  const swaths = [];
+  const orbits = [];
   const positions = [];
   let closestInfo = null;
 
@@ -2444,9 +2487,7 @@ function updateOrbitalConstellation() {
         properties: { name: nameStr, cat: catStr, alt: `${Math.round(altKm)} km`, color: colorStr }
       });
 
-      const swathCircle = buildCirclePolygon(lon, lat, Number(sat.swathKm) || 250, 28);
-      swathCircle.features[0].properties = { name: nameStr, color: colorStr };
-      swaths.push(swathCircle.features[0]);
+      orbits.push(...buildOrbitTrackFeatures({ ...sat, name: nameStr, color: colorStr }, satrec, satLib, now));
 
       const distKm = haversineKm(center.lat, center.lng, lat, lon);
       if (!closestInfo || distKm < closestInfo.distKm) {
@@ -2472,20 +2513,25 @@ function updateOrbitalConstellation() {
     if (!map || !map.getStyle()) return;
     const vis = document.getElementById('toggle-iss')?.checked !== false ? 'visible' : 'none';
     const ptGeo = { type: 'FeatureCollection', features: points };
-    const swGeo = { type: 'FeatureCollection', features: swaths };
+    const orbGeo = { type: 'FeatureCollection', features: orbits };
 
-    if (!map.getSource('recon-swaths')) {
-      map.addSource('recon-swaths', { type: 'geojson', data: swGeo });
+    if (!map.getSource('recon-orbits')) {
+      map.addSource('recon-orbits', { type: 'geojson', data: orbGeo });
       map.addLayer({
-        id: 'recon-swaths-layer',
-        type: 'fill',
-        source: 'recon-swaths',
+        id: 'recon-orbits-layer',
+        type: 'line',
+        source: 'recon-orbits',
         layout: { visibility: vis },
-        paint: { 'fill-color': ['coalesce', ['get', 'color'], '#00f0ff'], 'fill-opacity': 0.14 }
+        paint: {
+          'line-color': ['coalesce', ['get', 'color'], '#00f0ff'],
+          'line-width': 1.6,
+          'line-opacity': 0.55,
+          'line-dasharray': [3, 2]
+        }
       });
     } else {
-      map.getSource('recon-swaths').setData(swGeo);
-      map.setLayoutProperty('recon-swaths-layer', 'visibility', vis);
+      map.getSource('recon-orbits').setData(orbGeo);
+      map.setLayoutProperty('recon-orbits-layer', 'visibility', vis);
     }
 
     if (!map.getSource('recon-sats')) {
@@ -2496,7 +2542,7 @@ function updateOrbitalConstellation() {
         source: 'recon-sats',
         layout: { visibility: vis },
         paint: {
-          'circle-radius': 7,
+          'circle-radius': 6,
           'circle-color': ['coalesce', ['get', 'color'], '#00ff66'],
           'circle-stroke-width': 2,
           'circle-stroke-color': '#ffffff'
@@ -2512,7 +2558,7 @@ function updateOrbitalConstellation() {
       map.setLayoutProperty('recon-sats-layer', 'visibility', vis);
     }
 
-    if (map.getLayer('recon-swaths-layer')) map.moveLayer('recon-swaths-layer');
+    if (map.getLayer('recon-orbits-layer')) map.moveLayer('recon-orbits-layer');
     if (map.getLayer('recon-sats-layer')) map.moveLayer('recon-sats-layer');
 
     if (state.issCoords && map.getSource('iss-trail')) {
@@ -2697,7 +2743,7 @@ toggleLayer('toggle-air', ['air-layer', 'air-labels-layer'], () => loadAircraft(
 toggleLayer('toggle-gdelt', ['gdelt-layer']);
 toggleLayer('toggle-gpsjam', ['gpsjam-fill', 'gpsjam-outline']);
 toggleLayer('toggle-firms', ['firms-layer']);
-toggleLayer('toggle-iss', ['recon-sats-layer', 'recon-swaths-layer']);
+toggleLayer('toggle-iss', ['recon-sats-layer', 'recon-orbits-layer']);
 toggleLayer('toggle-eq', ['eq-layer']);
 toggleLayer('toggle-nasa', ['nasa-layer']);
 
