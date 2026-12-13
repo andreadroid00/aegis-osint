@@ -105,10 +105,10 @@
       </div>
       <div class="radio-controls">
         <select id="radio-freq-select" class="tac-select" onchange="changeRadioChannel()">
-          <option value="https://s1-bos.liveatc.net/kjfk_twr">119.10 MHz · JFK TOWER ATC</option>
-          <option value="https://s1-fmt2.liveatc.net/egll_twr">118.50 MHz · LONDON HEATHROW</option>
-          <option value="https://s1-bos.liveatc.net/lirf_app">125.50 MHz · ROMA FIUMICINO APP</option>
-          <option value="https://s1-bos.liveatc.net/eddf_twr">118.70 MHz · FRANKFURT ATC</option>
+          <option value="/api/radio?ch=lirf">125.50 MHz · ROMA FIUMICINO APP</option>
+          <option value="/api/radio?ch=jfk">119.10 MHz · JFK TOWER ATC</option>
+          <option value="/api/radio?ch=lhr">118.50 MHz · LONDON HEATHROW</option>
+          <option value="/api/radio?ch=eddf">118.70 MHz · FRANKFURT ATC</option>
         </select>
         <canvas id="radio-visualizer" width="280" height="22"></canvas>
       </div>
