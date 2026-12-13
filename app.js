@@ -712,6 +712,7 @@ function reapplyMapOverlaysAfterStyleChange() {
   }
   ensureTrackLayers();
   ensureAircraftLayer();
+  syncAirLabelsTheme();
   initMaritimeAIS();
   loadSubseaCables();
   loadWeatherRadar();
@@ -724,6 +725,22 @@ function reapplyMapOverlaysAfterStyleChange() {
   loadISS();
   loadEarthquakes();
   loadNasaEvents();
+}
+
+function syncAirLabelsTheme() {
+  if (!map.getLayer('air-labels-layer')) return;
+  const isLight = (document.documentElement.getAttribute('data-theme') || 'dark') === 'light';
+  map.setPaintProperty('air-labels-layer', 'text-color', [
+    'case',
+    ['==', ['get', 'mil'], 1],
+    '#ff2a4b',
+    isLight ? '#0f172a' : '#e2f6ff'
+  ]);
+  map.setPaintProperty(
+    'air-labels-layer',
+    'text-halo-color',
+    isLight ? 'rgba(248, 251, 255, 0.92)' : 'rgba(5, 13, 23, 0.9)'
+  );
 }
 
 function syncMapThemeStyle(theme) {
@@ -1450,7 +1467,7 @@ async function loadWebcams() {
   }
 }
 
-// --- AIRSPACE ---
+// --- AIRSPACE + ETICHETTE ZOOM ---
 function ensureAircraftLayer() {
   if (!map.getSource('aircraft')) {
     map.addSource('aircraft', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -1475,6 +1492,32 @@ function ensureAircraftLayer() {
 
     map.on('mouseenter', 'air-layer', () => map.getCanvas().style.cursor = 'pointer');
     map.on('mouseleave', 'air-layer', () => map.getCanvas().style.cursor = '');
+  }
+
+  if (!map.getLayer('air-labels-layer')) {
+    const isLight = (document.documentElement.getAttribute('data-theme') || 'dark') === 'light';
+    map.addLayer({
+      id: 'air-labels-layer',
+      type: 'symbol',
+      source: 'aircraft',
+      minzoom: 7.5,
+      layout: {
+        'visibility': DOM.toggleAir.checked ? 'visible' : 'none',
+        'text-field': ['get', 'labelText'],
+        'text-font': ['Open Sans Regular', 'Arial Unicode MS Regular'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 7.5, 9.5, 11, 11.5],
+        'text-offset': [1.25, 0],
+        'text-anchor': 'left',
+        'text-allow-overlap': false,
+        'text-ignore-placement': false,
+        'text-optional': true
+      },
+      paint: {
+        'text-color': ['case', ['==', ['get', 'mil'], 1], '#ff2a4b', isLight ? '#0f172a' : '#e2f6ff'],
+        'text-halo-color': isLight ? 'rgba(248, 251, 255, 0.92)' : 'rgba(5, 13, 23, 0.9)',
+        'text-halo-width': 1.5
+      }
+    });
   }
 }
 
@@ -1576,6 +1619,8 @@ async function loadAircraft(isManualMove = false) {
         const hex = (a.hex || '').trim().toUpperCase();
         const isMil = detectMilitaryAircraft(a, callsign);
         const altNum = a.alt_baro === 'ground' ? 0 : (Number(a.alt_baro) || 0);
+        const altShort = a.alt_baro === 'ground' ? 'GND' : (a.alt_baro ? `${a.alt_baro} ft` : '');
+        const labelText = altShort ? `${callsign} · ${altShort}` : callsign;
         const trackId = hex || `${callsign}_${a.r || ''}`;
         recordAircraftHistory(trackId, lon, lat, nowTs);
         return {
@@ -1586,6 +1631,7 @@ async function loadAircraft(isManualMove = false) {
             baseLon: lon,
             gsKnots: Number(a.gs) || 0,
             callsign,
+            labelText,
             type: (a.t || 'N/A').toUpperCase(),
             reg: (a.r || 'N/A').toUpperCase(),
             squawk: String(a.squawk || ''),
@@ -1863,7 +1909,7 @@ toggleLayer('toggle-ships', ['ships-layer'], scheduleShipCount);
 toggleLayer('toggle-weather', ['weather-layer']);
 toggleLayer('toggle-cables', ['cables-layer']);
 toggleLayer('toggle-cams', ['cams-layer'], loadWebcams);
-toggleLayer('toggle-air', ['air-layer'], () => loadAircraft(true));
+toggleLayer('toggle-air', ['air-layer', 'air-labels-layer'], () => loadAircraft(true));
 toggleLayer('toggle-gdelt', ['gdelt-layer']);
 toggleLayer('toggle-gpsjam', ['gpsjam-fill', 'gpsjam-outline']);
 toggleLayer('toggle-firms', ['firms-layer']);
@@ -1894,7 +1940,7 @@ map.on('load', async () => {
 
   ensureTrackLayers();
   ensureAircraftLayer();
-  addLog('AEGIS v3.7.2 MULTI-ADSB FAILOVER + SMOOTH AIRSPACE READY');
+  addLog('AEGIS v3.7.3 AIRSPACE LABELS + MULTI-ADSB READY');
   initMaritimeAIS();
   loadSubseaCables();
   loadWeatherRadar();
