@@ -28,6 +28,7 @@ const state = {
   channel: 'world', issCoords: null, issTrail: [],
   rawAircraft: [], lastAirTs: Date.now(),
   airHistory: new Map(),
+  fetchedTraces: new Set(),
   selectedTrack: null,
   expandedDossier: false,
   airAbort: null, camAbort: null, moveTimer: null, shipCountTimer: null, searchTimer: null,
@@ -114,23 +115,69 @@ function computeInterpolatedAirPos(p, dtSec) {
   return [lon, lat];
 }
 
-function recordAircraftHistory(id, lon, lat, ts = Date.now()) {
+function recordAircraftHistory(id, lon, lat, ts = Date.now(), prepend = false) {
   if (!id || Number.isNaN(lon) || Number.isNaN(lat)) return;
   let pts = state.airHistory.get(id);
   if (!pts) {
     pts = [];
     state.airHistory.set(id, pts);
   }
-  const last = pts[pts.length - 1];
-  const distApprox = last ? Math.hypot(last[0] - lon, last[1] - lat) : 999;
-  if (!last || distApprox > 0.0005) {
-    pts.push([Number(lon.toFixed(5)), Number(lat.toFixed(5)), ts]);
-    if (pts.length > 200) pts.shift();
+  const rounded = [Number(lon.toFixed(5)), Number(lat.toFixed(5)), ts];
+  if (prepend) {
+    const first = pts[0];
+    if (!first || Math.hypot(first[0] - rounded[0], first[1] - rounded[1]) > 0.0005) {
+      pts.unshift(rounded);
+      if (pts.length > 600) pts.pop();
+    }
+  } else {
+    const last = pts[pts.length - 1];
+    const distApprox = last ? Math.hypot(last[0] - rounded[0], last[1] - rounded[1]) : 999;
+    if (!last || distApprox > 0.0005) {
+      pts.push(rounded);
+      if (pts.length > 600) pts.shift();
+    }
   }
   if (state.airHistory.size > 1500) {
     const firstKey = state.airHistory.keys().next().value;
     state.airHistory.delete(firstKey);
   }
+}
+
+async function fetchAircraftTrace(hex, trackId) {
+  const cleanHex = String(hex || '').trim().toLowerCase();
+  if (!cleanHex || state.fetchedTraces.has(cleanHex)) return;
+  state.fetchedTraces.add(cleanHex);
+
+  try {
+    const res = await fetch(`/api/airspace?hex=${encodeURIComponent(cleanHex)}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    const trail = Array.isArray(data.trail) ? data.trail : [];
+    if (!trail.length) return;
+
+    // Campiona fino a 350 punti lungo la traccia storica per mantenerla fluida e completa
+    const step = Math.max(1, Math.floor(trail.length / 350));
+    const sampled = [];
+    for (let i = 0; i < trail.length; i += step) {
+      const pt = trail[i];
+      if (Array.isArray(pt) && pt.length >= 2) {
+        const pLon = Number(pt[0]);
+        const pLat = Number(pt[1]);
+        if (Number.isFinite(pLon) && Number.isFinite(pLat)) {
+          sampled.push([Number(pLon.toFixed(5)), Number(pLat.toFixed(5)), 0]);
+        }
+      }
+    }
+
+    const existing = state.airHistory.get(trackId) || [];
+    const merged = [...sampled, ...existing].slice(-600);
+    state.airHistory.set(trackId, merged);
+
+    if (state.selectedTrack && state.selectedTrack.kind === 'air' && state.selectedTrack.id === trackId) {
+      renderTacticalTrack();
+      addLog(`TRACCIA STORICA CARICATA (${merged.length} PT)`);
+    }
+  } catch {}
 }
 
 function ensureTrackLayers() {
@@ -253,7 +300,7 @@ function renderTacticalTrack() {
   map.getSource('tactical-projection').setData({ type: 'FeatureCollection', features: projFeatures });
 }
 
-function toggleTrackForTarget(kind, id, label, color, coords, hdg, speedKn) {
+function toggleTrackForTarget(kind, id, label, color, coords, hdg, speedKn, hex = '') {
   ensureTrackLayers();
   if (state.selectedTrack && state.selectedTrack.kind === kind && state.selectedTrack.id === id) {
     state.selectedTrack = null;
@@ -261,9 +308,14 @@ function toggleTrackForTarget(kind, id, label, color, coords, hdg, speedKn) {
     addLog(`SCIA RIMOSSA: ${label}`);
     return false;
   }
-  state.selectedTrack = { kind, id, label, color, coords, hdg, speedKn };
-  if (kind === 'air' && Array.isArray(coords) && coords.length === 2) {
-    recordAircraftHistory(id, coords[0], coords[1], Date.now());
+  state.selectedTrack = { kind, id, label, color, coords, hdg, speedKn, hex };
+  if (kind === 'air') {
+    if (Array.isArray(coords) && coords.length === 2) {
+      recordAircraftHistory(id, coords[0], coords[1], Date.now());
+    }
+    if (hex) {
+      fetchAircraftTrace(hex, id);
+    }
   }
   renderTacticalTrack();
   addLog(`SCIA ATTIVA: ${label}`);
@@ -1040,7 +1092,7 @@ async function loadAircraft(isManualMove = false) {
           .addTo(map);
 
         popup._onToggleTrail = () => {
-          toggleTrackForTarget('air', p.trackId, p.callsign, trackColor, coords, p.hdgNum, p.gsKnots);
+          toggleTrackForTarget('air', p.trackId, p.callsign, trackColor, coords, p.hdgNum, p.gsKnots, p.hex);
         };
         attachPopupControls(popup, exp => formatAirDossierHtml(p, exp, isTrackedNow()));
       });
@@ -1325,7 +1377,7 @@ map.on('load', async () => {
   ]);
 
   ensureTrackLayers();
-  addLog('AEGIS v3.6.2 TRAILS + EXTENDED PROJECTIONS READY');
+  addLog('AEGIS v3.6.3 HISTORICAL TRACE + PROJECTION READY');
   initMaritimeAIS();
   loadSubseaCables();
   loadWeatherRadar();
