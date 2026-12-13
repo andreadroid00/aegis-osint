@@ -21,7 +21,6 @@ export default async function handler(req, res) {
     const items = Array.isArray(body.items) ? body.items.slice(0, 28) : [];
     const simContext = body.simContext || null;
 
-    // Digest compatto per risparmiare token/minuto sul Free Tier
     const feedDigest = items
       .map((n, idx) => {
         const flags = [n.critical ? 'CRIT' : '', n.breaking ? 'NEW' : ''].filter(Boolean).join('/');
@@ -48,7 +47,7 @@ export default async function handler(req, res) {
         `Fornisci una valutazione tecnica in 3 sezioni:\n` +
         `### 1. IMPATTO TELECOMUNICAZIONI & ROTTE\n` +
         `### 2. RISCHI ENERGETICI & LOGISTICI (24-72H)\n` +
-        `### 3. SCENARIO PROBABLE & CONTROMISURE`;
+        `### 3. SCENARIO PROBABILE & CONTROMISURE`;
     } else if (mode === 'infowar') {
       userPrompt =
         `ANALISI COMPARATIVA DELLE FONTI (INFO-WAR):\n` +
@@ -69,8 +68,7 @@ export default async function handler(req, res) {
         `NOTIZIE:\n${feedDigest}`;
     }
 
-    // Modelli con Free Tier attivo su Google AI Studio
-    const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+    const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
     let lastError = 'AI_UNAVAILABLE';
 
     for (const model of models) {
