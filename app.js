@@ -2418,7 +2418,7 @@ function updateOrbitalConstellation() {
       const pv = satLib.propagate(satrec, now);
       if (!pv?.position || typeof pv.position === 'boolean') continue;
 
-      const geo = satLib.eciGeodetic(pv.position, gmst);
+      const geo = satLib.eciToGeodetic(pv.position, gmst);
       const lon = satLib.degreesLong(geo.longitude);
       const lat = satLib.degreesLat(geo.latitude);
       const altKm = Number(geo.height) || 400;
