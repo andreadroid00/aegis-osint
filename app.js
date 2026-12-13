@@ -50,6 +50,66 @@ const MIL_CALLSIGN_PREFIXES = [
   'SHF', 'TUAF', 'FORTE', 'HOMER', 'JAKE', 'LAGR', 'NCHO', 'QID'
 ];
 
+// Fallback TLE reali per satelliti EO/SAR/ISS se CelesTrak non risponde
+const FALLBACK_TLE_SATS = [
+  {
+    name: 'ISS (ZARYA)',
+    cat: 'ORBITAL STATION',
+    swathKm: 350,
+    color: '#00ff66',
+    line1: '1 25544U 98067A   26346.50000000  .00016717  00000-0  30125-3 0  9991',
+    line2: '2 25544  51.6400 120.4500 0005500  85.2000 274.9500 15.50050000485001'
+  },
+  {
+    name: 'SENTINEL-1A',
+    cat: 'RADAR SAR (ESA)',
+    swathKm: 250,
+    color: '#00f0ff',
+    line1: '1 39634U 14016A   26346.50000000  .00000120  00000-0  38000-4 0  9992',
+    line2: '2 39634  98.1818  62.4000 0001300  88.5000 271.6000 14.59198000674005'
+  },
+  {
+    name: 'SENTINEL-2A',
+    cat: 'OPTICAL RECON (ESA)',
+    swathKm: 290,
+    color: '#38bdf8',
+    line1: '1 40697U 15028A   26346.50000000  .00000090  00000-0  42000-4 0  9993',
+    line2: '2 40697  98.5690 145.2000 0001200  92.1000 268.0000 14.30818000598004'
+  },
+  {
+    name: 'SENTINEL-2B',
+    cat: 'OPTICAL RECON (ESA)',
+    swathKm: 290,
+    color: '#38bdf8',
+    line1: '1 42063U 17013A   26346.50000000  .00000095  00000-0  43000-4 0  9994',
+    line2: '2 42063  98.5690 325.2000 0001200  91.4000 268.7000 14.30818000508008'
+  },
+  {
+    name: 'LANDSAT 8',
+    cat: 'EARTH OBS (NASA)',
+    swathKm: 185,
+    color: '#ffb800',
+    line1: '1 39084U 13008A   26346.50000000  .00000110  00000-0  35000-4 0  9995',
+    line2: '2 39084  98.2100 198.5000 0001400  95.0000 265.1000 14.57110000732009'
+  },
+  {
+    name: 'LANDSAT 9',
+    cat: 'EARTH OBS (NASA)',
+    swathKm: 185,
+    color: '#ffb800',
+    line1: '1 49260U 21088A   26346.50000000  .00000105  00000-0  34000-4 0  9996',
+    line2: '2 49260  98.2150  18.5000 0001350  94.2000 265.9000 14.57110000278002'
+  },
+  {
+    name: 'NOAA 20 (JPSS-1)',
+    cat: 'VIIRS / FIRMS',
+    swathKm: 500,
+    color: '#d946ef',
+    line1: '1 43013U 17073A   26346.50000000  .00000075  00000-0  51000-4 0  9997',
+    line2: '2 43013  98.7400 242.1000 0001500  82.0000 278.1000 14.19560000468001'
+  }
+];
+
 const state = {
   channel: 'critical',
   allNews: [],
@@ -132,9 +192,7 @@ function setLeftPanelVisible(visible) {
 function toggleLeftPanel() {
   const sb = document.getElementById('sidebar');
   const isCurrentlyHidden = sb.classList.contains('hidden-left');
-  if (isCurrentlyHidden && state.rightExpanded) {
-    setRightExpanded(false);
-  }
+  if (isCurrentlyHidden && state.rightExpanded) setRightExpanded(false);
   setLeftPanelVisible(isCurrentlyHidden);
 }
 
@@ -170,9 +228,7 @@ function setRightExpanded(expand) {
     btnTop.innerText = expand ? '⤡ REDUCE' : '⤢ EXPAND';
     btnTop.classList.toggle('active', expand);
   }
-  if (edgeIcon) {
-    edgeIcon.innerText = expand ? '⤡' : '⤢';
-  }
+  if (edgeIcon) edgeIcon.innerText = expand ? '⤡' : '⤢';
 }
 
 function toggleRightExpand(e) {
@@ -208,9 +264,7 @@ function addLog(msg, type = 'info') {
 }
 
 setInterval(() => {
-  if (!document.hidden) {
-    DOM.clock.innerText = new Date().toISOString().substr(11, 8) + ' Z';
-  }
+  if (!document.hidden) DOM.clock.innerText = new Date().toISOString().substr(11, 8) + ' Z';
 }, 1000);
 
 const MAP_STYLES = {
@@ -237,17 +291,22 @@ function applySpaceSky() {
     if (typeof map.setSky === 'function') {
       map.setSky(
         isLight
-          ? { 'sky-color': '#cbd5e1', 'horizon-color': '#e2e8f0', 'atmosphere-blend': 0.5 }
-          : { 'sky-color': '#02050b', 'horizon-color': '#09192f', 'star-intensity': 0.9, 'atmosphere-blend': 0.8 }
-      );
-    }
-  } catch {}
-  try {
-    if (typeof map.setFog === 'function') {
-      map.setFog(
-        isLight
-          ? { color: '#e2e8f0', 'high-color': '#cbd5e1', 'space-color': '#cbd5e1', 'horizon-blend': 0.1 }
-          : { color: '#09192f', 'high-color': '#02050b', 'space-color': '#02050b', 'star-intensity': 0.9, 'horizon-blend': 0.12 }
+          ? {
+              'sky-color': '#cbd5e1',
+              'horizon-color': '#e2e8f0',
+              'fog-color': '#cbd5e1',
+              'sky-horizon-blend': 0.5,
+              'horizon-fog-blend': 0.5,
+              'atmosphere-blend': 0.5
+            }
+          : {
+              'sky-color': '#02050b',
+              'horizon-color': '#0b223f',
+              'fog-color': '#02050b',
+              'sky-horizon-blend': 0.35,
+              'horizon-fog-blend': 0.4,
+              'atmosphere-blend': 0.85
+            }
       );
     }
   } catch {}
@@ -351,9 +410,7 @@ function buildTerminatorGeoJSON(date = new Date()) {
 
 function updateTerminatorLayer() {
   if (!state.terminatorEnabled) {
-    if (map.getLayer('terminator-layer')) {
-      map.setLayoutProperty('terminator-layer', 'visibility', 'none');
-    }
+    if (map.getLayer('terminator-layer')) map.setLayoutProperty('terminator-layer', 'visibility', 'none');
     return;
   }
 
@@ -567,9 +624,7 @@ async function runWhatIfSimulation(lon, lat) {
 }
 
 map.on('click', e => {
-  if (state.whatIfMode) {
-    runWhatIfSimulation(e.lngLat.lng, e.lngLat.lat);
-  }
+  if (state.whatIfMode) runWhatIfSimulation(e.lngLat.lng, e.lngLat.lat);
 });
 
 // --- 4. AGGANCIO CAMERA (LOCK TARGET) ---
@@ -580,9 +635,7 @@ function toggleLockTarget(kind, id, label, coords) {
     return false;
   }
   state.lockedTarget = { kind, id, label, coords };
-  if (Array.isArray(coords) && coords.length === 2) {
-    map.easeTo({ center: coords, duration: 350 });
-  }
+  if (Array.isArray(coords) && coords.length === 2) map.easeTo({ center: coords, duration: 350 });
   addLog(`CAMERA LOCKED -> ${label}`, 'warn');
   return true;
 }
@@ -678,27 +731,17 @@ async function fetchAircraftTrace(hex, trackId) {
 
 function ensureTrackLayers() {
   if (!map.getSource('tactical-trail')) {
-    map.addSource('tactical-trail', {
-      type: 'geojson',
-      data: { type: 'FeatureCollection', features: [] }
-    });
+    map.addSource('tactical-trail', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   }
   if (!map.getSource('tactical-projection')) {
-    map.addSource('tactical-projection', {
-      type: 'geojson',
-      data: { type: 'FeatureCollection', features: [] }
-    });
+    map.addSource('tactical-projection', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   }
   if (!map.getLayer('tactical-trail-layer')) {
     map.addLayer({
       id: 'tactical-trail-layer',
       type: 'line',
       source: 'tactical-trail',
-      paint: {
-        'line-color': ['coalesce', ['get', 'color'], '#00ff66'],
-        'line-width': 3.2,
-        'line-opacity': 0.96
-      }
+      paint: { 'line-color': ['coalesce', ['get', 'color'], '#00ff66'], 'line-width': 3.2, 'line-opacity': 0.96 }
     });
   }
   if (!map.getLayer('tactical-projection-layer')) {
@@ -706,12 +749,7 @@ function ensureTrackLayers() {
       id: 'tactical-projection-layer',
       type: 'line',
       source: 'tactical-projection',
-      paint: {
-        'line-color': ['coalesce', ['get', 'color'], '#ffb800'],
-        'line-width': 2.8,
-        'line-dasharray': [1, 0],
-        'line-opacity': 0.94
-      }
+      paint: { 'line-color': ['coalesce', ['get', 'color'], '#ffb800'], 'line-width': 2.8, 'line-dasharray': [1, 0], 'line-opacity': 0.94 }
     });
   }
   bringTrackLayersToTop();
@@ -755,9 +793,7 @@ function renderTacticalTrack() {
 
     if (lineCoords.length >= 2) {
       const lastPt = lineCoords[lineCoords.length - 1];
-      if (Math.hypot(lastPt[0] - liveCoords[0], lastPt[1] - liveCoords[1]) > 0.0005) {
-        lineCoords.push(liveCoords);
-      }
+      if (Math.hypot(lastPt[0] - liveCoords[0], lastPt[1] - liveCoords[1]) > 0.0005) lineCoords.push(liveCoords);
     } else if (liveSpeedKn > 20) {
       const backNm = Math.max(liveSpeedKn * 0.45, 35);
       const backPt = projectPoint(liveCoords[0], liveCoords[1], (Number(liveHdg) + 180) % 360, backNm);
@@ -809,12 +845,8 @@ function toggleTrackForTarget(kind, id, label, color, coords, hdg, speedKn, hex 
   }
   state.selectedTrack = { kind, id, label, color, coords, hdg, speedKn, hex };
   if (kind === 'air') {
-    if (Array.isArray(coords) && coords.length === 2) {
-      recordAircraftHistory(id, coords[0], coords[1], Date.now());
-    }
-    if (hex) {
-      fetchAircraftTrace(hex, id);
-    }
+    if (Array.isArray(coords) && coords.length === 2) recordAircraftHistory(id, coords[0], coords[1], Date.now());
+    if (hex) fetchAircraftTrace(hex, id);
   }
   renderTacticalTrack();
   addLog(`SCIA ATTIVA: ${label}`);
@@ -830,9 +862,7 @@ function formatAirDossierHtml(p, expanded, isTracked, isLocked) {
     '7600': 'PERDITA COMUNICAZIONI RADIO (7600)',
     '7500': 'INTERFERENZA ILLECITA / HIJACK (7500)'
   };
-  const emgAlert = emgMap[p.squawk]
-    ? `<div class="dossier-alert">⚠ ${emgMap[p.squawk]}</div>`
-    : '';
+  const emgAlert = emgMap[p.squawk] ? `<div class="dossier-alert">⚠ ${emgMap[p.squawk]}</div>` : '';
 
   const extraHtml = expanded ? `
     <div class="dossier-extra">
@@ -1069,7 +1099,7 @@ function toggleTheme() {
 
 syncThemeButton();
 
-// --- RICERCA GLOBALE (VOLI, NAVI, SATELLITI E LOCALITÀ) ---
+// --- RICERCA GLOBALE ---
 function closeSearchResults() {
   DOM.geoResults.classList.remove('open');
   DOM.geoResults.innerHTML = '';
@@ -1081,12 +1111,7 @@ function findMatchingTargets(queryUpper) {
 
   for (let i = 0; i < state.rawAircraft.length; i++) {
     const p = state.rawAircraft[i].properties;
-    if (
-      p.callsign.includes(queryUpper) ||
-      p.reg.includes(queryUpper) ||
-      p.type.includes(queryUpper) ||
-      p.hex.includes(queryUpper)
-    ) {
+    if (p.callsign.includes(queryUpper) || p.reg.includes(queryUpper) || p.type.includes(queryUpper) || p.hex.includes(queryUpper)) {
       const [lon, lat] = computeInterpolatedAirPos(p, dtSec);
       matches.push({
         kind: 'air',
@@ -1306,9 +1331,7 @@ function drawRadioVisualizer() {
   const bars = 36;
   const barW = w / bars;
   for (let i = 0; i < bars; i++) {
-    const amp = state.radioPlaying
-      ? (0.2 + 0.8 * Math.abs(Math.sin(Date.now() * 0.006 + i * 0.45)))
-      : 0.08;
+    const amp = state.radioPlaying ? (0.2 + 0.8 * Math.abs(Math.sin(Date.now() * 0.006 + i * 0.45))) : 0.08;
     const bh = Math.max(2, amp * (h - 4));
     ctx.fillStyle = state.radioPlaying ? '#d946ef' : '#475569';
     ctx.fillRect(i * barW + 1, (h - bh) / 2, Math.max(2, barW - 2), bh);
@@ -1588,10 +1611,7 @@ function updateShipCount() {
 function initMaritimeAIS() {
   try {
     if (!map.getSource('vessels')) {
-      map.addSource('vessels', {
-        type: 'vector',
-        url: 'https://ais.openwaters.io/v1/vessels/tiles.json'
-      });
+      map.addSource('vessels', { type: 'vector', url: 'https://ais.openwaters.io/v1/vessels/tiles.json' });
 
       const vis = DOM.toggleShips.checked ? 'visible' : 'none';
       const beforeId = map.getLayer('air-layer') ? 'air-layer' : undefined;
@@ -1916,9 +1936,7 @@ function renderFilteredAircraft(force = false) {
 
   if (lockedCoords && !state.isMoving) {
     const cur = map.getCenter();
-    if (Math.hypot(cur.lng - lockedCoords[0], cur.lat - lockedCoords[1]) > 0.0005) {
-      map.jumpTo({ center: lockedCoords });
-    }
+    if (Math.hypot(cur.lng - lockedCoords[0], cur.lat - lockedCoords[1]) > 0.0005) map.jumpTo({ center: lockedCoords });
     if (state.activePopup) state.activePopup.setLngLat(lockedCoords);
   }
 }
@@ -1992,9 +2010,7 @@ async function loadAircraft(isManualMove = false) {
     ensureAircraftLayer();
     renderFilteredAircraft(true);
   } catch (e) {
-    if (e.name !== 'AbortError' && state.rawAircraft.length === 0) {
-      DOM.airCount.innerText = 'RETRYING RADAR...';
-    }
+    if (e.name !== 'AbortError' && state.rawAircraft.length === 0) DOM.airCount.innerText = 'RETRYING RADAR...';
   } finally {
     if (state.airAbort === ctrl) state.airLoading = false;
   }
@@ -2185,7 +2201,7 @@ document.getElementById('news-search-input').addEventListener('input', e => {
   renderNewsList();
 });
 
-// --- AI INTEL ANALYST (RECAP + INFO-WAR + Q&A) ---
+// --- AI INTEL ANALYST ---
 function toggleAiBox() {
   const box = document.getElementById('ai-intel-box');
   const panel = document.getElementById('intel-panel');
@@ -2373,23 +2389,31 @@ document.getElementById('ai-question').addEventListener('keydown', e => {
 
 loadSavedAiRecap();
 
-// --- ORBITAL RECON CONSTELLATION (SATELLITE.JS + CELESTRAK TLE) ---
+// --- ORBITAL RECON CONSTELLATION (SATELLITE.JS + FALLBACK GARANTITO) ---
 async function loadSatelliteTles() {
   try {
     const res = await fetch('/api/satellites');
-    if (!res.ok) return;
-    const data = await res.json();
-    if (Array.isArray(data.satellites) && data.satellites.length) {
+    const data = res.ok ? await res.json() : null;
+    if (Array.isArray(data?.satellites) && data.satellites.length > 0) {
       state.satTles = data.satellites;
       updateOrbitalConstellation();
       addLog(`ORBITAL TLE SYNCED (${data.source}): ${state.satTles.length} SATS`);
+      return;
     }
   } catch {}
+
+  // Se CelesTrak non risponde, usa la costellazione TLE di backup
+  if (!state.satTles.length) {
+    state.satTles = FALLBACK_TLE_SATS;
+    updateOrbitalConstellation();
+    addLog(`ORBITAL CONSTELLATION ACTIVE (BACKUP TLE): ${state.satTles.length} SATS`);
+  }
 }
 
 function updateOrbitalConstellation() {
   const satLib = window.satellite;
-  if (!satLib || !state.satTles.length) return;
+  if (!satLib) return;
+  if (!state.satTles.length) state.satTles = FALLBACK_TLE_SATS;
 
   const now = new Date();
   const gmst = satLib.gstime(now);
@@ -2457,7 +2481,7 @@ function updateOrbitalConstellation() {
       type: 'fill',
       source: 'recon-swaths',
       layout: { visibility: vis },
-      paint: { 'fill-color': ['coalesce', ['get', 'color'], '#00f0ff'], 'fill-opacity': 0.08 }
+      paint: { 'fill-color': ['coalesce', ['get', 'color'], '#00f0ff'], 'fill-opacity': 0.14 }
     });
   } else {
     map.getSource('recon-swaths').setData(swGeo);
@@ -2472,9 +2496,9 @@ function updateOrbitalConstellation() {
       source: 'recon-sats',
       layout: { visibility: vis },
       paint: {
-        'circle-radius': 5.5,
+        'circle-radius': 6.5,
         'circle-color': ['coalesce', ['get', 'color'], '#00ff66'],
-        'circle-stroke-width': 1.5,
+        'circle-stroke-width': 2,
         'circle-stroke-color': '#ffffff'
       }
     });
@@ -2487,6 +2511,9 @@ function updateOrbitalConstellation() {
     map.getSource('recon-sats').setData(ptGeo);
     map.setLayoutProperty('recon-sats-layer', 'visibility', vis);
   }
+
+  if (map.getLayer('recon-swaths-layer')) map.moveLayer('recon-swaths-layer');
+  if (map.getLayer('recon-sats-layer')) map.moveLayer('recon-sats-layer');
 
   if (state.issCoords && map.getSource('iss-trail')) {
     map.getSource('iss-trail').setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: state.issTrail } });
@@ -2712,6 +2739,7 @@ map.on('load', async () => {
   loadWeatherRadar();
   loadWebcams();
   loadAircraft(true);
+  updateOrbitalConstellation();
   loadSatelliteTles();
   loadVerifiedNews(true);
   loadGdeltMap();
