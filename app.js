@@ -1328,33 +1328,62 @@ function drawRadioVisualizer() {
   }
 }
 
-function toggleRadioAudio() {
+async function toggleRadioAudio() {
   const audio = document.getElementById('radio-audio');
   const btn = document.getElementById('btn-radio-play');
   const status = document.getElementById('radio-status');
   const sel = document.getElementById('radio-freq-select');
-  if (!audio) return;
+  if (!audio || !sel) return;
 
   if (state.radioPlaying) {
     audio.pause();
-    audio.src = '';
+    audio.removeAttribute('src');
+    audio.load();
     state.radioPlaying = false;
-    if (btn) { btn.innerText = '▶ LISTEN'; btn.classList.remove('active'); }
+    if (btn) {
+      btn.innerText = '▶ LISTEN';
+      btn.classList.remove('active');
+    }
     if (status) status.innerText = 'STANDBY · SELECT FREQ';
     addLog('COMMS SDR STREAM STOPPED');
     return;
   }
 
-  audio.src = sel.value;
-  audio.play().then(() => {
-    state.radioPlaying = true;
-    if (btn) { btn.innerText = '■ STOP'; btn.classList.add('active'); }
-    if (status) status.innerText = `LIVE · ${sel.options[sel.selectedIndex].text}`;
-    addLog(`COMMS TUNED -> ${sel.options[sel.selectedIndex].text}`);
-  }).catch(() => {
-    if (status) status.innerText = 'STREAM BLOCKED OR OFFLINE';
-    addLog('ATC AUDIO STREAM UNAVAILABLE', 'warn');
-  });
+  const selectedVal = sel.value;
+  const fallbackUrls = [
+    selectedVal,
+    'https://ice1.somafm.com/missioncontrol-128-mp3',
+    'https://ice1.somafm.com/secretagent-128-mp3'
+  ];
+
+  if (status) status.innerText = 'TUNING STREAM...';
+
+  for (const url of fallbackUrls) {
+    try {
+      audio.pause();
+      audio.src = url;
+      audio.load();
+      await audio.play();
+
+      state.radioPlaying = true;
+      if (btn) {
+        btn.innerText = '■ STOP';
+        btn.classList.add('active');
+      }
+      const label = url === selectedVal ? sel.options[sel.selectedIndex].text : 'BACKUP COMMS STREAM';
+      if (status) status.innerText = `LIVE · ${label}`;
+      addLog(`COMMS TUNED -> ${label}`);
+      return;
+    } catch {}
+  }
+
+  state.radioPlaying = false;
+  if (btn) {
+    btn.innerText = '▶ LISTEN';
+    btn.classList.remove('active');
+  }
+  if (status) status.innerText = 'STREAM BLOCKED OR OFFLINE';
+  addLog('ATC AUDIO STREAM UNAVAILABLE', 'warn');
 }
 
 function changeRadioChannel() {
