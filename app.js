@@ -28,7 +28,7 @@ const state = {
   channel: 'world', issCoords: null, issTrail: [],
   rawAircraft: [], lastAirTs: Date.now(),
   airHistory: new Map(),
-  selectedTrack: null, // { kind: 'air' | 'ship', id: string, label: string, color: string, coords: [lon, lat], hdg: number, speedKn: number }
+  selectedTrack: null,
   expandedDossier: false,
   airAbort: null, camAbort: null, moveTimer: null, shipCountTimer: null, searchTimer: null,
   airLoading: false, isMoving: false, satEnabled: false, terrainEnabled: false,
@@ -101,6 +101,18 @@ function projectPoint(lon, lat, bearingDeg, distanceNm) {
   return [Number((lon + dLon).toFixed(5)), Number((lat + dLat).toFixed(5))];
 }
 
+function computeInterpolatedAirPos(p, dtSec) {
+  let lon = p.baseLon;
+  let lat = p.baseLat;
+  if (p.gsKnots > 20 && p.altNum > 0 && dtSec > 0) {
+    const distNm = p.gsKnots * (dtSec / 3600);
+    const rad = p.hdgNum * 0.0174532925;
+    lat += (distNm / 60) * Math.cos(rad);
+    lon += (distNm / (60 * Math.max(Math.cos(lat * 0.0174532925), 0.1))) * Math.sin(rad);
+  }
+  return [lon, lat];
+}
+
 function recordAircraftHistory(id, lon, lat, ts = Date.now()) {
   if (!id || Number.isNaN(lon) || Number.isNaN(lat)) return;
   let pts = state.airHistory.get(id);
@@ -110,11 +122,11 @@ function recordAircraftHistory(id, lon, lat, ts = Date.now()) {
   }
   const last = pts[pts.length - 1];
   const distApprox = last ? Math.hypot(last[0] - lon, last[1] - lat) : 999;
-  if (!last || distApprox > 0.004) {
+  if (!last || distApprox > 0.0008) {
     pts.push([Number(lon.toFixed(5)), Number(lat.toFixed(5)), ts]);
-    if (pts.length > 45) pts.shift();
+    if (pts.length > 120) pts.shift();
   }
-  if (state.airHistory.size > 1200) {
+  if (state.airHistory.size > 1500) {
     const firstKey = state.airHistory.keys().next().value;
     state.airHistory.delete(firstKey);
   }
@@ -140,8 +152,8 @@ function ensureTrackLayers() {
       source: 'tactical-trail',
       paint: {
         'line-color': ['coalesce', ['get', 'color'], '#00ff66'],
-        'line-width': 2.6,
-        'line-opacity': 0.9
+        'line-width': 3,
+        'line-opacity': 0.95
       }
     });
   }
@@ -151,12 +163,22 @@ function ensureTrackLayers() {
       type: 'line',
       source: 'tactical-projection',
       paint: {
-        'line-color': ['coalesce', ['get', 'color'], '#00f0ff'],
-        'line-width': 2,
-        'line-dasharray': [4, 3],
-        'line-opacity': 0.85
+        'line-color': ['coalesce', ['get', 'color'], '#ffb800'],
+        'line-width': 2.5,
+        'line-dasharray': [5, 3],
+        'line-opacity': 0.92
       }
     });
+  }
+  bringTrackLayersToTop();
+}
+
+function bringTrackLayersToTop() {
+  if (map.getLayer('tactical-trail-layer')) {
+    map.moveLayer('tactical-trail-layer');
+  }
+  if (map.getLayer('tactical-projection-layer')) {
+    map.moveLayer('tactical-projection-layer');
   }
 }
 
@@ -175,11 +197,14 @@ function renderTacticalTrack() {
   let liveSpeedKn = sel.speedKn;
 
   if (sel.kind === 'air') {
+    const dtSec = Math.min((Date.now() - state.lastAirTs) / 1000, 15);
     const match = state.rawAircraft.find(a => a.properties.trackId === sel.id);
     if (match) {
-      liveCoords = [match.properties.baseLon, match.properties.baseLat];
+      const [iLon, iLat] = computeInterpolatedAirPos(match.properties, dtSec);
+      liveCoords = [iLon, iLat];
       liveHdg = match.properties.hdgNum;
       liveSpeedKn = match.properties.gsKnots;
+      recordAircraftHistory(sel.id, iLon, iLat, Date.now());
     }
   }
 
@@ -192,20 +217,37 @@ function renderTacticalTrack() {
         properties: { color: sel.color || '#00ff66' },
         geometry: { type: 'LineString', coordinates: hist }
       });
+    } else if (hist.length === 1 && Array.isArray(liveCoords) && liveCoords.length === 2) {
+      trailFeatures.push({
+        type: 'Feature',
+        properties: { color: sel.color || '#00ff66' },
+        geometry: { type: 'LineString', coordinates: [hist[0], liveCoords] }
+      });
     }
   }
 
   const projFeatures = [];
-  if (liveSpeedKn > 0.5 && Array.isArray(liveCoords) && liveCoords.length === 2) {
-    const horizonNm = sel.kind === 'air' ? (liveSpeedKn * 0.25) : (liveSpeedKn * 0.5);
-    const endPt = projectPoint(liveCoords[0], liveCoords[1], liveHdg, Math.max(horizonNm, 2));
-    projFeatures.push({
-      type: 'Feature',
-      properties: { color: sel.color || '#00f0ff' },
-      geometry: { type: 'LineString', coordinates: [liveCoords, endPt] }
-    });
+  if (Array.isArray(liveCoords) && liveCoords.length === 2) {
+    if (sel.kind === 'air') {
+      const horizonNm = Math.max((liveSpeedKn || 250) * 0.5, 25);
+      const endPt = projectPoint(liveCoords[0], liveCoords[1], liveHdg, horizonNm);
+      projFeatures.push({
+        type: 'Feature',
+        properties: { color: '#ffb800' },
+        geometry: { type: 'LineString', coordinates: [liveCoords, endPt] }
+      });
+    } else if (sel.kind === 'ship') {
+      const horizonNm = liveSpeedKn > 0.2 ? Math.max(liveSpeedKn * 0.75, 10) : 8;
+      const endPt = projectPoint(liveCoords[0], liveCoords[1], liveHdg, horizonNm);
+      projFeatures.push({
+        type: 'Feature',
+        properties: { color: sel.color || '#38bdf8' },
+        geometry: { type: 'LineString', coordinates: [liveCoords, endPt] }
+      });
+    }
   }
 
+  bringTrackLayersToTop();
   map.getSource('tactical-trail').setData({ type: 'FeatureCollection', features: trailFeatures });
   map.getSource('tactical-projection').setData({ type: 'FeatureCollection', features: projFeatures });
 }
@@ -219,6 +261,9 @@ function toggleTrackForTarget(kind, id, label, color, coords, hdg, speedKn) {
     return false;
   }
   state.selectedTrack = { kind, id, label, color, coords, hdg, speedKn };
+  if (kind === 'air' && Array.isArray(coords) && coords.length === 2) {
+    recordAircraftHistory(id, coords[0], coords[1], Date.now());
+  }
   renderTacticalTrack();
   addLog(`SCIA ATTIVA: ${label}`);
   return true;
@@ -326,6 +371,7 @@ function toggleSatellite() {
     map.setLayoutProperty('satellite-layer', 'visibility', state.satEnabled ? 'visible' : 'none');
   }
 
+  bringTrackLayersToTop();
   addLog(state.satEnabled ? 'SATELLITE IMAGERY ON' : 'SATELLITE IMAGERY OFF');
 }
 
@@ -640,7 +686,7 @@ function initMaritimeAIS() {
         const baseName = (p.name || `MMSI ${mmsi}`).trim();
         const baseInfo = decodeShipInfo(p.type ?? p.ship_type, p.kind);
         const initSog = p.sog;
-        const initCog = p.hdg ?? p.cog ?? p.heading ?? 0;
+        const initCog = p.cog ?? p.hdg ?? p.heading ?? 0;
 
         state.expandedDossier = false;
 
@@ -683,7 +729,7 @@ function initMaritimeAIS() {
             const typeCode = d.type ?? d.ship_type ?? p.type ?? p.ship_type;
             const info = decodeShipInfo(typeCode, d.kind || p.kind);
             const sogNum = d.sog ?? p.sog;
-            const cogNum = d.hdg ?? d.cog ?? p.hdg ?? p.cog ?? initCog;
+            const cogNum = d.cog ?? d.hdg ?? p.cog ?? p.hdg ?? initCog;
             const validSog = sogNum != null && !Number.isNaN(Number(sogNum)) && Number(sogNum) < 102;
 
             dossierData = {
@@ -704,6 +750,12 @@ function initMaritimeAIS() {
               sogNum: validSog ? Number(sogNum) : 0
             };
 
+            if (isTrackedNow()) {
+              state.selectedTrack.hdg = dossierData.hdgNum;
+              state.selectedTrack.speedKn = dossierData.sogNum;
+              renderTacticalTrack();
+            }
+
             popup.setHTML(buildShipPopupHtml(dossierData, state.expandedDossier, isTrackedNow()));
             attachPopupControls(popup, exp => buildShipPopupHtml(dossierData, exp, isTrackedNow()));
           } catch {}
@@ -714,6 +766,7 @@ function initMaritimeAIS() {
       map.on('mouseleave', 'ships-layer', () => map.getCanvas().style.cursor = '');
       map.on('idle', scheduleShipCount);
     }
+    bringTrackLayersToTop();
     addLog('MARITIME AIS CLASSIFIED NETWORK ONLINE');
   } catch {
     DOM.shipsCount.innerText = 'AIS STANDBY';
@@ -742,6 +795,7 @@ async function loadWeatherRadar() {
       layout: { visibility: vis },
       paint: { 'raster-opacity': 0.55 }
     }, beforeId);
+    bringTrackLayersToTop();
     addLog(`WEATHER RADAR SYNCED (${timeStr})`);
   } catch {
     document.getElementById('weather-count').innerText = 'RADAR STANDBY';
@@ -776,6 +830,7 @@ async function loadSubseaCables() {
         <div class="dossier-row" style="margin-top:4px;"><span class="dossier-k">ID:</span><span class="dossier-v">${p.id || 'N/A'}</span></div>
       `);
     }
+    bringTrackLayersToTop();
     addLog(`SUBSEA CABLES LOADED: ${data.features.length}`);
   } catch {
     document.getElementById('cables-count').innerText = 'FEED STANDBY';
@@ -875,6 +930,7 @@ async function loadWebcams() {
       map.on('mouseenter', 'cams-layer', () => map.getCanvas().style.cursor = 'pointer');
       map.on('mouseleave', 'cams-layer', () => map.getCanvas().style.cursor = '');
     }
+    bringTrackLayersToTop();
   } catch (e) {
     if (e.name !== 'AbortError') document.getElementById('cam-count').innerText = 'CCTV FEED STANDBY';
   }
@@ -887,12 +943,18 @@ function renderFilteredAircraft() {
   const typeF = DOM.airType.value;
   const altF = DOM.airAlt.value;
   const q = DOM.airSearch.value.trim().toUpperCase();
-  const dtSec = Math.min((Date.now() - state.lastAirTs) / 1000, 15);
+  const nowTs = Date.now();
+  const dtSec = Math.min((nowTs - state.lastAirTs) / 1000, 15);
   const filtered = [];
   let milCount = 0;
 
   for (let i = 0; i < state.rawAircraft.length; i++) {
     const p = state.rawAircraft[i].properties;
+    const [lon, lat] = computeInterpolatedAirPos(p, dtSec);
+    if (state.selectedTrack && state.selectedTrack.kind === 'air' && state.selectedTrack.id === p.trackId) {
+      recordAircraftHistory(p.trackId, lon, lat, nowTs);
+    }
+
     if (typeF === 'civ' && p.mil === 1) continue;
     if (typeF === 'mil' && p.mil === 0) continue;
     if (typeF === 'emg' && p.squawk !== '7700' && p.squawk !== '7600' && p.squawk !== '7500') continue;
@@ -901,13 +963,6 @@ function renderFilteredAircraft() {
     if (altF === 'low' && p.altNum >= 10000) continue;
     if (q && !(p.callsign.includes(q) || p.type.includes(q) || p.reg.includes(q))) continue;
 
-    let lon = p.baseLon, lat = p.baseLat;
-    if (p.gsKnots > 25 && p.altNum > 0 && dtSec > 0) {
-      const distNm = p.gsKnots * (dtSec / 3600);
-      const rad = p.hdgNum * 0.0174532925;
-      lat += (distNm / 60) * Math.cos(rad);
-      lon += (distNm / (60 * Math.max(Math.cos(lat * 0.0174532925), 0.1))) * Math.sin(rad);
-    }
     if (p.mil === 1) milCount++;
     filtered.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: p });
   }
@@ -980,7 +1035,7 @@ async function loadAircraft(isManualMove = false) {
           .addTo(map);
 
         popup._onToggleTrail = () => {
-          toggleTrackForTarget('air', p.trackId, p.callsign, trackColor, [p.baseLon, p.baseLat], p.hdgNum, p.gsKnots);
+          toggleTrackForTarget('air', p.trackId, p.callsign, trackColor, coords, p.hdgNum, p.gsKnots);
         };
         attachPopupControls(popup, exp => formatAirDossierHtml(p, exp, isTrackedNow()));
       });
@@ -1039,6 +1094,7 @@ async function loadGdeltMap() {
       map.addLayer({ id: 'gdelt-layer', type: 'circle', source: 'gdelt', paint: { 'circle-radius': ['interpolate', ['linear'], ['coalesce', ['get', 'count'], 1], 1, 5, 20, 14], 'circle-color': '#d946ef', 'circle-opacity': 0.7, 'circle-stroke-width': 1.5, 'circle-stroke-color': '#00f0ff' } });
       bindPopup('gdelt-layer', p => `<div class="dossier-hdr">CONFLICT // ${p.name || 'SECTOR'}</div><div class="gdelt-links">${p.html || ''}</div>`);
     }
+    bringTrackLayersToTop();
   } catch { document.getElementById('gdelt-count').innerText = 'STANDBY'; }
 }
 
@@ -1090,6 +1146,7 @@ async function loadGpsJam() {
         <div class="dossier-row"><span class="dossier-k">DATE:</span><span class="dossier-v">${p.date}</span></div>
       `);
     }
+    bringTrackLayersToTop();
     addLog(`EW GPSJAM SYNCED: ${feats.length} HEX ZONES`);
   } catch {
     document.getElementById('gpsjam-count').innerText = 'RUN GITHUB ACTION';
@@ -1134,6 +1191,7 @@ async function loadFirmsThermal() {
         <div class="dossier-row"><span class="dossier-k">CYCLE:</span><span class="dossier-v">${p.dn === 'D' ? 'DAY' : (p.dn === 'N' ? 'NIGHT' : 'N/A')}</span></div>
       `);
     }
+    bringTrackLayersToTop();
     addLog(`FIRMS THERMAL SYNCED: ${feats.length} PTS`);
   } catch {
     document.getElementById('firms-count').innerText = 'STANDBY';
@@ -1161,6 +1219,7 @@ async function loadISS() {
       map.addLayer({ id: 'iss-layer', type: 'circle', source: 'iss-point', paint: { 'circle-radius': 7, 'circle-color': '#00ff66', 'circle-stroke-width': 2, 'circle-stroke-color': '#fff' } });
       bindPopup('iss-layer', p => `<div class="dossier-hdr">ORBITAL // ISS</div><div class="dossier-row"><span class="dossier-k">ALT:</span><span class="dossier-v" style="color:#00ff66;">${p.alt}</span></div><div class="dossier-row"><span class="dossier-k">VEL:</span><span class="dossier-v">${p.vel}</span></div><div class="dossier-row"><span class="dossier-k">STATUS:</span><span class="dossier-v">${p.vis}</span></div>`);
     }
+    bringTrackLayersToTop();
   } catch {}
 }
 
@@ -1175,6 +1234,7 @@ async function loadEarthquakes() {
       map.addLayer({ id: 'eq-layer', type: 'circle', source: 'earthquakes', paint: { 'circle-radius': ['interpolate', ['linear'], ['get', 'mag'], 2.5, 4, 7.0, 20], 'circle-color': ['interpolate', ['linear'], ['get', 'mag'], 2.5, '#ffb800', 5.0, '#ff2a4b'], 'circle-opacity': 0.65, 'circle-stroke-width': 1, 'circle-stroke-color': '#fff' } });
       bindPopup('eq-layer', p => `<div class="dossier-hdr">SEISMIC // USGS</div><div class="dossier-row"><span class="dossier-k">MAG:</span><span class="dossier-v" style="color:#ff2a4b;">M ${p.mag}</span></div><div class="dossier-row"><span class="dossier-k">LOC:</span><span class="dossier-v">${p.place}</span></div>`);
     }
+    bringTrackLayersToTop();
   } catch {}
 }
 
@@ -1194,6 +1254,7 @@ async function loadNasaEvents() {
       map.addLayer({ id: 'nasa-layer', type: 'circle', source: 'nasa', paint: { 'circle-radius': 6, 'circle-color': '#ff2a4b', 'circle-opacity': 0.85, 'circle-stroke-width': 2, 'circle-stroke-color': '#ffb800' } });
       bindPopup('nasa-layer', p => `<div class="dossier-hdr">NASA // ${p.cat.toUpperCase()}</div><div>${p.title}</div><div class="dossier-row" style="margin-top:4px;"><span class="dossier-k">DATE:</span><span class="dossier-v">${p.date}</span></div>`);
     }
+    bringTrackLayersToTop();
   } catch {}
 }
 
@@ -1259,7 +1320,7 @@ map.on('load', async () => {
   ]);
 
   ensureTrackLayers();
-  addLog('AEGIS v3.6 EXPANDABLE DOSSIER + TRAILS READY');
+  addLog('AEGIS v3.6.1 FULL TRAILS + PROJECTIONS READY');
   initMaritimeAIS();
   loadSubseaCables();
   loadWeatherRadar();
