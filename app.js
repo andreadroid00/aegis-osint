@@ -145,7 +145,6 @@ const state = {
   moveTimer: null,
   shipCountTimer: null,
   searchTimer: null,
-  airLoading: false,
   isMoving: false,
   satEnabled: false,
   terrainEnabled: false,
@@ -583,7 +582,7 @@ async function runWhatIfSimulation(lon, lat) {
   addLog(`WHAT-IF @ ${lat.toFixed(2)}, ${lon.toFixed(2)} -> CABLES:${impactedCables.length} SHIPS:${shipsCount} AIR:${airCount}`, 'warn');
 
   try {
-    const res = await fetch('/api/intel-ai', {
+    const res = await fetch('./api/intel-ai', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -691,7 +690,7 @@ async function fetchAircraftTrace(hex, trackId) {
   state.fetchedTraces.add(cleanHex);
 
   try {
-    const res = await fetch(`/api/airspace?hex=${encodeURIComponent(cleanHex)}`);
+    const res = await fetch(`./api/airspace?hex=${encodeURIComponent(cleanHex)}`);
     if (!res.ok) return;
     const data = await res.json();
     const trail = Array.isArray(data.trail) ? data.trail : [];
@@ -1352,8 +1351,9 @@ function toggleRadioAudio() {
     if (status) status.innerText = `LIVE · ${sel.options[sel.selectedIndex].text}`;
     addLog(`COMMS TUNED -> ${sel.options[sel.selectedIndex].text}`);
   }).catch(() => {
-    if (status) status.innerText = 'STREAM BLOCKED OR OFFLINE';
-    addLog('ATC AUDIO STREAM UNAVAILABLE', 'warn');
+    const code = audio.error?.code || 'ERR';
+    if (status) status.innerText = `STREAM UNAVAILABLE (${code})`;
+    addLog(`COMMS STREAM ERROR (${code})`, 'warn');
   });
 }
 
@@ -1471,7 +1471,7 @@ async function openShipDossierFromFeature(f) {
 
   if (mmsi && mmsi !== 'N/A') {
     try {
-      const raw = await (await fetch(`/api/ships?mmsi=${encodeURIComponent(mmsi)}`)).json();
+      const raw = await (await fetch(`./api/ships?mmsi=${encodeURIComponent(mmsi)}`)).json();
       if (!raw || raw.error) return;
       const d = raw.properties || raw.vessel || raw;
       const name = (d.name || baseName).trim();
@@ -1685,7 +1685,7 @@ async function loadWeatherRadar() {
 
 async function loadSubseaCables() {
   try {
-    const res = await fetch('/api/cables');
+    const res = await fetch('./api/cables');
     if (!res.ok) throw new Error('Proxy');
     const data = await res.json();
     if (!data.features || !data.features.length) throw new Error('Empty');
@@ -1770,7 +1770,7 @@ async function loadWebcams() {
   const radius = map.getZoom() > 8 ? 60 : (map.getZoom() > 6 ? 150 : 250);
 
   try {
-    const res = await fetch(`/api/cam?lat=${c.lat.toFixed(3)}&lon=${c.lng.toFixed(3)}&radius=${radius}`, { signal: state.camAbort.signal });
+    const res = await fetch(`./api/cam?lat=${c.lat.toFixed(3)}&lon=${c.lng.toFixed(3)}&radius=${radius}`, { signal: state.camAbort.signal });
     const json = await res.json();
     if (json.error === 'MISSING_KEY') {
       document.getElementById('cam-count').innerText = 'AGGIUNGI WINDY_API_KEY SU VERCEL';
@@ -1931,18 +1931,16 @@ function renderFilteredAircraft(force = false) {
 
 async function loadAircraft(isManualMove = false) {
   if (!DOM.toggleAir.checked) return;
-  if (state.airLoading && !isManualMove) return;
 
   if (isManualMove && state.airAbort) state.airAbort.abort();
 
   const ctrl = new AbortController();
   state.airAbort = ctrl;
-  state.airLoading = true;
 
   const c = map.getCenter();
   try {
     const res = await fetch(
-      `/api/airspace?lat=${c.lat.toFixed(2)}&lon=${c.lng.toFixed(2)}&zoom=${map.getZoom().toFixed(2)}`,
+      `./api/airspace?lat=${c.lat.toFixed(2)}&lon=${c.lng.toFixed(2)}&zoom=${map.getZoom().toFixed(2)}`,
       { signal: ctrl.signal }
     );
     if (!res.ok) throw new Error('Proxy');
@@ -1999,8 +1997,6 @@ async function loadAircraft(isManualMove = false) {
     renderFilteredAircraft(true);
   } catch (e) {
     if (e.name !== 'AbortError' && state.rawAircraft.length === 0) DOM.airCount.innerText = 'RETRYING RADAR...';
-  } finally {
-    if (state.airAbort === ctrl) state.airLoading = false;
   }
 }
 
@@ -2287,7 +2283,7 @@ async function generateAiRecap(manual = true) {
       ...state.allNews.slice(0, 10)
     ].slice(0, 28);
 
-    const res = await fetch('/api/intel-ai', {
+    const res = await fetch('./api/intel-ai', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode: 'recap', items: contextItems })
@@ -2322,7 +2318,7 @@ async function runInfoWarAnalysis() {
   if (ageEl) ageEl.innerText = 'INFO-WAR';
 
   try {
-    const res = await fetch('/api/intel-ai', {
+    const res = await fetch('./api/intel-ai', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode: 'infowar', items: state.allNews.slice(0, 28) })
@@ -2349,7 +2345,7 @@ async function askAiIntel() {
   out.innerHTML = `<span style="color:var(--cyan);">ANALISI DOMANDA: "${question}"...</span>`;
 
   try {
-    const res = await fetch('/api/intel-ai', {
+    const res = await fetch('./api/intel-ai', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode: 'ask', question, items: state.allNews.slice(0, 28) })
@@ -2378,7 +2374,7 @@ loadSavedAiRecap();
 // --- ORBITAL RECON CONSTELLATION + TRAIETTORIE ORBITALI ---
 async function loadSatelliteTles() {
   try {
-    const res = await fetch('/api/satellites');
+    const res = await fetch('./api/satellites');
     const data = res.ok ? await res.json() : null;
     if (Array.isArray(data?.satellites) && data.satellites.length > 0) {
       state.satTles = data.satellites;
@@ -2569,7 +2565,7 @@ function updateOrbitalConstellation() {
 
 async function loadGdeltMap() {
   try {
-    const data = await (await fetch('/api/conflicts')).json();
+    const data = await (await fetch('./api/conflicts')).json();
     document.getElementById('gdelt-count').innerText = `${(data.features || []).length} HOTSPOTS`;
     if (map.getSource('gdelt')) map.getSource('gdelt').setData(data);
     else {
@@ -2583,7 +2579,7 @@ async function loadGdeltMap() {
 
 async function loadGpsJam() {
   try {
-    const res = await fetch('/data/gpsjam.geojson');
+    const res = await fetch('./data/gpsjam.geojson');
     if (!res.ok) throw new Error('Not ready');
     const data = await res.json();
     const feats = data.features || [];
@@ -2630,7 +2626,7 @@ async function loadGpsJam() {
 
 async function loadFirmsThermal() {
   try {
-    const res = await fetch('/data/firms.geojson');
+    const res = await fetch('./data/firms.geojson');
     if (!res.ok) throw new Error('Not ready');
     const data = await res.json();
     const feats = data.features || [];
