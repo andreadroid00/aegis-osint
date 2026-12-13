@@ -1,72 +1,75 @@
-export const config = { runtime: 'edge' };
+export default async function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Cache-Control', 's-maxage=4, stale-while-revalidate=10');
 
-async function fetchSector(lat, lon, dist) {
-  const endpoints = [
-    `https://api.airplanes.live/v2/point/${lat}/${lon}/${dist}`,
-    `https://api.adsb.lol/v2/point/${lat}/${lon}/${dist}`,
-    `https://api.adsb.fi/v2/point/${lat}/${lon}/${dist}`
+  const lat = Number(req.query.lat ?? 38.5);
+  const lon = Number(req.query.lon ?? 14.5);
+  const zoom = Number(req.query.zoom ?? 6.0);
+  const hex = String(req.query.hex || req.query.icao || '').trim().toLowerCase();
+
+  const radiusNm = zoom <= 4.5 ? 250 : zoom <= 6.5 ? 180 : 120;
+
+  // Se richiesto un singolo ICAO/HEX, prova a recuperare anche la traccia storica
+  if (hex) {
+    const traceEndpoints = [
+      `https://api.airplanes.live/v2/trace/${encodeURIComponent(hex)}`,
+      `https://api.adsb.lol/v2/trace/${encodeURIComponent(hex)}`
+    ];
+
+    for (const url of traceEndpoints) {
+      try {
+        const r = await fetch(url, {
+          headers: { 'User-Agent': 'AEGIS-OSINT/3.6' },
+          signal: AbortSignal.timeout(6000)
+        });
+        if (!r.ok) continue;
+        const data = await r.json();
+        const rawPts = Array.isArray(data.trace) ? data.trace : [];
+        const trail = rawPts
+          .map(pt => {
+            if (Array.isArray(pt) && pt.length >= 3) {
+              const pLat = Number(pt[1]);
+              const pLon = Number(pt[2]);
+              return Number.isFinite(pLat) && Number.isFinite(pLon) ? [pLon, pLat] : null;
+            }
+            if (pt && typeof pt === 'object') {
+              const pLat = Number(pt.lat);
+              const pLon = Number(pt.lon);
+              return Number.isFinite(pLat) && Number.isFinite(pLon) ? [pLon, pLat] : null;
+            }
+            return null;
+          })
+          .filter(Boolean);
+
+        return res.status(200).json({ hex, trail });
+      } catch {
+        // Prova endpoint successivo
+      }
+    }
+
+    return res.status(200).json({ hex, trail: [] });
+  }
+
+  // Radar del settore
+  const radarEndpoints = [
+    `https://api.airplanes.live/v2/point/${lat.toFixed(3)}/${lon.toFixed(3)}/${radiusNm}`,
+    `https://api.adsb.lol/v2/point/${lat.toFixed(3)}/${lon.toFixed(3)}/${radiusNm}`
   ];
 
-  const fetchOne = async (url) => {
-    const res = await fetch(url, { headers: { 'User-Agent': 'AEGIS-OSINT/2.6' } });
-    if (!res.ok) throw new Error('Fail');
-    const data = await res.json();
-    return data.ac || data.aircraft || [];
-  };
-
-  try {
-    return await Promise.any(endpoints.map(fetchOne));
-  } catch {
-    return [];
-  }
-}
-
-export default async function handler(req) {
-  const { searchParams } = new URL(req.url);
-  const lat = parseFloat(searchParams.get('lat') || '38.5');
-  const lon = parseFloat(searchParams.get('lon') || '14.5');
-  const zoom = parseFloat(searchParams.get('zoom') || '5.2');
-
-  try {
-    let allAc = [];
-
-    if (zoom <= 5.5) {
-      // Modalità Wide: 4 settori paralleli da 250nm attorno al centro
-      const dLat = 3.2;
-      const dLon = 4.2;
-      const points = [
-        [lat + dLat, lon - dLon],
-        [lat + dLat, lon + dLon],
-        [lat - dLat, lon - dLon],
-        [lat - dLat, lon + dLon]
-      ];
-      const results = await Promise.all(
-        points.map(([pLat, pLon]) => fetchSector(pLat.toFixed(2), pLon.toFixed(2), 250))
-      );
-      allAc = results.flat();
-    } else {
-      // Modalità Zoom: raggio dinamico veloce
-      const dist = zoom >= 7.5 ? 110 : 250;
-      allAc = await fetchSector(lat.toFixed(2), lon.toFixed(2), dist);
+  for (const url of radarEndpoints) {
+    try {
+      const r = await fetch(url, {
+        headers: { 'User-Agent': 'AEGIS-OSINT/3.6' },
+        signal: AbortSignal.timeout(7000)
+      });
+      if (!r.ok) continue;
+      const data = await r.json();
+      const ac = Array.isArray(data.ac) ? data.ac : [];
+      return res.status(200).json({ ac });
+    } catch {
+      // Prova endpoint successivo
     }
-
-    // Deduplica per codice hex univoco dell'aereo
-    const uniqueMap = new Map();
-    for (const a of allAc) {
-      if (a && a.hex && a.lat && a.lon) uniqueMap.set(a.hex, a);
-    }
-
-    return new Response(JSON.stringify({ ac: Array.from(uniqueMap.values()) }), {
-      status: 200,
-      headers: {
-        'Content-Type': 'application/json',
-        'Cache-Control': 's-maxage=2, stale-while-revalidate=4'
-      }
-    });
-  } catch {
-    return new Response(JSON.stringify({ ac: [], error: 'Feed busy' }), {
-      status: 502,
-      headers: { 'Content-Type': 'application/json' }
-    });
   }
+
+  return res.status(200).json({ ac: [] });
 }
