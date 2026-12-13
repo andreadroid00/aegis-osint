@@ -232,28 +232,22 @@ const map = new maplibregl.Map({
 map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
 
 function applySpaceSky() {
+  const isLight = (document.documentElement.getAttribute('data-theme') || 'dark') === 'light';
   try {
     if (typeof map.setSky === 'function') {
-      const isLight = (document.documentElement.getAttribute('data-theme') || 'dark') === 'light';
       map.setSky(
         isLight
-          ? {
-              'sky-color': '#cbd5e1',
-              'horizon-color': '#e2e8f0',
-              'fog-color': '#cbd5e1',
-              'sky-horizon-blend': 0.5,
-              'horizon-fog-blend': 0.5,
-              'atmosphere-blend': 0.6
-            }
-          : {
-              'sky-color': '#02050b',
-              'horizon-color': '#0b1d36',
-              'fog-color': '#02050b',
-              'sky-horizon-blend': 0.35,
-              'horizon-fog-blend': 0.4,
-              'star-intensity': 0.85,
-              'atmosphere-blend': 0.8
-            }
+          ? { 'sky-color': '#cbd5e1', 'horizon-color': '#e2e8f0', 'atmosphere-blend': 0.5 }
+          : { 'sky-color': '#02050b', 'horizon-color': '#09192f', 'star-intensity': 0.9, 'atmosphere-blend': 0.8 }
+      );
+    }
+  } catch {}
+  try {
+    if (typeof map.setFog === 'function') {
+      map.setFog(
+        isLight
+          ? { color: '#e2e8f0', 'high-color': '#cbd5e1', 'space-color': '#cbd5e1', 'horizon-blend': 0.1 }
+          : { color: '#09192f', 'high-color': '#02050b', 'space-color': '#02050b', 'star-intensity': 0.9, 'horizon-blend': 0.12 }
       );
     }
   } catch {}
@@ -1060,7 +1054,7 @@ function syncThemeButton() {
     btn.classList.toggle('active', current === 'light');
   }
   const metaTheme = document.querySelector('meta[name="theme-color"]');
-  if (metaTheme) metaTheme.setAttribute('content', current === 'dark' ? '#02050a' : '#dde7f2');
+  if (metaTheme) metaTheme.setAttribute('content', current === 'dark' ? '#02050b' : '#dde7f2');
 }
 
 function toggleTheme() {
