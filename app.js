@@ -24,13 +24,19 @@ const NEWS_CHANNELS = {
   ]
 };
 
+const MIL_CALLSIGN_PREFIXES = [
+  'NATO', 'RCH', 'CNV', 'IAM', 'MM', 'BAF', 'GAF', 'FAF', 'RAF',
+  'USAF', 'NAVY', 'ARMY', 'PAT', 'RRR', 'ASY', 'FNY', 'HKY', 'PLF',
+  'SHF', 'TUAF', 'FORTE', 'HOMER', 'JAKE', 'LAGR', 'NCHO', 'QID'
+];
+
 const state = {
   channel: 'world', issCoords: null, issTrail: [],
   rawAircraft: [], lastAirTs: Date.now(),
   airHistory: new Map(),
   fetchedTraces: new Set(),
   selectedTrack: null,
-  lockedTarget: null, // { kind: 'air' | 'ship', id: string, label: string, coords: [lon, lat] }
+  lockedTarget: null,
   activePopup: null,
   expandedDossier: false,
   anomaliesOnly: false,
@@ -105,6 +111,20 @@ const map = new maplibregl.Map({
   maxTileCacheSize: 120
 });
 map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
+
+// --- RICONOSCIMENTO MILITARE / ANOMALIE AIRCRAFT ---
+function detectMilitaryAircraft(a, callsignUpper) {
+  if (a.dbFlags && (Number(a.dbFlags) & 1)) return true;
+  if (a.mil === true || Number(a.mil) === 1) return true;
+  if (typeof a.desc === 'string' && /(military|air force|navy|army|defense|defence|fighter|tanker|recon)/i.test(a.desc)) {
+    return true;
+  }
+  return MIL_CALLSIGN_PREFIXES.some(pfx => callsignUpper.startsWith(pfx));
+}
+
+function isEmergencySquawk(squawk) {
+  return squawk === '7700' || squawk === '7600' || squawk === '7500';
+}
 
 // --- 1. TERMINATORE GIORNO / NOTTE ---
 function buildTerminatorGeoJSON(date = new Date()) {
@@ -203,20 +223,17 @@ function toggleDayNight() {
 function applyAnomaliesLayerFilters() {
   const on = state.anomaliesOnly;
 
-  // GPSJam: in modalità anomalie mostra solo interferenza HIGH
   if (map.getLayer('gpsjam-fill') && map.getLayer('gpsjam-outline')) {
     const f = on ? ['==', ['get', 'level'], 'high'] : null;
     map.setFilter('gpsjam-fill', f);
     map.setFilter('gpsjam-outline', f);
   }
 
-  // FIRMS Thermal: in modalità anomalie mostra solo intensità HIGH o EXTREME
   if (map.getLayer('firms-layer')) {
     const f = on ? ['in', ['get', 'sev'], ['literal', ['high', 'extreme']]] : null;
     map.setFilter('firms-layer', f);
   }
 
-  // Terremoti USGS: in modalità anomalie mostra solo M >= 4.0
   if (map.getLayer('eq-layer')) {
     const f = on ? ['>=', ['to-number', ['coalesce', ['get', 'mag'], 0]], 4.0] : null;
     map.setFilter('eq-layer', f);
@@ -228,7 +245,7 @@ function toggleAnomaliesMode() {
   DOM.btnAnomalies.classList.toggle('active', state.anomaliesOnly);
   applyShipFilters();
   applyAnomaliesLayerFilters();
-  renderFilteredAircraft();
+  renderFilteredAircraft(true);
   addLog(state.anomaliesOnly ? 'ANOMALIES ONLY MODE: ACTIVE (MIL / EMG / HIGH EW)' : 'ANOMALIES ONLY MODE: OFF', state.anomaliesOnly ? 'warn' : 'info');
 }
 
@@ -241,7 +258,7 @@ function toggleLockTarget(kind, id, label, coords) {
   }
   state.lockedTarget = { kind, id, label, coords };
   if (Array.isArray(coords) && coords.length === 2) {
-    map.easeTo({ center: coords, duration: 400 });
+    map.easeTo({ center: coords, duration: 350 });
   }
   addLog(`CAMERA LOCKED -> ${label}`, 'warn');
   return true;
@@ -268,11 +285,12 @@ function projectPoint(lon, lat, bearingDeg, distanceNm) {
 }
 
 function computeInterpolatedAirPos(p, dtSec) {
-  let lon = p.baseLon;
-  let lat = p.baseLat;
-  if (p.gsKnots > 20 && p.altNum > 0 && dtSec > 0) {
-    const distNm = p.gsKnots * (dtSec / 3600);
-    const rad = p.hdgNum * 0.0174532925;
+  let lon = Number(p.baseLon);
+  let lat = Number(p.baseLat);
+  const clampedDt = Math.min(Math.max(dtSec, 0), 8);
+  if (p.gsKnots > 20 && p.altNum > 0 && clampedDt > 0) {
+    const distNm = p.gsKnots * (clampedDt / 3600);
+    const rad = (Number(p.hdgNum) || 0) * 0.0174532925;
     lat += (distNm / 60) * Math.cos(rad);
     lon += (distNm / (60 * Math.max(Math.cos(lat * 0.0174532925), 0.1))) * Math.sin(rad);
   }
@@ -400,7 +418,7 @@ function renderTacticalTrack() {
   let liveSpeedKn = sel.speedKn;
 
   if (sel.kind === 'air') {
-    const dtSec = Math.min((Date.now() - state.lastAirTs) / 1000, 15);
+    const dtSec = Math.min((Date.now() - state.lastAirTs) / 1000, 8);
     const match = state.rawAircraft.find(a => a.properties.trackId === sel.id);
     if (match) {
       const [iLon, iLat] = computeInterpolatedAirPos(match.properties, dtSec);
@@ -503,7 +521,7 @@ function formatAirDossierHtml(p, expanded, isTracked, isLocked) {
       <div class="dossier-row"><span class="dossier-k">ALT (METRI):</span><span class="dossier-v">${meters}</span></div>
       <div class="dossier-row"><span class="dossier-k">SPEED (KN / MACH):</span><span class="dossier-v">${knots} / ${mach}</span></div>
       <div class="dossier-row"><span class="dossier-k">ICAO HEX:</span><span class="dossier-v">${p.hex || 'N/A'}</span></div>
-      <div class="dossier-row"><span class="dossier-k">COORDS:</span><span class="dossier-v">${p.baseLat.toFixed(4)}°, ${p.baseLon.toFixed(4)}°</span></div>
+      <div class="dossier-row"><span class="dossier-k">COORDS:</span><span class="dossier-v">${Number(p.baseLat).toFixed(4)}°, ${Number(p.baseLon).toFixed(4)}°</span></div>
       <div class="dossier-row"><span class="dossier-k">TRAIL PTS:</span><span class="dossier-v">${(state.airHistory.get(p.trackId) || []).length}</span></div>
       ${emgAlert}
       <div class="gdelt-links"><a href="https://globe.adsbexchange.com/?icao=${encodeURIComponent(p.hex || '')}" target="_blank" rel="noopener">ADSBX TELEMETRY ↗</a></div>
@@ -752,9 +770,8 @@ function closeSearchResults() {
 
 function findMatchingTargets(queryUpper) {
   const matches = [];
-  const dtSec = Math.min((Date.now() - state.lastAirTs) / 1000, 15);
+  const dtSec = Math.min((Date.now() - state.lastAirTs) / 1000, 8);
 
-  // Cerca tra tutti gli aerei caricati
   for (let i = 0; i < state.rawAircraft.length; i++) {
     const p = state.rawAircraft[i].properties;
     if (
@@ -778,7 +795,6 @@ function findMatchingTargets(queryUpper) {
     }
   }
 
-  // Cerca tra le navi AIS renderizzate nel settore
   if (map.getLayer('ships-layer')) {
     try {
       const shipFeats = map.queryRenderedFeatures({ layers: ['ships-layer'] });
@@ -1170,7 +1186,7 @@ function scheduleShipCount() {
 }
 
 function updateShipCount() {
-  if (state.isMoving || !map.getLayer('ships-layer') || !DOM.toggleShips.checked) return;
+  if (!map.getLayer('ships-layer') || !DOM.toggleShips.checked) return;
   try {
     const feats = map.queryRenderedFeatures({ layers: ['ships-layer'] });
     const seen = new Set();
@@ -1186,13 +1202,15 @@ function updateShipCount() {
     }
     DOM.shipsCount.innerText = `${seen.size} NAVI IN VISTA${mil ? ` (${mil} MIL/SAR)` : ''}`;
 
-    // Se la camera è agganciata a una nave, aggiorna il centro se il tile ha aggiornato le coordinate
     if (state.lockedTarget && state.lockedTarget.kind === 'ship') {
       const lockedFeat = feats.find(f => String(f.properties.mmsi || f.id) === state.lockedTarget.id);
       if (lockedFeat) {
         const nextCoords = lockedFeat.geometry.coordinates.slice();
         state.lockedTarget.coords = nextCoords;
-        map.easeTo({ center: nextCoords, duration: 500 });
+        const cur = map.getCenter();
+        if (Math.hypot(cur.lng - nextCoords[0], cur.lat - nextCoords[1]) > 0.0005) {
+          map.easeTo({ center: nextCoords, duration: 400 });
+        }
         if (state.activePopup) {
           state.activePopup.setLngLat(nextCoords);
         }
@@ -1426,34 +1444,62 @@ async function loadWebcams() {
 }
 
 // --- AIRSPACE ---
-function renderFilteredAircraft() {
-  if (state.isMoving || !map.getSource('aircraft') || !DOM.toggleAir.checked) return;
+function ensureAircraftLayer() {
+  if (!map.getSource('aircraft')) {
+    map.addSource('aircraft', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  }
+  if (!map.getLayer('air-layer')) {
+    map.addLayer({
+      id: 'air-layer', type: 'symbol', source: 'aircraft',
+      layout: {
+        'visibility': DOM.toggleAir.checked ? 'visible' : 'none',
+        'icon-image': ['case', ['==', ['get', 'mil'], 1], 'plane-mil', 'plane-civ'],
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.42, 6, 0.58, 10, 0.85],
+        'icon-rotate': ['get', 'hdgNum'], 'icon-rotation-alignment': 'map',
+        'icon-allow-overlap': true, 'icon-ignore-placement': true
+      }
+    });
+
+    map.on('click', 'air-layer', e => {
+      const p = e.features[0].properties;
+      const coords = e.features[0].geometry.coordinates.slice();
+      openAirDossierPopup(p, coords);
+    });
+
+    map.on('mouseenter', 'air-layer', () => map.getCanvas().style.cursor = 'pointer');
+    map.on('mouseleave', 'air-layer', () => map.getCanvas().style.cursor = '');
+  }
+}
+
+function renderFilteredAircraft(force = false) {
+  if (!DOM.toggleAir.checked) return;
+  if (state.isMoving && !force && !state.lockedTarget) return;
+  ensureAircraftLayer();
 
   const typeF = DOM.airType.value;
   const altF = DOM.airAlt.value;
   const q = DOM.airSearch.value.trim().toUpperCase();
   const nowTs = Date.now();
-  const dtSec = Math.min((nowTs - state.lastAirTs) / 1000, 15);
+  const dtSec = Math.min((nowTs - state.lastAirTs) / 1000, 8);
   const filtered = [];
   let milCount = 0;
+  let lockedCoords = null;
 
   for (let i = 0; i < state.rawAircraft.length; i++) {
     const p = state.rawAircraft[i].properties;
     const [lon, lat] = computeInterpolatedAirPos(p, dtSec);
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue;
+
     if (state.selectedTrack && state.selectedTrack.kind === 'air' && state.selectedTrack.id === p.trackId) {
       recordAircraftHistory(p.trackId, lon, lat, nowTs);
     }
 
-    // Aggancio camera live sull'aereo selezionato
     if (state.lockedTarget && state.lockedTarget.kind === 'air' && state.lockedTarget.id === p.trackId) {
-      state.lockedTarget.coords = [lon, lat];
-      map.jumpTo({ center: [lon, lat] });
-      if (state.activePopup) {
-        state.activePopup.setLngLat([lon, lat]);
-      }
+      lockedCoords = [lon, lat];
+      state.lockedTarget.coords = lockedCoords;
     }
 
-    const isEmg = p.squawk === '7700' || p.squawk === '7600' || p.squawk === '7500';
+    const isEmg = isEmergencySquawk(p.squawk);
     if (state.anomaliesOnly && !(p.mil === 1 || isEmg)) continue;
 
     if (typeF === 'civ' && p.mil === 1) continue;
@@ -1462,7 +1508,7 @@ function renderFilteredAircraft() {
     if (altF === 'high' && p.altNum <= 30000) continue;
     if (altF === 'mid' && (p.altNum < 10000 || p.altNum > 30000)) continue;
     if (altF === 'low' && p.altNum >= 10000) continue;
-    if (q && !(p.callsign.includes(q) || p.type.includes(q) || p.reg.includes(q))) continue;
+    if (q && !(p.callsign.includes(q) || p.type.includes(q) || p.reg.includes(q) || p.hex.includes(q))) continue;
 
     if (p.mil === 1) milCount++;
     filtered.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: p });
@@ -1471,71 +1517,83 @@ function renderFilteredAircraft() {
   map.getSource('aircraft').setData({ type: 'FeatureCollection', features: filtered });
   DOM.airCount.innerText = `${filtered.length} VOLI (${milCount} MIL)${state.anomaliesOnly ? ' [ANOM]' : ''}`;
   renderTacticalTrack();
+
+  // Muovi la camera sul bersaglio agganciato una sola volta fuori dal ciclo
+  if (lockedCoords && !state.isMoving) {
+    const cur = map.getCenter();
+    if (Math.hypot(cur.lng - lockedCoords[0], cur.lat - lockedCoords[1]) > 0.0005) {
+      map.jumpTo({ center: lockedCoords });
+    }
+    if (state.activePopup) {
+      state.activePopup.setLngLat(lockedCoords);
+    }
+  }
 }
 
 async function loadAircraft(isManualMove = false) {
   if (!DOM.toggleAir.checked) return;
   if (state.airLoading && !isManualMove) return;
-  if (state.airAbort) state.airAbort.abort();
-  state.airAbort = new AbortController();
+
+  const ctrl = new AbortController();
+  state.airAbort = ctrl;
   state.airLoading = true;
 
   const c = map.getCenter();
   try {
-    const res = await fetch(`/api/airspace?lat=${c.lat.toFixed(2)}&lon=${c.lng.toFixed(2)}&zoom=${map.getZoom().toFixed(2)}`, { signal: state.airAbort.signal });
+    const res = await fetch(
+      `/api/airspace?lat=${c.lat.toFixed(2)}&lon=${c.lng.toFixed(2)}&zoom=${map.getZoom().toFixed(2)}`,
+      { signal: ctrl.signal }
+    );
     if (!res.ok) throw new Error('Proxy');
     const json = await res.json();
 
     const nowTs = Date.now();
     state.lastAirTs = nowTs;
-    state.rawAircraft = (json.ac || []).filter(a => a.lat && a.lon).map(a => {
-      const isMil = Boolean(a.dbFlags && (a.dbFlags & 1));
-      const altNum = a.alt_baro === 'ground' ? 0 : (Number(a.alt_baro) || 0);
-      const callsign = (a.flight || a.r || a.hex || 'N/A').trim().toUpperCase();
-      const hex = (a.hex || '').trim().toUpperCase();
-      const trackId = hex || `${callsign}_${a.r || ''}`;
-      recordAircraftHistory(trackId, a.lon, a.lat, nowTs);
-      return {
-        properties: {
-          trackId,
-          hex,
-          baseLat: a.lat, baseLon: a.lon, gsKnots: Number(a.gs) || 0,
-          callsign,
-          type: (a.t || 'N/A').toUpperCase(), reg: (a.r || 'N/A').toUpperCase(),
-          squawk: String(a.squawk || ''), altNum,
-          alt: a.alt_baro === 'ground' ? 'GND' : (a.alt_baro ? `${a.alt_baro} ft` : 'N/A'),
-          vel: a.gs ? `${Math.round(a.gs * 1.852)} km/h` : '0 km/h',
-          hdgNum: Number(a.track) || 0, hdg: a.track ? `${Math.round(a.track)}°` : 'N/A',
-          mil: isMil ? 1 : 0
-        }
-      };
-    });
-
-    if (!map.getSource('aircraft')) {
-      map.addSource('aircraft', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      map.addLayer({
-        id: 'air-layer', type: 'symbol', source: 'aircraft',
-        layout: {
-          'icon-image': ['case', ['==', ['get', 'mil'], 1], 'plane-mil', 'plane-civ'],
-          'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.42, 6, 0.58, 10, 0.85],
-          'icon-rotate': ['get', 'hdgNum'], 'icon-rotation-alignment': 'map',
-          'icon-allow-overlap': true, 'icon-ignore-placement': true
-        }
+    const parsed = (json.ac || [])
+      .filter(a => Number.isFinite(Number(a.lat)) && Number.isFinite(Number(a.lon)))
+      .map(a => {
+        const lat = Number(a.lat);
+        const lon = Number(a.lon);
+        const callsign = (a.flight || a.r || a.hex || 'N/A').trim().toUpperCase();
+        const hex = (a.hex || '').trim().toUpperCase();
+        const isMil = detectMilitaryAircraft(a, callsign);
+        const altNum = a.alt_baro === 'ground' ? 0 : (Number(a.alt_baro) || 0);
+        const trackId = hex || `${callsign}_${a.r || ''}`;
+        recordAircraftHistory(trackId, lon, lat, nowTs);
+        return {
+          properties: {
+            trackId,
+            hex,
+            baseLat: lat,
+            baseLon: lon,
+            gsKnots: Number(a.gs) || 0,
+            callsign,
+            type: (a.t || 'N/A').toUpperCase(),
+            reg: (a.r || 'N/A').toUpperCase(),
+            squawk: String(a.squawk || ''),
+            altNum,
+            alt: a.alt_baro === 'ground' ? 'GND' : (a.alt_baro ? `${a.alt_baro} ft` : 'N/A'),
+            vel: a.gs ? `${Math.round(Number(a.gs) * 1.852)} km/h` : '0 km/h',
+            hdgNum: Number(a.track) || 0,
+            hdg: Number.isFinite(Number(a.track)) ? `${Math.round(Number(a.track))}°` : 'N/A',
+            mil: isMil ? 1 : 0
+          }
+        };
       });
 
-      map.on('click', 'air-layer', e => {
-        const p = e.features[0].properties;
-        const coords = e.features[0].geometry.coordinates.slice();
-        openAirDossierPopup(p, coords);
-      });
-
-      map.on('mouseenter', 'air-layer', () => map.getCanvas().style.cursor = 'pointer');
-      map.on('mouseleave', 'air-layer', () => map.getCanvas().style.cursor = '');
+    if (parsed.length > 0 || state.rawAircraft.length === 0) {
+      state.rawAircraft = parsed;
     }
-    renderFilteredAircraft();
+
+    ensureAircraftLayer();
+    renderFilteredAircraft(true);
   } catch (e) {
-    if (e.name !== 'AbortError' && state.rawAircraft.length === 0) DOM.airCount.innerText = 'RETRYING RADAR...';
-  } finally { state.airLoading = false; }
+    if (e.name !== 'AbortError' && state.rawAircraft.length === 0) {
+      DOM.airCount.innerText = 'RETRYING RADAR...';
+    }
+  } finally {
+    if (state.airAbort === ctrl) state.airLoading = false;
+  }
 }
 
 // --- VERIFIED NEWS ---
@@ -1751,8 +1809,8 @@ async function loadNasaEvents() {
 }
 
 // --- EVENTI MOVIMENTO E FILTRI ---
-[DOM.airType, DOM.airAlt].forEach(el => el.addEventListener('change', renderFilteredAircraft));
-DOM.airSearch.addEventListener('input', renderFilteredAircraft);
+[DOM.airType, DOM.airAlt].forEach(el => el.addEventListener('change', () => renderFilteredAircraft(true)));
+DOM.airSearch.addEventListener('input', () => renderFilteredAircraft(true));
 
 ['filter-ship-type', 'filter-ship-status'].forEach(id => document.getElementById(id).addEventListener('change', applyShipFilters));
 document.getElementById('filter-ship-search').addEventListener('input', applyShipFilters);
@@ -1765,11 +1823,12 @@ map.on('movestart', () => {
 map.on('moveend', () => {
   state.isMoving = false;
   clearTimeout(state.moveTimer);
+  renderFilteredAircraft(true);
   state.moveTimer = setTimeout(() => {
     loadAircraft(true);
     loadWebcams();
     scheduleShipCount();
-  }, 450);
+  }, 400);
 });
 
 const toggleLayer = (id, layers, cb) => document.getElementById(id).addEventListener('change', e => {
@@ -1782,7 +1841,7 @@ toggleLayer('toggle-ships', ['ships-layer'], scheduleShipCount);
 toggleLayer('toggle-weather', ['weather-layer']);
 toggleLayer('toggle-cables', ['cables-layer']);
 toggleLayer('toggle-cams', ['cams-layer'], loadWebcams);
-toggleLayer('toggle-air', ['air-layer'], loadAircraft);
+toggleLayer('toggle-air', ['air-layer'], () => loadAircraft(true));
 toggleLayer('toggle-gdelt', ['gdelt-layer']);
 toggleLayer('toggle-gpsjam', ['gpsjam-fill', 'gpsjam-outline']);
 toggleLayer('toggle-firms', ['firms-layer']);
@@ -1812,7 +1871,8 @@ map.on('load', async () => {
   ]);
 
   ensureTrackLayers();
-  addLog('AEGIS v3.7 ANOMALIES + DAY/NIGHT + LOCK CAM READY');
+  ensureAircraftLayer();
+  addLog('AEGIS v3.7.1 AIRSPACE + ANOMALIES + LOCK CAM READY');
   initMaritimeAIS();
   loadSubseaCables();
   loadWeatherRadar();
@@ -1826,7 +1886,7 @@ map.on('load', async () => {
   loadEarthquakes();
   loadNasaEvents();
 
-  setInterval(renderFilteredAircraft, 1000);
+  setInterval(() => renderFilteredAircraft(false), 1000);
   setInterval(() => { if (!state.isMoving) loadAircraft(false); }, 6000);
   setInterval(() => {
     const src = map.getSource('vessels');
