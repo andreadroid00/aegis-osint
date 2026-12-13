@@ -123,12 +123,10 @@ function setRightExpanded(expand) {
   state.rightExpanded = expand;
 
   if (expand) {
-    // Assicura che il pannello destro sia visibile
     ip.classList.remove('hidden-right');
     bar.classList.remove('collapsed');
     if (iconRight) iconRight.innerText = '▼ HIDE';
 
-    // Ricorda lo stato della tendina sinistra e chiudila per fare spazio
     const sb = document.getElementById('sidebar');
     state.leftWasOpenBeforeExpand = !sb.classList.contains('hidden-left');
     setLeftPanelVisible(false);
@@ -203,7 +201,6 @@ const map = new maplibregl.Map({
 });
 map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
 
-// --- RICONOSCIMENTO MILITARE / ANOMALIE AIRCRAFT ---
 function detectMilitaryAircraft(a, callsignUpper) {
   if (a.dbFlags && (Number(a.dbFlags) & 1)) return true;
   if (a.mil === true || Number(a.mil) === 1) return true;
@@ -217,7 +214,6 @@ function isEmergencySquawk(squawk) {
   return squawk === '7700' || squawk === '7600' || squawk === '7500';
 }
 
-// --- 1. TERMINATORE GIORNO / NOTTE ---
 function buildTerminatorGeoJSON(date = new Date()) {
   const rad = Math.PI / 180;
   const deg = 180 / Math.PI;
@@ -310,7 +306,6 @@ function toggleDayNight() {
   addLog(state.terminatorEnabled ? 'DAY/NIGHT SOLAR TERMINATOR ON' : 'DAY/NIGHT SOLAR TERMINATOR OFF');
 }
 
-// --- 2. MODALITÀ SOLO ANOMALIE ---
 function applyAnomaliesLayerFilters() {
   const on = state.anomaliesOnly;
 
@@ -340,7 +335,6 @@ function toggleAnomaliesMode() {
   addLog(state.anomaliesOnly ? 'ANOMALIES ONLY MODE: ACTIVE (MIL / EMG / HIGH EW)' : 'ANOMALIES ONLY MODE: OFF', state.anomaliesOnly ? 'warn' : 'info');
 }
 
-// --- 3. AGGANCIO CAMERA (LOCK TARGET) ---
 function toggleLockTarget(kind, id, label, coords) {
   if (state.lockedTarget && state.lockedTarget.kind === kind && state.lockedTarget.id === id) {
     state.lockedTarget = null;
@@ -365,7 +359,6 @@ function releaseCameraLockOnDrag() {
 
 map.on('dragstart', releaseCameraLockOnDrag);
 
-// --- SCIE & PROIEZIONI ROTTA (AIR & SHIP) ---
 function projectPoint(lon, lat, bearingDeg, distanceNm) {
   const normBearing = (((Number(bearingDeg) || 0) % 360) + 360) % 360;
   const rad = normBearing * 0.0174532925;
@@ -593,7 +586,6 @@ function toggleTrackForTarget(kind, id, label, color, coords, hdg, speedKn, hex 
   return true;
 }
 
-// --- POPUP COMPATTO + ESPANSIONE AVANZATA + LOCK CAM ---
 function formatAirDossierHtml(p, expanded, isTracked, isLocked) {
   const meters = p.altNum > 0 ? `${Math.round(p.altNum * 0.3048).toLocaleString()} m` : '0 m';
   const knots = p.gsKnots ? `${Math.round(p.gsKnots)} kn` : '0 kn';
@@ -704,7 +696,6 @@ function openAirDossierPopup(p, coords) {
   attachPopupControls(popup, exp => formatAirDossierHtml(state.activeAirProps || p, exp, isTrackedNow(), isLockedNow()));
 }
 
-// --- SATELLITE & 3D TERRAIN ---
 function toggleSatellite() {
   state.satEnabled = !state.satEnabled;
   DOM.btnSat.classList.toggle('active', state.satEnabled);
@@ -772,7 +763,6 @@ function toggle3DTerrain() {
   }
 }
 
-// --- DUAL THEME (DARK / LIGHT) ---
 let isStyleSwitching = false;
 
 function reapplyMapOverlaysAfterStyleChange() {
@@ -876,7 +866,6 @@ function toggleTheme() {
 
 syncThemeButton();
 
-// --- 4. RICERCA GLOBALE (VOLI, NAVI E LOCALITÀ) ---
 function closeSearchResults() {
   DOM.geoResults.classList.remove('open');
   DOM.geoResults.innerHTML = '';
@@ -1086,7 +1075,6 @@ function flyTo(lng, lat, zoom) {
 }
 function jumpToISS() { if (state.issCoords) { map.flyTo({ center: state.issCoords, zoom: 4.0, speed: 1.5 }); addLog('LOCKED ON ISS'); } }
 
-// --- MARITIME AIS GLOBAL ---
 function decodeShipInfo(code, kind) {
   if (kind === 'sar') return { label: 'SEARCH & RESCUE', color: '#ff2a4b', mil: true };
   if (kind === 'aton') return { label: 'NAV AID / BUOY', color: '#94a3b8', mil: false };
@@ -1391,7 +1379,6 @@ function initMaritimeAIS() {
   }
 }
 
-// --- WEATHER RADAR LIVE ---
 async function loadWeatherRadar() {
   try {
     const data = await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json();
@@ -1420,7 +1407,6 @@ async function loadWeatherRadar() {
   }
 }
 
-// --- CAVI SOTTOMARINI INTERNET ---
 async function loadSubseaCables() {
   try {
     const res = await fetch('/api/cables');
@@ -1455,7 +1441,6 @@ async function loadSubseaCables() {
   }
 }
 
-// --- WINDY WEBCAMS ---
 function setCctvMode(mode) {
   if (!state.activeCam) return;
   state.camMode = mode;
@@ -1554,7 +1539,6 @@ async function loadWebcams() {
   }
 }
 
-// --- AIRSPACE + ETICHETTE ZOOM ---
 function ensureAircraftLayer() {
   if (!map.getSource('aircraft')) {
     map.addSource('aircraft', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -1751,7 +1735,6 @@ async function loadAircraft(isManualMove = false) {
   }
 }
 
-// --- VERIFIED NEWS (CRITICHE, ULTIMA ORA, ESPANSIONE, GEO & AI) ---
 function extractImg(item) {
   if (item.thumbnail && item.thumbnail.startsWith('http')) return item.thumbnail;
   if (item.enclosure && item.enclosure.link && item.enclosure.link.startsWith('http')) return item.enclosure.link;
@@ -1954,10 +1937,49 @@ document.getElementById('news-search-input').addEventListener('input', e => {
 
 // --- AI INTEL ANALYST (RECAP PERIODICO + Q&A) ---
 function toggleAiBox() {
+  const box = document.getElementById('ai-intel-box');
+  const panel = document.getElementById('intel-panel');
   const body = document.getElementById('ai-intel-body');
   const btn = document.getElementById('btn-ai-toggle');
+  const btnExp = document.getElementById('btn-ai-expand');
+
+  if (box.classList.contains('ai-full')) {
+    box.classList.remove('ai-full');
+    panel.classList.remove('ai-full-mode');
+    if (btnExp) {
+      btnExp.innerText = '⤢ FULL AI';
+      btnExp.classList.remove('active');
+    }
+  }
+
   const collapsed = body.classList.toggle('collapsed');
   btn.innerText = collapsed ? '◀' : '▼';
+}
+
+function toggleAiExpand() {
+  const box = document.getElementById('ai-intel-box');
+  const panel = document.getElementById('intel-panel');
+  const body = document.getElementById('ai-intel-body');
+  const btn = document.getElementById('btn-ai-expand');
+  const btnToggle = document.getElementById('btn-ai-toggle');
+
+  body.classList.remove('collapsed');
+  if (btnToggle) btnToggle.innerText = '▼';
+
+  const isFull = box.classList.toggle('ai-full');
+  panel.classList.toggle('ai-full-mode', isFull);
+  if (btn) {
+    btn.innerText = isFull ? '⤡ NEWS + AI' : '⤢ FULL AI';
+    btn.classList.toggle('active', isFull);
+  }
+}
+
+function copyAiOutput() {
+  const txt = document.getElementById('ai-output')?.innerText || '';
+  if (!txt) return;
+  navigator.clipboard?.writeText(txt).then(() => {
+    addLog('AI BRIEFING COPIATO NEGLI APPUNTI');
+  }).catch(() => {});
 }
 
 function formatAiMarkdown(text) {
@@ -1965,6 +1987,9 @@ function formatAiMarkdown(text) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
+    .replace(/^###\s*(.+)$/gm, '<div class="ai-h3">$1</div>')
+    .replace(/^\*\s+(.+)$/gm, '• $1')
+    .replace(/^-\s+(.+)$/gm, '• $1')
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
     .replace(/\n/g, '<br>');
 }
@@ -2095,7 +2120,6 @@ document.getElementById('ai-question').addEventListener('keydown', e => {
 
 loadSavedAiRecap();
 
-// --- CONFLICTS ---
 async function loadGdeltMap() {
   try {
     const data = await (await fetch('/api/conflicts')).json();
@@ -2110,7 +2134,6 @@ async function loadGdeltMap() {
   } catch { document.getElementById('gdelt-count').innerText = 'STANDBY'; }
 }
 
-// --- EW // GPS JAMMING ---
 async function loadGpsJam() {
   try {
     const res = await fetch('/data/gpsjam.geojson');
@@ -2166,7 +2189,6 @@ async function loadGpsJam() {
   }
 }
 
-// --- THERMAL ANOMALIES (NASA FIRMS) ---
 async function loadFirmsThermal() {
   try {
     const res = await fetch('/data/firms.geojson');
@@ -2212,7 +2234,6 @@ async function loadFirmsThermal() {
   }
 }
 
-// --- ISS ORBITAL ---
 async function loadISS() {
   try {
     const d = await (await fetch('https://api.wheretheiss.at/v1/satellites/25544')).json();
@@ -2237,7 +2258,6 @@ async function loadISS() {
   } catch {}
 }
 
-// --- SEISMIC USGS ---
 async function loadEarthquakes() {
   try {
     const data = await (await fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson')).json();
@@ -2253,7 +2273,6 @@ async function loadEarthquakes() {
   } catch {}
 }
 
-// --- NASA HAZARDS ---
 async function loadNasaEvents() {
   try {
     const json = await (await fetch('https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=100')).json();
@@ -2273,7 +2292,6 @@ async function loadNasaEvents() {
   } catch {}
 }
 
-// --- EVENTI MOVIMENTO E FILTRI ---
 [DOM.airType, DOM.airAlt].forEach(el => el.addEventListener('change', () => renderFilteredAircraft(true)));
 DOM.airSearch.addEventListener('input', () => renderFilteredAircraft(true));
 
@@ -2337,7 +2355,7 @@ map.on('load', async () => {
 
   ensureTrackLayers();
   ensureAircraftLayer();
-  addLog('AEGIS v3.8.1 EXPANDABLE INTEL WIRE READY');
+  addLog('AEGIS v3.8.2 FULL AI + EXPANDABLE WIRE READY');
   initMaritimeAIS();
   loadSubseaCables();
   loadWeatherRadar();
