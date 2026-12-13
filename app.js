@@ -115,7 +115,7 @@ function computeInterpolatedAirPos(p, dtSec) {
   return [lon, lat];
 }
 
-function recordAircraftHistory(id, lon, lat, ts = Date.now(), prepend = false) {
+function recordAircraftHistory(id, lon, lat, ts = Date.now()) {
   if (!id || Number.isNaN(lon) || Number.isNaN(lat)) return;
   let pts = state.airHistory.get(id);
   if (!pts) {
@@ -123,19 +123,11 @@ function recordAircraftHistory(id, lon, lat, ts = Date.now(), prepend = false) {
     state.airHistory.set(id, pts);
   }
   const rounded = [Number(lon.toFixed(5)), Number(lat.toFixed(5)), ts];
-  if (prepend) {
-    const first = pts[0];
-    if (!first || Math.hypot(first[0] - rounded[0], first[1] - rounded[1]) > 0.0005) {
-      pts.unshift(rounded);
-      if (pts.length > 600) pts.pop();
-    }
-  } else {
-    const last = pts[pts.length - 1];
-    const distApprox = last ? Math.hypot(last[0] - rounded[0], last[1] - rounded[1]) : 999;
-    if (!last || distApprox > 0.0005) {
-      pts.push(rounded);
-      if (pts.length > 600) pts.shift();
-    }
+  const last = pts[pts.length - 1];
+  const distApprox = last ? Math.hypot(last[0] - rounded[0], last[1] - rounded[1]) : 999;
+  if (!last || distApprox > 0.0005) {
+    pts.push(rounded);
+    if (pts.length > 600) pts.shift();
   }
   if (state.airHistory.size > 1500) {
     const firstKey = state.airHistory.keys().next().value;
@@ -155,8 +147,7 @@ async function fetchAircraftTrace(hex, trackId) {
     const trail = Array.isArray(data.trail) ? data.trail : [];
     if (!trail.length) return;
 
-    // Campiona fino a 350 punti lungo la traccia storica per mantenerla fluida e completa
-    const step = Math.max(1, Math.floor(trail.length / 350));
+    const step = Math.max(1, Math.floor(trail.length / 400));
     const sampled = [];
     for (let i = 0; i < trail.length; i += step) {
       const pt = trail[i];
@@ -200,8 +191,8 @@ function ensureTrackLayers() {
       source: 'tactical-trail',
       paint: {
         'line-color': ['coalesce', ['get', 'color'], '#00ff66'],
-        'line-width': 3,
-        'line-opacity': 0.95
+        'line-width': 3.2,
+        'line-opacity': 0.96
       }
     });
   }
@@ -212,9 +203,9 @@ function ensureTrackLayers() {
       source: 'tactical-projection',
       paint: {
         'line-color': ['coalesce', ['get', 'color'], '#ffb800'],
-        'line-width': 2.5,
-        'line-dasharray': [5, 3],
-        'line-opacity': 0.92
+        'line-width': 2.8,
+        'line-dasharray': [1, 0],
+        'line-opacity': 0.94
       }
     });
   }
@@ -257,19 +248,27 @@ function renderTacticalTrack() {
   }
 
   const trailFeatures = [];
-  if (sel.kind === 'air') {
+  if (sel.kind === 'air' && Array.isArray(liveCoords) && liveCoords.length === 2) {
     const hist = (state.airHistory.get(sel.id) || []).map(p => [p[0], p[1]]);
-    if (hist.length >= 2) {
+    let lineCoords = [...hist];
+
+    if (lineCoords.length >= 2) {
+      const lastPt = lineCoords[lineCoords.length - 1];
+      if (Math.hypot(lastPt[0] - liveCoords[0], lastPt[1] - liveCoords[1]) > 0.0005) {
+        lineCoords.push(liveCoords);
+      }
+    } else if (liveSpeedKn > 20) {
+      // Fallback di rotta passata stimata a ritroso se il server non ha storico per il volo
+      const backNm = Math.max(liveSpeedKn * 0.45, 35);
+      const backPt = projectPoint(liveCoords[0], liveCoords[1], (Number(liveHdg) + 180) % 360, backNm);
+      lineCoords = [backPt, liveCoords];
+    }
+
+    if (lineCoords.length >= 2) {
       trailFeatures.push({
         type: 'Feature',
-        properties: { color: sel.color || '#00ff66' },
-        geometry: { type: 'LineString', coordinates: hist }
-      });
-    } else if (hist.length === 1 && Array.isArray(liveCoords) && liveCoords.length === 2) {
-      trailFeatures.push({
-        type: 'Feature',
-        properties: { color: sel.color || '#00ff66' },
-        geometry: { type: 'LineString', coordinates: [hist[0], liveCoords] }
+        properties: { color: '#00ff66' },
+        geometry: { type: 'LineString', coordinates: lineCoords }
       });
     }
   }
@@ -277,7 +276,7 @@ function renderTacticalTrack() {
   const projFeatures = [];
   if (Array.isArray(liveCoords) && liveCoords.length === 2) {
     if (sel.kind === 'air') {
-      const horizonNm = Math.max((liveSpeedKn || 350) * 1.0, 60);
+      const horizonNm = Math.max((liveSpeedKn || 400) * 1.1, 80);
       const endPt = projectPoint(liveCoords[0], liveCoords[1], liveHdg, horizonNm);
       projFeatures.push({
         type: 'Feature',
@@ -1377,7 +1376,7 @@ map.on('load', async () => {
   ]);
 
   ensureTrackLayers();
-  addLog('AEGIS v3.6.3 HISTORICAL TRACE + PROJECTION READY');
+  addLog('AEGIS v3.6.4 SOLID TRAILS + CONTINUOUS PROJECTION READY');
   initMaritimeAIS();
   loadSubseaCables();
   loadWeatherRadar();
