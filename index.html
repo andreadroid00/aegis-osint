@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="AEGIS OSINT" />
   <link rel="manifest" href="/manifest.json" />
-  <title>AEGIS // GLOBAL OSINT COMMAND v3.7</title>
+  <title>AEGIS // GLOBAL OSINT COMMAND v3.8</title>
   <script>
     (function () {
       const savedTheme = localStorage.getItem('aegis_theme') || 'dark';
@@ -237,20 +237,58 @@
     </div>
   </div>
 
-  <!-- RIGHT PANEL -->
+  <!-- RIGHT PANEL: INTEL WIRE + AI ANALYST -->
   <div id="intel-panel" class="hud-panel">
-    <div class="filter-tabs">
-      <button class="btn-tac active" onclick="setNewsChannel('world', this)">WORLD</button>
+    <!-- AI BRIEFING & Q&A BOX -->
+    <div class="ai-intel-box" id="ai-intel-box">
+      <div class="ai-intel-hdr">
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span style="color:var(--cyan); font-weight:700; font-size:10px; letter-spacing:1px;">🤖 AI INTEL ANALYST</span>
+          <span id="ai-recap-age" class="ai-badge">STANDBY</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:4px;">
+          <select id="ai-auto-interval" class="tac-select ai-select" title="Frequenza aggiornamento automatico recap">
+            <option value="0">AUTO: OFF</option>
+            <option value="2">AUTO: 2H</option>
+            <option value="4" selected>AUTO: 4H</option>
+            <option value="8">AUTO: 8H</option>
+          </select>
+          <button type="button" class="btn-tac" style="padding:3px 7px; font-size:8.5px;" onclick="generateAiRecap(true)">RECAP</button>
+          <button type="button" id="btn-ai-toggle" class="btn-tac" style="padding:3px 6px; font-size:8.5px;" onclick="toggleAiBox()">▼</button>
+        </div>
+      </div>
+
+      <div id="ai-intel-body" class="ai-intel-body">
+        <div id="ai-output" class="ai-output">Premi <b>RECAP</b> per generare il bollettino giornaliero dalle notizie attive, oppure fai una domanda qui sotto.</div>
+        <div class="ai-ask-row">
+          <input type="text" id="ai-question" class="tac-input" style="grid-column:auto;" placeholder="Chiedi all'AI sulle notizie (es. Riassumi crisi oggi)..." />
+          <button type="button" class="btn-tac btn-green" style="padding:5px 9px; white-space:nowrap;" onclick="askAiIntel()">ASK</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CATEGORIE NOTIZIE -->
+    <div class="filter-tabs news-tabs-grid">
+      <button class="btn-tac btn-crit active" id="tab-critical" onclick="setNewsChannel('critical', this)">🚨 CRITICHE <span id="crit-badge">0</span></button>
+      <button class="btn-tac" id="tab-breaking" onclick="setNewsChannel('breaking', this)">⚡ ULTIMA ORA <span id="brk-badge">0</span></button>
+      <button class="btn-tac" onclick="setNewsChannel('world', this)">WORLD</button>
       <button class="btn-tac" onclick="setNewsChannel('cyber', this)">CYBER</button>
       <button class="btn-tac" onclick="setNewsChannel('europe', this)">EUROPE</button>
       <button class="btn-tac" onclick="setNewsChannel('italia', this)">ITALIA</button>
     </div>
+
+    <!-- FILTRO RICERCA NEWS + STATUS -->
+    <div class="news-tools-row">
+      <input type="text" id="news-search-input" class="tac-input" style="grid-column:auto;" placeholder="FILTRA NOTIZIE (es. Taiwan, NATO, cyber, Iran)..." />
+      <button type="button" class="btn-tac" style="padding:5px 8px; white-space:nowrap;" onclick="loadVerifiedNews(true)" title="Aggiorna tutti i feed">↻ SYNC</button>
+    </div>
+
     <div id="news-list"></div>
   </div>
 
   <!-- TERMINAL -->
   <div id="terminal" class="hud-panel">
-    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v3.7</span></div>
+    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v3.8</span></div>
     <div id="log-feed"></div>
   </div>
 
