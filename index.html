@@ -101,14 +101,18 @@
           <span class="layer-title"><span style="color: var(--magenta);">📻</span> COMMS // ATC & HF SDR</span>
           <span class="layer-sub" id="radio-status">STANDBY · SELECT FREQ</span>
         </div>
-        <button type="button" id="btn-radio-play" class="btn-tac" style="padding:3px 8px;" onclick="toggleRadioAudio()">▶ LISTEN</button>
+        <div style="display:flex; align-items:center; gap:5px;">
+          <button type="button" id="btn-radio-play" class="btn-tac" style="padding:3px 8px;" onclick="toggleRadioAudio()">▶ LISTEN</button>
+          <button type="button" class="btn-tac" style="padding:3px 6px;" onclick="openExternalAtc()" title="Apri feed ufficiale LiveATC in popup">EXT ↗</button>
+        </div>
       </div>
       <div class="radio-controls">
         <select id="radio-freq-select" class="tac-select" onchange="changeRadioChannel()">
-          <option value="/api/radio?ch=lirf">125.50 MHz · ROMA FIUMICINO APP</option>
-          <option value="/api/radio?ch=jfk">119.10 MHz · JFK TOWER ATC</option>
-          <option value="/api/radio?ch=lhr">118.50 MHz · LONDON HEATHROW</option>
-          <option value="/api/radio?ch=eddf">118.70 MHz · FRANKFURT ATC</option>
+          <option value="https://broadcastify.cdnstream1.com/24051" data-icao="KJFK">119.10 MHz · JFK / NY TRACON ATC</option>
+          <option value="https://broadcastify.cdnstream1.com/31135" data-icao="KLAX">133.90 MHz · LAX TOWER / APP ATC</option>
+          <option value="https://broadcastify.cdnstream1.com/15092" data-icao="KORD">120.75 MHz · CHICAGO O'HARE ATC</option>
+          <option value="/api/radio?ch=lirf" data-icao="LIRF">125.50 MHz · ROMA FIUMICINO (EXT)</option>
+          <option value="/api/radio?ch=lhr" data-icao="EGLL">118.50 MHz · LONDON HEATHROW (EXT)</option>
         </select>
         <div style="display:flex; align-items:center; gap:6px; margin-top:6px;">
           <span style="font-size:9px; color:var(--text-dim);">VOL</span>
@@ -116,7 +120,7 @@
         </div>
         <canvas id="radio-visualizer" width="280" height="22"></canvas>
       </div>
-      <audio id="radio-audio" crossorigin="anonymous" preload="none"></audio>
+      <audio id="radio-audio" preload="none"></audio>
     </div>
 
     <div class="layer-card" style="border-color: rgba(0,255,102,0.35);">
@@ -318,10 +322,10 @@
     <div class="filter-tabs news-tabs-grid">
       <button class="btn-tac btn-crit active" id="tab-critical" onclick="setNewsChannel('critical', this)">🚨 CRITICHE <span id="crit-badge">0</span></button>
       <button class="btn-tac" id="tab-breaking" onclick="setNewsChannel('breaking', this)">⚡ ULTIMA ORA <span id="brk-badge">0</span></button>
-      <button class="btn-tac" id="tab-world" onclick="setNewsChannel('world', this)">WORLD</button>
-      <button class="btn-tac" id="tab-cyber" onclick="setNewsChannel('cyber', this)">CYBER</button>
-      <button class="btn-tac" id="tab-europe" onclick="setNewsChannel('europe', this)">EUROPE</button>
-      <button class="btn-tac" id="tab-italia" onclick="setNewsChannel('italia', this)">ITALIA</button>
+      <button class="btn-tac" onclick="setNewsChannel('world', this)">WORLD</button>
+      <button class="btn-tac" onclick="setNewsChannel('cyber', this)">CYBER</button>
+      <button class="btn-tac" onclick="setNewsChannel('europe', this)">EUROPE</button>
+      <button class="btn-tac" onclick="setNewsChannel('italia', this)">ITALIA</button>
     </div>
 
     <!-- FILTRO RICERCA NEWS -->
