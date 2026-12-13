@@ -8,15 +8,16 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="AEGIS OSINT" />
   <link rel="manifest" href="/manifest.json" />
-  <title>AEGIS // GLOBAL OSINT COMMAND v3.8.1</title>
+  <title>AEGIS // GLOBAL ORBITAL COMMAND v4.0</title>
   <script>
     (function () {
       const savedTheme = localStorage.getItem('aegis_theme') || 'dark';
       document.documentElement.setAttribute('data-theme', savedTheme);
     })();
   </script>
-  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@5.2.0/dist/maplibre-gl.js"></script>
+  <link href="https://unpkg.com/maplibre-gl@5.2.0/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -27,17 +28,23 @@
   <!-- TOP HUD -->
   <div id="topbar" class="hud-panel">
     <div class="brand">
-      <span class="brand-title">AEGIS // OSINT-CORE</span>
+      <span class="brand-title">AEGIS // v4.0</span>
       <span class="sys-tag">● LIVE 24/7</span>
+      <div class="tension-pill" id="tension-pill" title="Indice di Tensione Globale calcolato da voli militari, EW jamming, FIRMS, sismi e news critiche">
+        <span class="tension-lbl">TENSION</span>
+        <span class="tension-val" id="tension-score">--/100</span>
+      </div>
     </div>
 
     <div class="search-box">
-      <input type="text" id="geo-search" class="search-input" placeholder="CERCA VOLO, NAVE, MMSI O LUOGO..." autocomplete="off" />
+      <input type="text" id="geo-search" class="search-input" placeholder="CERCA VOLO, NAVE, SATELLITE O LUOGO..." autocomplete="off" />
       <div id="geo-results" class="search-results"></div>
     </div>
 
     <div class="map-modes">
       <button id="btn-anomalies" class="btn-mode btn-mode-alert" onclick="toggleAnomaliesMode()" title="Mostra solo emergenze, unità militari e anomalie critiche">ANOMALIES</button>
+      <button id="btn-whatif" class="btn-mode btn-mode-warn" onclick="toggleWhatIfMode()" title="Simula blocco stretto o taglio cavi sottomarini cliccando sulla mappa">WHAT-IF</button>
+      <button id="btn-globe" class="btn-mode active" onclick="toggleGlobeProjection()" title="Attiva vista Globo 3D planetario al de-zoom">GLOBE</button>
       <button id="btn-terminator" class="btn-mode" onclick="toggleDayNight()" title="Mostra ombra solare Giorno/Notte">DAY/NIGHT</button>
       <button id="btn-sat" class="btn-mode" onclick="toggleSatellite()">SAT</button>
       <button id="btn-3d" class="btn-mode" onclick="toggle3DTerrain()">3D</button>
@@ -58,7 +65,7 @@
 
   <!-- TOGGLE BARRE -->
   <button id="btn-toggle-left" class="drawer-toggle" onclick="toggleLeftPanel()">
-    <span>◧ DATA FEEDS & RADAR</span>
+    <span>◧ DATA FEEDS & ORBITAL</span>
     <span id="icon-left">▼ HIDE</span>
   </button>
 
@@ -72,6 +79,42 @@
 
   <!-- LEFT PANEL -->
   <div id="sidebar" class="hud-panel">
+    <!-- ORBITAL RECON PREDICTOR (SATELLITI EO/SAR + ISS) -->
+    <div class="layer-card" style="border-color: rgba(0, 240, 255, 0.45);">
+      <div class="layer-row">
+        <div class="layer-meta">
+          <span class="layer-title"><span style="color: var(--cyan);">🛰</span> ORBITAL RECON & ISS</span>
+          <span class="layer-sub" id="iss-count">COMPUTING TLE ORBITS...</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button class="btn-tac" style="padding:3px 6px; font-size:8.5px;" onclick="flyTo(15.0, 20.0, 1.6)" title="De-zoom su tutto il pianeta">PLANET</button>
+          <label class="switch"><input type="checkbox" id="toggle-iss" checked><span class="slider"></span></label>
+        </div>
+      </div>
+      <div class="recon-sub" id="recon-next-pass">NEXT OVERHEAD RECON: SCANNING...</div>
+    </div>
+
+    <!-- ATC & HF RADIO SDR SCANNER -->
+    <div class="layer-card" style="border-color: rgba(217, 70, 239, 0.4);">
+      <div class="layer-row">
+        <div class="layer-meta">
+          <span class="layer-title"><span style="color: var(--magenta);">📻</span> COMMS // ATC & HF SDR</span>
+          <span class="layer-sub" id="radio-status">STANDBY · SELECT FREQ</span>
+        </div>
+        <button type="button" id="btn-radio-play" class="btn-tac" style="padding:3px 8px;" onclick="toggleRadioAudio()">▶ LISTEN</button>
+      </div>
+      <div class="radio-controls">
+        <select id="radio-freq-select" class="tac-select" onchange="changeRadioChannel()">
+          <option value="https://s1-bos.liveatc.net/kjfk_twr">119.10 MHz · JFK TOWER ATC</option>
+          <option value="https://s1-fmt2.liveatc.net/egll_twr">118.50 MHz · LONDON HEATHROW</option>
+          <option value="https://s1-bos.liveatc.net/lirf_app">125.50 MHz · ROMA FIUMICINO APP</option>
+          <option value="https://s1-bos.liveatc.net/eddf_twr">118.70 MHz · FRANKFURT ATC</option>
+        </select>
+        <canvas id="radio-visualizer" width="280" height="22"></canvas>
+      </div>
+      <audio id="radio-audio" crossorigin="anonymous" preload="none"></audio>
+    </div>
+
     <div class="layer-card" style="border-color: rgba(0,255,102,0.35);">
       <div class="layer-row">
         <div class="layer-meta">
@@ -88,7 +131,7 @@
     <div class="layer-card">
       <div class="layer-row">
         <div class="layer-meta">
-          <span class="layer-title"><span style="color: var(--cyan);">✈</span> AIRSPACE (WIDE-RADAR)</span>
+          <span class="layer-title"><span style="color: var(--cyan);">✈</span> AIRSPACE (MULTI-ADSB)</span>
           <span class="layer-sub" id="air-count">SCANNING...</span>
         </div>
         <label class="switch"><input type="checkbox" id="toggle-air" checked><span class="slider"></span></label>
@@ -202,16 +245,6 @@
     <div class="layer-card">
       <div class="layer-row">
         <div class="layer-meta">
-          <span class="layer-title"><span style="color: var(--green);">🛰</span> ORBITAL (ISS LIVE)</span>
-          <span class="layer-sub" id="iss-count">ACQUIRING...</span>
-        </div>
-        <label class="switch"><input type="checkbox" id="toggle-iss" checked><span class="slider"></span></label>
-      </div>
-    </div>
-
-    <div class="layer-card">
-      <div class="layer-row">
-        <div class="layer-meta">
           <span class="layer-title"><span style="color: var(--amber);">◉</span> SEISMIC (USGS)</span>
           <span class="layer-sub" id="eq-count">ACQUIRING...</span>
         </div>
@@ -236,25 +269,24 @@
       <button class="btn-tac" onclick="flyTo(35.2, 31.8, 6.2)">MIDDLE EAST</button>
       <button class="btn-tac" onclick="flyTo(121.0, 24.2, 6.5)">TAIWAN STRAIT</button>
       <button class="btn-tac" onclick="jumpToISS()">TRACK ISS</button>
-      <button class="btn-tac" onclick="flyTo(15.0, 25.0, 2.5)">GLOBAL</button>
+      <button class="btn-tac" onclick="flyTo(15.0, 20.0, 1.6)">PLANET GLOBE</button>
     </div>
   </div>
 
   <!-- RIGHT PANEL: INTEL WIRE + AI ANALYST -->
   <div id="intel-panel" class="hud-panel">
-    <!-- Linguetta laterale per espandere/ridurre a schermo pieno -->
     <button type="button" id="intel-side-edge-btn" class="intel-edge-tab" onclick="toggleRightExpand(event)" title="Espandi o riduci pannello notizie">
       <span id="edge-expand-icon">⤢</span>
     </button>
 
-   <!-- AI BRIEFING & Q&A BOX -->
+    <!-- AI BRIEFING, INFO-WAR & Q&A BOX -->
     <div class="ai-intel-box" id="ai-intel-box">
       <div class="ai-intel-hdr">
         <div style="display:flex; align-items:center; gap:6px; min-width:0;">
           <span style="color:var(--cyan); font-weight:700; font-size:10px; letter-spacing:1px; white-space:nowrap;">🤖 AI INTEL ANALYST</span>
           <span id="ai-recap-age" class="ai-badge">STANDBY</span>
         </div>
-        <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+        <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
           <select id="ai-auto-interval" class="tac-select ai-select" title="Frequenza aggiornamento automatico recap">
             <option value="0">AUTO: OFF</option>
             <option value="2">AUTO: 2H</option>
@@ -262,6 +294,7 @@
             <option value="8">AUTO: 8H</option>
           </select>
           <button type="button" class="btn-tac" style="padding:3px 7px; font-size:8.5px;" onclick="generateAiRecap(true)">RECAP</button>
+          <button type="button" class="btn-tac" style="padding:3px 7px; font-size:8.5px; border-color:var(--magenta); color:var(--magenta);" onclick="runInfoWarAnalysis()" title="Confronta divergenza narrativa tra fonti">INFO-WAR</button>
           <button type="button" class="btn-tac" style="padding:3px 6px; font-size:8.5px;" onclick="copyAiOutput()" title="Copia testo recap">COPY</button>
           <button type="button" id="btn-ai-expand" class="btn-tac" style="padding:3px 7px; font-size:8.5px;" onclick="toggleAiExpand()" title="Espandi o riduci box AI">⤢ FULL AI</button>
           <button type="button" id="btn-ai-toggle" class="btn-tac" style="padding:3px 6px; font-size:8.5px;" onclick="toggleAiBox()" title="Comprimi box AI">▼</button>
@@ -269,14 +302,14 @@
       </div>
 
       <div id="ai-intel-body" class="ai-intel-body">
-        <div id="ai-output" class="ai-output">Premi <b>RECAP</b> per generare il bollettino giornaliero dalle notizie attive, oppure fai una domanda qui sotto.</div>
+        <div id="ai-output" class="ai-output">Premi <b>RECAP</b> per il bollettino giornaliero, <b>INFO-WAR</b> per la divergenza narrativa o attiva <b>WHAT-IF</b> sulla mappa per simulare blocchi strategici.</div>
         <div class="ai-ask-row">
-          <input type="text" id="ai-question" class="tac-input" style="grid-column:auto;" placeholder="Chiedi all'AI sulle notizie (es. Riassumi crisi oggi)..." />
+          <input type="text" id="ai-question" class="tac-input" style="grid-column:auto;" placeholder="Chiedi all'AI sulle notizie o sugli scenari..." />
           <button type="button" class="btn-tac btn-green" style="padding:5px 9px; white-space:nowrap;" onclick="askAiIntel()">ASK</button>
         </div>
       </div>
     </div>
-    
+
     <!-- CATEGORIE NOTIZIE -->
     <div class="filter-tabs news-tabs-grid">
       <button class="btn-tac btn-crit active" id="tab-critical" onclick="setNewsChannel('critical', this)">🚨 CRITICHE <span id="crit-badge">0</span></button>
@@ -287,7 +320,7 @@
       <button class="btn-tac" onclick="setNewsChannel('italia', this)">ITALIA</button>
     </div>
 
-    <!-- FILTRO RICERCA NEWS + STATUS -->
+    <!-- FILTRO RICERCA NEWS -->
     <div class="news-tools-row">
       <input type="text" id="news-search-input" class="tac-input" style="grid-column:auto;" placeholder="FILTRA NOTIZIE (es. Taiwan, NATO, cyber, Iran)..." />
       <button type="button" class="btn-tac" style="padding:5px 8px; white-space:nowrap;" onclick="loadVerifiedNews(true)" title="Aggiorna tutti i feed">↻ SYNC</button>
@@ -298,7 +331,7 @@
 
   <!-- TERMINAL -->
   <div id="terminal" class="hud-panel">
-    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v3.8.1</span></div>
+    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v4.0</span></div>
     <div id="log-feed"></div>
   </div>
 
