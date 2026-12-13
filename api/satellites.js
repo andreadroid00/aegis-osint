@@ -1,5 +1,5 @@
 let TLE_CACHE = { ts: 0, items: [] };
-const CACHE_TTL_MS = 6 * 3600 * 1000; // 6 ore
+const CACHE_TTL_MS = 6 * 3600 * 1000;
 
 const TARGET_SATELLITES = [
   { name: 'ISS (ZARYA)', cat: 'ORBITAL STATION', swathKm: 350, color: '#00ff66' },
@@ -31,6 +31,25 @@ function parseTleText(text) {
   return map;
 }
 
+async function fetchWithTimeout(url, ms = 4500) {
+  const ctrl = new AbortController();
+  const id = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const r = await fetch(url, {
+      signal: ctrl.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; AEGIS-OSINT/4.0)',
+        'Accept': 'text/plain,*/*'
+      }
+    });
+    return r.ok ? await r.text() : '';
+  } catch {
+    return '';
+  } finally {
+    clearTimeout(id);
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 's-maxage=3600, stale-while-revalidate=7200');
@@ -41,18 +60,12 @@ export default async function handler(req, res) {
 
   const urls = [
     'https://celestrak.org/NORAD/elements/gp.php?GROUP=resource&FORMAT=tle',
-    'https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=tle'
+    'https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=tle',
+    'https://www.amsat.org/tle/current/nasabare.txt'
   ];
 
   try {
-    const responses = await Promise.all(
-      urls.map(u =>
-        fetch(u, { headers: { 'User-Agent': 'AEGIS-OSINT-Command/4.0' } })
-          .then(r => (r.ok ? r.text() : ''))
-          .catch(() => '')
-      )
-    );
-
+    const responses = await Promise.all(urls.map(u => fetchWithTimeout(u, 4500)));
     const parsedMap = parseTleText(responses.join('\n'));
     const items = [];
 
@@ -62,8 +75,9 @@ export default async function handler(req, res) {
         items.push({ ...target, ...exact });
         continue;
       }
+      const shortKey = target.name.split(' ')[0];
       for (const [k, v] of parsedMap.entries()) {
-        if (k.includes(target.name)) {
+        if (k.includes(target.name) || (shortKey.length >= 4 && k.includes(shortKey))) {
           items.push({ ...target, ...v });
           break;
         }
@@ -72,15 +86,11 @@ export default async function handler(req, res) {
 
     if (items.length > 0) {
       TLE_CACHE = { ts: Date.now(), items };
-      return res.status(200).json({ source: 'CELESTRAK', satellites: items });
+      return res.status(200).json({ source: 'LIVE_TLE', satellites: items });
     }
 
-    if (TLE_CACHE.items.length > 0) {
-      return res.status(200).json({ source: 'STALE_CACHE', satellites: TLE_CACHE.items });
-    }
-
-    return res.status(502).json({ error: 'TLE_UNAVAILABLE', satellites: [] });
-  } catch (err) {
-    return res.status(500).json({ error: err?.message || 'SERVER_ERROR', satellites: [] });
+    return res.status(200).json({ source: 'EMPTY', satellites: [] });
+  } catch {
+    return res.status(200).json({ source: 'ERROR', satellites: [] });
   }
 }
