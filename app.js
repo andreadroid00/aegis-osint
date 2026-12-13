@@ -1327,12 +1327,17 @@ function drawRadioVisualizer() {
     ctx.fillRect(i * barW + 1, (h - bh) / 2, Math.max(2, barW - 2), bh);
   }
 }
+function setRadioVolume(val) {
+  const audio = document.getElementById('radio-audio');
+  if (audio) audio.volume = Math.max(0, Math.min(1, Number(val) || 0.5));
+}
 
 async function toggleRadioAudio() {
   const audio = document.getElementById('radio-audio');
   const btn = document.getElementById('btn-radio-play');
   const status = document.getElementById('radio-status');
   const sel = document.getElementById('radio-freq-select');
+  const vol = document.getElementById('radio-volume');
   if (!audio || !sel) return;
 
   if (state.radioPlaying) {
@@ -1349,41 +1354,33 @@ async function toggleRadioAudio() {
     return;
   }
 
-  const selectedVal = sel.value;
-  const fallbackUrls = [
-    selectedVal,
-    'https://ice1.somafm.com/missioncontrol-128-mp3',
-    'https://ice1.somafm.com/secretagent-128-mp3'
-  ];
+  const streamUrl = sel.value;
+  if (status) status.innerText = 'CONNECTING FEED...';
 
-  if (status) status.innerText = 'TUNING STREAM...';
+  try {
+    audio.pause();
+    audio.volume = vol ? Number(vol.value) : 0.4;
+    audio.src = streamUrl;
+    audio.load();
+    await audio.play();
 
-  for (const url of fallbackUrls) {
-    try {
-      audio.pause();
-      audio.src = url;
-      audio.load();
-      await audio.play();
-
-      state.radioPlaying = true;
-      if (btn) {
-        btn.innerText = '■ STOP';
-        btn.classList.add('active');
-      }
-      const label = url === selectedVal ? sel.options[sel.selectedIndex].text : 'BACKUP COMMS STREAM';
-      if (status) status.innerText = `LIVE · ${label}`;
-      addLog(`COMMS TUNED -> ${label}`);
-      return;
-    } catch {}
+    state.radioPlaying = true;
+    if (btn) {
+      btn.innerText = '■ STOP';
+      btn.classList.add('active');
+    }
+    const label = sel.options[sel.selectedIndex].text;
+    if (status) status.innerText = `LIVE · ${label}`;
+    addLog(`COMMS TUNED -> ${label}`);
+  } catch {
+    state.radioPlaying = false;
+    if (btn) {
+      btn.innerText = '▶ LISTEN';
+      btn.classList.remove('active');
+    }
+    if (status) status.innerText = 'FEED BLOCCATO DA LIVEATC';
+    addLog('ATC FEED NON RAGGIUNGIBILE DA CLOUD PROXY', 'warn');
   }
-
-  state.radioPlaying = false;
-  if (btn) {
-    btn.innerText = '▶ LISTEN';
-    btn.classList.remove('active');
-  }
-  if (status) status.innerText = 'STREAM BLOCKED OR OFFLINE';
-  addLog('ATC AUDIO STREAM UNAVAILABLE', 'warn');
 }
 
 function changeRadioChannel() {
