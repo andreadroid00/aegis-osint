@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#02050b" />
   <meta name="mobile-web-app-capable" content="yes" />
   <title>AEGIS // GLOBAL ORBITAL COMMAND v4.0</title>
-  <link rel="manifest" href="/manifest.json" />
+  <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="./style.css" />
   <script>
     try {
       const savedTheme = localStorage.getItem('aegis_theme');
@@ -100,12 +100,11 @@
         <button type="button" id="btn-radio-play" class="btn-mini" onclick="toggleRadioAudio()">▶ LISTEN</button>
       </div>
       <select id="radio-freq-select" class="tac-select" onchange="changeRadioChannel()">
-        <option value="/api/radio?ch=lirf">125.50 MHz · ROMA FIUMICINO APP</option>
-        <option value="/api/radio?ch=jfk">119.10 MHz · JFK TOWER ATC</option>
-        <option value="/api/radio?ch=lhr">118.50 MHz · LONDON HEATHROW</option>
-        <option value="/api/radio?ch=lax">133.90 MHz · LAX TOWER ATC</option>
-        <option value="/api/radio?ch=ord">120.75 MHz · CHICAGO O'HARE</option>
-        <option value="/api/radio?ch=atl">119.10 MHz · ATLANTA TOWER</option>
+        <option value="https://ice1.somafm.com/secretagent-128-mp3">HF SDR // SECRET AGENT INTEL STREAM</option>
+        <option value="https://ice1.somafm.com/dronezone-128-mp3">HF SDR // DEEP SPACE / DRONE FEED</option>
+        <option value="https://ice1.somafm.com/missioncontrol-128-mp3">COMMS // NASA MISSION CONTROL</option>
+        <option value="./api/radio?ch=jfk">ATC RELAY // JFK TOWER (PROXY)</option>
+        <option value="./api/radio?ch=lhr">ATC RELAY // LONDON HEATHROW (PROXY)</option>
       </select>
       <canvas id="radio-visualizer" width="260" height="22" style="width:100%; height:22px; margin-top:6px; display:block;"></canvas>
       <audio id="radio-audio" preload="none"></audio>
@@ -406,6 +405,6 @@
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script src="https://unpkg.com/satellite.js@5.0.0/dist/satellite.min.js"></script>
-  <script src="/app.js"></script>
+  <script src="./app.js"></script>
 </body>
 </html>
