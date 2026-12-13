@@ -68,7 +68,7 @@ export default async function handler(req, res) {
         `NOTIZIE:\n${feedDigest}`;
     }
 
-    const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+    const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash'];
     let lastError = 'AI_UNAVAILABLE';
 
     for (const model of models) {
