@@ -54,7 +54,8 @@ body {
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 #map { position: absolute; inset: 0; width: 100%; height: 100%; }
-
+#map { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; }
+.maplibregl-canvas { background: transparent !important; }
 .scanlines {
   position: fixed; inset: 0; pointer-events: none; z-index: 99;
   background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.14) 50%);
