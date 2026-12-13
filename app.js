@@ -231,11 +231,40 @@ const map = new maplibregl.Map({
 });
 map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
 
+function applySpaceSky() {
+  try {
+    if (typeof map.setSky === 'function') {
+      const isLight = (document.documentElement.getAttribute('data-theme') || 'dark') === 'light';
+      map.setSky(
+        isLight
+          ? {
+              'sky-color': '#cbd5e1',
+              'horizon-color': '#e2e8f0',
+              'fog-color': '#cbd5e1',
+              'sky-horizon-blend': 0.5,
+              'horizon-fog-blend': 0.5,
+              'atmosphere-blend': 0.6
+            }
+          : {
+              'sky-color': '#02050b',
+              'horizon-color': '#0b1d36',
+              'fog-color': '#02050b',
+              'sky-horizon-blend': 0.35,
+              'horizon-fog-blend': 0.4,
+              'star-intensity': 0.85,
+              'atmosphere-blend': 0.8
+            }
+      );
+    }
+  } catch {}
+}
+
 function applyGlobeProjection() {
   try {
     if (typeof map.setProjection === 'function') {
       map.setProjection({ type: state.globeEnabled ? 'globe' : 'mercator' });
     }
+    applySpaceSky();
   } catch {}
 }
 
@@ -255,17 +284,15 @@ function updateTensionScore() {
   const firmsHigh = state.firmsHighCount || 0;
   const eqMajor = state.eqMajorCount || 0;
 
-  const raw =
-    milAir * 1.6 +
-    emgAir * 14 +
-    critNews * 2.2 +
-    Math.min(ewHigh * 0.4, 24) +
-    Math.min(firmsHigh * 0.25, 16) +
-    eqMajor * 4;
+  const airScore = Math.min(20, milAir * 0.8 + emgAir * 12);
+  const newsScore = Math.min(25, (critNews / 45) * 25);
+  const ewScore = Math.min(20, (ewHigh / 90) * 20);
+  const thermalScore = Math.min(20, (firmsHigh / 180) * 20);
+  const seismicScore = Math.min(15, eqMajor * 3.5);
 
-  const score = Math.max(5, Math.min(99, Math.round(raw)));
+  const score = Math.max(8, Math.min(99, Math.round(airScore + newsScore + ewScore + thermalScore + seismicScore)));
   if (DOM.tensionScore) DOM.tensionScore.innerText = `${score}/100`;
-  if (DOM.tensionPill) DOM.tensionPill.classList.toggle('high', score >= 65);
+  if (DOM.tensionPill) DOM.tensionPill.classList.toggle('high', score >= 70);
 }
 
 // --- RICONOSCIMENTO MILITARE / ANOMALIE AIRCRAFT ---
@@ -497,7 +524,15 @@ async function runWhatIfSimulation(lon, lat) {
 
   const out = document.getElementById('ai-output');
   const ageEl = document.getElementById('ai-recap-age');
-  if (out) out.innerHTML = `<span style="color:var(--amber);">SIMULAZIONE WHAT-IF (${lat.toFixed(2)}°, ${lon.toFixed(2)}°): ${impactedCables.length} CAVI, ${shipsCount} NAVI, ${airCount} VOLI...</span>`;
+
+  const localSummaryHtml =
+    `<div class="ai-h3">SIMULAZIONE WHAT-IF (${lat.toFixed(2)}°, ${lon.toFixed(2)}° · R=${radiusKm} KM)</div>` +
+    `• <b>Cavi sottomarini nel raggio (${impactedCables.length}):</b> ${impactedCables.slice(0, 8).join(', ') || 'Nessun cavo dorsale rilevato'}<br>` +
+    `• <b>Unità navali AIS bloccate:</b> ${shipsCount} totali (${milShips} militari/SAR)<br>` +
+    `• <b>Velivoli nel settore:</b> ${airCount}<br><br>` +
+    `<span style="color:var(--cyan);">Elaborazione scenario strategico AI in corso...</span>`;
+
+  if (out) out.innerHTML = localSummaryHtml;
   if (ageEl) ageEl.innerText = 'WHAT-IF';
 
   addLog(`WHAT-IF @ ${lat.toFixed(2)}, ${lon.toFixed(2)} -> CABLES:${impactedCables.length} SHIPS:${shipsCount} AIR:${airCount}`, 'warn');
@@ -521,12 +556,19 @@ async function runWhatIfSimulation(lon, lat) {
     });
     const data = await res.json();
     if (out) {
-      out.innerHTML = res.ok
-        ? formatAiMarkdown(data.reply)
-        : `<span style="color:var(--amber);">${data.message || 'Errore simulazione AI'}</span>`;
+      if (res.ok) {
+        out.innerHTML = formatAiMarkdown(data.reply);
+      } else {
+        out.innerHTML =
+          `<div class="ai-h3">SIMULAZIONE WHAT-IF (${lat.toFixed(2)}°, ${lon.toFixed(2)}° · R=${radiusKm} KM)</div>` +
+          `• <b>Cavi sottomarini nel raggio (${impactedCables.length}):</b> ${impactedCables.slice(0, 8).join(', ') || 'Nessun cavo dorsale rilevato'}<br>` +
+          `• <b>Unità navali AIS bloccate:</b> ${shipsCount} totali (${milShips} militari/SAR)<br>` +
+          `• <b>Velivoli nel settore:</b> ${airCount}<br><br>` +
+          `<span style="color:var(--amber);">Analisi AI non disponibile al momento: ${data.message || 'Quota API esaurita'}</span>`;
+      }
     }
   } catch {
-    if (out) out.innerHTML = '<span style="color:var(--red);">Errore di rete durante la simulazione.</span>';
+    if (out) out.innerHTML += '<br><span style="color:var(--red);">Errore di rete durante l\'analisi AI.</span>';
   }
 }
 
@@ -2245,9 +2287,9 @@ async function generateAiRecap(manual = true) {
 
   try {
     const contextItems = [
-      ...state.allNews.filter(n => n.critical || n.breaking).slice(0, 25),
-      ...state.allNews.slice(0, 20)
-    ].slice(0, 40);
+      ...state.allNews.filter(n => n.critical || n.breaking).slice(0, 18),
+      ...state.allNews.slice(0, 10)
+    ].slice(0, 28);
 
     const res = await fetch('/api/intel-ai', {
       method: 'POST',
@@ -2287,7 +2329,7 @@ async function runInfoWarAnalysis() {
     const res = await fetch('/api/intel-ai', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'infowar', items: state.allNews.slice(0, 36) })
+      body: JSON.stringify({ mode: 'infowar', items: state.allNews.slice(0, 28) })
     });
     const data = await res.json();
     out.innerHTML = res.ok
@@ -2314,7 +2356,7 @@ async function askAiIntel() {
     const res = await fetch('/api/intel-ai', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'ask', question, items: state.allNews.slice(0, 40) })
+      body: JSON.stringify({ mode: 'ask', question, items: state.allNews.slice(0, 28) })
     });
     const data = await res.json();
     if (!res.ok) {
