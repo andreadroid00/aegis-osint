@@ -58,8 +58,20 @@ const state = {
   rightExpanded: false,
   leftWasOpenBeforeExpand: true,
   aiLoading: false,
-  issCoords: null, issTrail: [],
-  rawAircraft: [], lastAirTs: Date.now(), airProvider: 'RADAR',
+  issCoords: null,
+  issTrail: [],
+  satTles: [],
+  satPositions: [],
+  cablesData: null,
+  gpsJamHighCount: 0,
+  firmsHighCount: 0,
+  eqMajorCount: 0,
+  whatIfMode: false,
+  globeEnabled: true,
+  radioPlaying: false,
+  rawAircraft: [],
+  lastAirTs: Date.now(),
+  airProvider: 'RADAR',
   airHistory: new Map(),
   fetchedTraces: new Set(),
   selectedTrack: null,
@@ -69,9 +81,18 @@ const state = {
   expandedDossier: false,
   anomaliesOnly: false,
   terminatorEnabled: false,
-  airAbort: null, camAbort: null, moveTimer: null, shipCountTimer: null, searchTimer: null,
-  airLoading: false, isMoving: false, satEnabled: false, terrainEnabled: false,
-  webcams: [], activeCam: null, camMode: 'player'
+  airAbort: null,
+  camAbort: null,
+  moveTimer: null,
+  shipCountTimer: null,
+  searchTimer: null,
+  airLoading: false,
+  isMoving: false,
+  satEnabled: false,
+  terrainEnabled: false,
+  webcams: [],
+  activeCam: null,
+  camMode: 'player'
 };
 
 const DOM = {
@@ -90,8 +111,13 @@ const DOM = {
   geoResults: document.getElementById('geo-results'),
   btnSat: document.getElementById('btn-sat'),
   btn3d: document.getElementById('btn-3d'),
+  btnGlobe: document.getElementById('btn-globe'),
+  btnWhatIf: document.getElementById('btn-whatif'),
   btnAnomalies: document.getElementById('btn-anomalies'),
-  btnTerminator: document.getElementById('btn-terminator')
+  btnTerminator: document.getElementById('btn-terminator'),
+  tensionPill: document.getElementById('tension-pill'),
+  tensionScore: document.getElementById('tension-score'),
+  reconNextPass: document.getElementById('recon-next-pass')
 };
 
 function setLeftPanelVisible(visible) {
@@ -167,8 +193,9 @@ function toggleRightPanel() {
 }
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && state.rightExpanded) {
-    setRightExpanded(false);
+  if (e.key === 'Escape') {
+    if (state.whatIfMode) toggleWhatIfMode();
+    if (state.rightExpanded) setRightExpanded(false);
   }
 });
 
@@ -181,7 +208,9 @@ function addLog(msg, type = 'info') {
 }
 
 setInterval(() => {
-  DOM.clock.innerText = new Date().toISOString().substr(11, 8) + ' Z';
+  if (!document.hidden) {
+    DOM.clock.innerText = new Date().toISOString().substr(11, 8) + ' Z';
+  }
 }, 1000);
 
 const MAP_STYLES = {
@@ -195,12 +224,51 @@ const map = new maplibregl.Map({
   container: 'map',
   style: MAP_STYLES[initialThemeAttr] || MAP_STYLES.dark,
   center: [14.5, 38.5],
-  zoom: 6.0,
+  zoom: 5.5,
+  renderWorldCopies: false,
   fadeDuration: 0,
-  maxTileCacheSize: 120
+  maxTileCacheSize: 140
 });
 map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
 
+function applyGlobeProjection() {
+  try {
+    if (typeof map.setProjection === 'function') {
+      map.setProjection({ type: state.globeEnabled ? 'globe' : 'mercator' });
+    }
+  } catch {}
+}
+
+function toggleGlobeProjection() {
+  state.globeEnabled = !state.globeEnabled;
+  if (DOM.btnGlobe) DOM.btnGlobe.classList.toggle('active', state.globeEnabled);
+  applyGlobeProjection();
+  addLog(state.globeEnabled ? '3D GLOBE PROJECTION ON (FULL PLANET ZOOM)' : '2D MERCATOR PROJECTION ON');
+}
+
+// --- TENSION / ANOMALY INDEX (0 - 100) ---
+function updateTensionScore() {
+  const milAir = state.rawAircraft.filter(a => a.properties.mil === 1).length;
+  const emgAir = state.rawAircraft.filter(a => isEmergencySquawk(a.properties.squawk)).length;
+  const critNews = state.allNews.filter(n => n.critical).length;
+  const ewHigh = state.gpsJamHighCount || 0;
+  const firmsHigh = state.firmsHighCount || 0;
+  const eqMajor = state.eqMajorCount || 0;
+
+  const raw =
+    milAir * 1.6 +
+    emgAir * 14 +
+    critNews * 2.2 +
+    Math.min(ewHigh * 0.4, 24) +
+    Math.min(firmsHigh * 0.25, 16) +
+    eqMajor * 4;
+
+  const score = Math.max(5, Math.min(99, Math.round(raw)));
+  if (DOM.tensionScore) DOM.tensionScore.innerText = `${score}/100`;
+  if (DOM.tensionPill) DOM.tensionPill.classList.toggle('high', score >= 65);
+}
+
+// --- RICONOSCIMENTO MILITARE / ANOMALIE AIRCRAFT ---
 function detectMilitaryAircraft(a, callsignUpper) {
   if (a.dbFlags && (Number(a.dbFlags) & 1)) return true;
   if (a.mil === true || Number(a.mil) === 1) return true;
@@ -214,6 +282,7 @@ function isEmergencySquawk(squawk) {
   return squawk === '7700' || squawk === '7600' || squawk === '7500';
 }
 
+// --- 1. TERMINATORE GIORNO / NOTTE ---
 function buildTerminatorGeoJSON(date = new Date()) {
   const rad = Math.PI / 180;
   const deg = 180 / Math.PI;
@@ -306,6 +375,7 @@ function toggleDayNight() {
   addLog(state.terminatorEnabled ? 'DAY/NIGHT SOLAR TERMINATOR ON' : 'DAY/NIGHT SOLAR TERMINATOR OFF');
 }
 
+// --- 2. MODALITÀ SOLO ANOMALIE ---
 function applyAnomaliesLayerFilters() {
   const on = state.anomaliesOnly;
 
@@ -335,6 +405,138 @@ function toggleAnomaliesMode() {
   addLog(state.anomaliesOnly ? 'ANOMALIES ONLY MODE: ACTIVE (MIL / EMG / HIGH EW)' : 'ANOMALIES ONLY MODE: OFF', state.anomaliesOnly ? 'warn' : 'info');
 }
 
+// --- 3. SIMULATORE EFFETTO DOMINO ("WHAT-IF") ---
+function toggleWhatIfMode() {
+  state.whatIfMode = !state.whatIfMode;
+  if (DOM.btnWhatIf) DOM.btnWhatIf.classList.toggle('active', state.whatIfMode);
+  map.getCanvas().style.cursor = state.whatIfMode ? 'crosshair' : '';
+  if (!state.whatIfMode && map.getSource('whatif-zone')) {
+    map.getSource('whatif-zone').setData({ type: 'FeatureCollection', features: [] });
+  }
+  addLog(state.whatIfMode ? 'WHAT-IF SIMULATOR ACTIVE: CLICK ANY STRAIT OR CABLE ON MAP' : 'WHAT-IF SIMULATOR OFF', state.whatIfMode ? 'warn' : 'info');
+}
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function buildCirclePolygon(lon, lat, radiusKm, steps = 48) {
+  const coords = [];
+  const latRad = (lat * Math.PI) / 180;
+  const degLat = radiusKm / 111.32;
+  const degLon = radiusKm / (111.32 * Math.max(Math.cos(latRad), 0.12));
+
+  for (let i = 0; i <= steps; i++) {
+    const ang = (i / steps) * Math.PI * 2;
+    coords.push([Number((lon + degLon * Math.cos(ang)).toFixed(4)), Number((lat + degLat * Math.sin(ang)).toFixed(4))]);
+  }
+  return {
+    type: 'FeatureCollection',
+    features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [coords] } }]
+  };
+}
+
+async function runWhatIfSimulation(lon, lat) {
+  const radiusKm = 140;
+  if (!map.getSource('whatif-zone')) {
+    map.addSource('whatif-zone', { type: 'geojson', data: buildCirclePolygon(lon, lat, radiusKm) });
+    map.addLayer({
+      id: 'whatif-fill',
+      type: 'fill',
+      source: 'whatif-zone',
+      paint: { 'fill-color': '#ffb800', 'fill-opacity': 0.18 }
+    });
+    map.addLayer({
+      id: 'whatif-line',
+      type: 'line',
+      source: 'whatif-zone',
+      paint: { 'line-color': '#ffb800', 'line-width': 2.5, 'line-dasharray': [3, 2] }
+    });
+  } else {
+    map.getSource('whatif-zone').setData(buildCirclePolygon(lon, lat, radiusKm));
+  }
+  bringTrackLayersToTop();
+
+  const impactedCables = [];
+  if (state.cablesData?.features) {
+    for (const f of state.cablesData.features) {
+      const name = f.properties?.name || f.properties?.id;
+      if (!name || impactedCables.includes(name)) continue;
+      const geom = f.geometry;
+      const lines = geom.type === 'MultiLineString' ? geom.coordinates : (geom.type === 'LineString' ? [geom.coordinates] : []);
+      const hit = lines.some(line => line.some(pt => Array.isArray(pt) && haversineKm(lat, lon, pt[1], pt[0]) <= radiusKm));
+      if (hit) impactedCables.push(name);
+    }
+  }
+
+  let shipsCount = 0;
+  let milShips = 0;
+  if (map.getLayer('ships-layer')) {
+    try {
+      const sFeats = map.queryRenderedFeatures({ layers: ['ships-layer'] });
+      for (const sf of sFeats) {
+        const sc = sf.geometry?.coordinates;
+        if (Array.isArray(sc) && haversineKm(lat, lon, sc[1], sc[0]) <= radiusKm) {
+          shipsCount++;
+          const t = Number(sf.properties?.type ?? sf.properties?.ship_type ?? 0);
+          if (t === 35 || t === 51 || t === 55 || sf.properties?.kind === 'sar') milShips++;
+        }
+      }
+    } catch {}
+  }
+
+  const airCount = state.rawAircraft.filter(a =>
+    haversineKm(lat, lon, a.properties.baseLat, a.properties.baseLon) <= radiusKm
+  ).length;
+
+  const out = document.getElementById('ai-output');
+  const ageEl = document.getElementById('ai-recap-age');
+  if (out) out.innerHTML = `<span style="color:var(--amber);">SIMULAZIONE WHAT-IF (${lat.toFixed(2)}°, ${lon.toFixed(2)}°): ${impactedCables.length} CAVI, ${shipsCount} NAVI, ${airCount} VOLI...</span>`;
+  if (ageEl) ageEl.innerText = 'WHAT-IF';
+
+  addLog(`WHAT-IF @ ${lat.toFixed(2)}, ${lon.toFixed(2)} -> CABLES:${impactedCables.length} SHIPS:${shipsCount} AIR:${airCount}`, 'warn');
+
+  try {
+    const res = await fetch('/api/intel-ai', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'cascade',
+        simContext: {
+          lat: Number(lat.toFixed(3)),
+          lon: Number(lon.toFixed(3)),
+          radiusKm,
+          cables: impactedCables.slice(0, 8),
+          shipsCount,
+          milShips,
+          airCount
+        }
+      })
+    });
+    const data = await res.json();
+    if (out) {
+      out.innerHTML = res.ok
+        ? formatAiMarkdown(data.reply)
+        : `<span style="color:var(--amber);">${data.message || 'Errore simulazione AI'}</span>`;
+    }
+  } catch {
+    if (out) out.innerHTML = '<span style="color:var(--red);">Errore di rete durante la simulazione.</span>';
+  }
+}
+
+map.on('click', e => {
+  if (state.whatIfMode) {
+    runWhatIfSimulation(e.lngLat.lng, e.lngLat.lat);
+  }
+});
+
+// --- 4. AGGANCIO CAMERA (LOCK TARGET) ---
 function toggleLockTarget(kind, id, label, coords) {
   if (state.lockedTarget && state.lockedTarget.kind === kind && state.lockedTarget.id === id) {
     state.lockedTarget = null;
@@ -359,6 +561,7 @@ function releaseCameraLockOnDrag() {
 
 map.on('dragstart', releaseCameraLockOnDrag);
 
+// --- SCIE & PROIEZIONI ROTTA (AIR & SHIP) ---
 function projectPoint(lon, lat, bearingDeg, distanceNm) {
   const normBearing = (((Number(bearingDeg) || 0) % 360) + 360) % 360;
   const rad = normBearing * 0.0174532925;
@@ -479,12 +682,8 @@ function ensureTrackLayers() {
 }
 
 function bringTrackLayersToTop() {
-  if (map.getLayer('tactical-trail-layer')) {
-    map.moveLayer('tactical-trail-layer');
-  }
-  if (map.getLayer('tactical-projection-layer')) {
-    map.moveLayer('tactical-projection-layer');
-  }
+  if (map.getLayer('tactical-trail-layer')) map.moveLayer('tactical-trail-layer');
+  if (map.getLayer('tactical-projection-layer')) map.moveLayer('tactical-projection-layer');
 }
 
 function renderTacticalTrack() {
@@ -645,9 +844,7 @@ function attachPopupControls(popup, renderFn) {
   if (btnTrail) {
     btnTrail.addEventListener('click', e => {
       e.stopPropagation();
-      if (typeof popup._onToggleTrail === 'function') {
-        popup._onToggleTrail();
-      }
+      if (typeof popup._onToggleTrail === 'function') popup._onToggleTrail();
       popup.setHTML(renderFn(state.expandedDossier));
       attachPopupControls(popup, renderFn);
     });
@@ -655,9 +852,7 @@ function attachPopupControls(popup, renderFn) {
   if (btnLock) {
     btnLock.addEventListener('click', e => {
       e.stopPropagation();
-      if (typeof popup._onToggleLock === 'function') {
-        popup._onToggleLock();
-      }
+      if (typeof popup._onToggleLock === 'function') popup._onToggleLock();
       popup.setHTML(renderFn(state.expandedDossier));
       attachPopupControls(popup, renderFn);
     });
@@ -665,9 +860,7 @@ function attachPopupControls(popup, renderFn) {
 }
 
 function openAirDossierPopup(p, coords) {
-  if (state.activePopup) {
-    state.activePopup.remove();
-  }
+  if (state.activePopup) state.activePopup.remove();
   state.expandedDossier = false;
   state.activeAirProps = p;
   const trackColor = p.mil ? '#ff2a4b' : '#00f0ff';
@@ -687,12 +880,8 @@ function openAirDossierPopup(p, coords) {
     }
   });
 
-  popup._onToggleTrail = () => {
-    toggleTrackForTarget('air', p.trackId, p.callsign, trackColor, coords, p.hdgNum, p.gsKnots, p.hex);
-  };
-  popup._onToggleLock = () => {
-    toggleLockTarget('air', p.trackId, p.callsign, coords);
-  };
+  popup._onToggleTrail = () => toggleTrackForTarget('air', p.trackId, p.callsign, trackColor, coords, p.hdgNum, p.gsKnots, p.hex);
+  popup._onToggleLock = () => toggleLockTarget('air', p.trackId, p.callsign, coords);
   attachPopupControls(popup, exp => formatAirDossierHtml(state.activeAirProps || p, exp, isTrackedNow(), isLockedNow()));
 }
 
@@ -703,9 +892,7 @@ function toggleSatellite() {
   if (!map.getSource('satellite')) {
     map.addSource('satellite', {
       type: 'raster',
-      tiles: [
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-      ],
+      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
       tileSize: 256,
       maxzoom: 19
     });
@@ -717,16 +904,13 @@ function toggleSatellite() {
       ['cables-layer', 'ships-layer', 'air-layer', 'gpsjam-fill', 'firms-layer', 'cams-layer'].includes(l.id)
     )?.id;
 
-    map.addLayer(
-      {
-        id: 'satellite-layer',
-        type: 'raster',
-        source: 'satellite',
-        layout: { visibility: state.satEnabled ? 'visible' : 'none' },
-        paint: { 'raster-opacity': 1.0 }
-      },
-      targetBefore
-    );
+    map.addLayer({
+      id: 'satellite-layer',
+      type: 'raster',
+      source: 'satellite',
+      layout: { visibility: state.satEnabled ? 'visible' : 'none' },
+      paint: { 'raster-opacity': 1.0 }
+    }, targetBefore);
   } else {
     map.setLayoutProperty('satellite-layer', 'visibility', state.satEnabled ? 'visible' : 'none');
   }
@@ -742,9 +926,7 @@ function toggle3DTerrain() {
   if (!map.getSource('dem-terrain')) {
     map.addSource('dem-terrain', {
       type: 'raster-dem',
-      tiles: [
-        'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
-      ],
+      tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
       encoding: 'terrarium',
       tileSize: 512,
       maxzoom: 11
@@ -766,30 +948,26 @@ function toggle3DTerrain() {
 let isStyleSwitching = false;
 
 function reapplyMapOverlaysAfterStyleChange() {
+  applyGlobeProjection();
   if (state.satEnabled && map.getSource('satellite')) {
     const layers = map.getStyle().layers || [];
     const targetBefore = layers.find(l =>
       ['cables-layer', 'ships-layer', 'air-layer', 'gpsjam-fill', 'firms-layer', 'cams-layer'].includes(l.id)
     )?.id;
     if (!map.getLayer('satellite-layer')) {
-      map.addLayer(
-        {
-          id: 'satellite-layer',
-          type: 'raster',
-          source: 'satellite',
-          layout: { visibility: 'visible' },
-          paint: { 'raster-opacity': 1.0 }
-        },
-        targetBefore
-      );
+      map.addLayer({
+        id: 'satellite-layer',
+        type: 'raster',
+        source: 'satellite',
+        layout: { visibility: 'visible' },
+        paint: { 'raster-opacity': 1.0 }
+      }, targetBefore);
     }
   }
   if (state.terrainEnabled && map.getSource('dem-terrain')) {
     map.setTerrain({ source: 'dem-terrain', exaggeration: 2.1 });
   }
-  if (state.terminatorEnabled) {
-    updateTerminatorLayer();
-  }
+  if (state.terminatorEnabled) updateTerminatorLayer();
   ensureTrackLayers();
   ensureAircraftLayer();
   syncAirLabelsTheme();
@@ -802,7 +980,7 @@ function reapplyMapOverlaysAfterStyleChange() {
   loadGdeltMap();
   loadGpsJam();
   loadFirmsThermal();
-  loadISS();
+  updateOrbitalConstellation();
   loadEarthquakes();
   loadNasaEvents();
 }
@@ -811,16 +989,9 @@ function syncAirLabelsTheme() {
   if (!map.getLayer('air-labels-layer')) return;
   const isLight = (document.documentElement.getAttribute('data-theme') || 'dark') === 'light';
   map.setPaintProperty('air-labels-layer', 'text-color', [
-    'case',
-    ['==', ['get', 'mil'], 1],
-    '#ff2a4b',
-    isLight ? '#0f172a' : '#e2f6ff'
+    'case', ['==', ['get', 'mil'], 1], '#ff2a4b', isLight ? '#0f172a' : '#e2f6ff'
   ]);
-  map.setPaintProperty(
-    'air-labels-layer',
-    'text-halo-color',
-    isLight ? 'rgba(248, 251, 255, 0.92)' : 'rgba(5, 13, 23, 0.9)'
-  );
+  map.setPaintProperty('air-labels-layer', 'text-halo-color', isLight ? 'rgba(248, 251, 255, 0.92)' : 'rgba(5, 13, 23, 0.9)');
 }
 
 function syncMapThemeStyle(theme) {
@@ -847,18 +1018,14 @@ function syncThemeButton() {
     btn.classList.toggle('active', current === 'light');
   }
   const metaTheme = document.querySelector('meta[name="theme-color"]');
-  if (metaTheme) {
-    metaTheme.setAttribute('content', current === 'dark' ? '#03070c' : '#e6eef6');
-  }
+  if (metaTheme) metaTheme.setAttribute('content', current === 'dark' ? '#02050a' : '#dde7f2');
 }
 
 function toggleTheme() {
   const current = document.documentElement.getAttribute('data-theme') || 'dark';
   const next = current === 'dark' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', next);
-  try {
-    localStorage.setItem('aegis_theme', next);
-  } catch {}
+  try { localStorage.setItem('aegis_theme', next); } catch {}
   syncThemeButton();
   syncMapThemeStyle(next);
   addLog(`UI THEME -> ${next.toUpperCase()}`);
@@ -866,6 +1033,7 @@ function toggleTheme() {
 
 syncThemeButton();
 
+// --- RICERCA GLOBALE (VOLI, NAVI, SATELLITI E LOCALITÀ) ---
 function closeSearchResults() {
   DOM.geoResults.classList.remove('open');
   DOM.geoResults.innerHTML = '';
@@ -894,7 +1062,23 @@ function findMatchingTargets(queryUpper) {
         lat,
         airProps: p
       });
-      if (matches.length >= 6) break;
+      if (matches.length >= 5) break;
+    }
+  }
+
+  for (let i = 0; i < state.satPositions.length; i++) {
+    const s = state.satPositions[i];
+    if (s.name.toUpperCase().includes(queryUpper) || s.cat.toUpperCase().includes(queryUpper)) {
+      matches.push({
+        kind: 'sat',
+        title: `🛰 ${s.name}`,
+        sub: `${s.cat} · ALT ${Math.round(s.altKm)} km`,
+        badge: 'SAT',
+        badgeColor: 'var(--green)',
+        lon: s.lon,
+        lat: s.lat
+      });
+      if (matches.length >= 7) break;
     }
   }
 
@@ -935,7 +1119,7 @@ function renderSearchDropdown(targetMatches, geoItems) {
   let html = '';
 
   if (targetMatches.length > 0) {
-    html += `<div class="search-group-hdr">LIVE RADAR & AIS TARGETS (${targetMatches.length})</div>`;
+    html += `<div class="search-group-hdr">LIVE RADAR, ORBIT & AIS TARGETS (${targetMatches.length})</div>`;
     html += targetMatches.map((t, idx) => `
       <div class="search-item" data-target-idx="${idx}">
         <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
@@ -971,12 +1155,9 @@ function renderSearchDropdown(targetMatches, geoItems) {
       closeSearchResults();
       DOM.geoInput.blur();
       if (!item) return;
-      map.flyTo({ center: [item.lon, item.lat], zoom: Math.max(map.getZoom(), 8.2), speed: 1.5 });
-      if (item.kind === 'air' && item.airProps) {
-        openAirDossierPopup(item.airProps, [item.lon, item.lat]);
-      } else if (item.kind === 'ship' && item.shipFeature) {
-        openShipDossierFromFeature(item.shipFeature);
-      }
+      map.flyTo({ center: [item.lon, item.lat], zoom: item.kind === 'sat' ? 3.5 : Math.max(map.getZoom(), 8.2), speed: 1.5 });
+      if (item.kind === 'air' && item.airProps) openAirDossierPopup(item.airProps, [item.lon, item.lat]);
+      else if (item.kind === 'ship' && item.shipFeature) openShipDossierFromFeature(item.shipFeature);
       addLog(`TARGET ACQUIRED: ${item.title}`);
     });
   });
@@ -988,9 +1169,7 @@ function renderSearchDropdown(targetMatches, geoItems) {
       closeSearchResults();
       DOM.geoInput.value = el.dataset.name.split(',')[0];
       DOM.geoInput.blur();
-      if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
-        flyTo(lon, lat, 9.5);
-      }
+      if (!Number.isNaN(lat) && !Number.isNaN(lon)) flyTo(lon, lat, 9.5);
     });
   });
 }
@@ -1002,10 +1181,8 @@ DOM.geoInput.addEventListener('input', () => {
     closeSearchResults();
     return;
   }
-
   const targetMatches = findMatchingTargets(q.toUpperCase());
   renderSearchDropdown(targetMatches, []);
-
   if (q.length < 3) return;
 
   state.searchTimer = setTimeout(async () => {
@@ -1031,9 +1208,7 @@ DOM.geoInput.addEventListener('keydown', e => {
 });
 
 document.addEventListener('click', e => {
-  if (!e.target.closest('.search-box') && !e.target.closest('#geo-results')) {
-    closeSearchResults();
-  }
+  if (!e.target.closest('.search-box') && !e.target.closest('#geo-results')) closeSearchResults();
 });
 
 function loadSvgIcon(name, svgStr) {
@@ -1046,13 +1221,14 @@ function loadSvgIcon(name, svgStr) {
 
 function bindPopup(layerId, htmlFn) {
   map.on('click', layerId, e => {
+    if (state.whatIfMode) return;
     const coords = e.features[0].geometry.type === 'Point'
       ? e.features[0].geometry.coordinates.slice()
       : e.lngLat;
     new maplibregl.Popup().setLngLat(coords).setHTML(htmlFn(e.features[0].properties)).addTo(map);
   });
-  map.on('mouseenter', layerId, () => map.getCanvas().style.cursor = 'pointer');
-  map.on('mouseleave', layerId, () => map.getCanvas().style.cursor = '');
+  map.on('mouseenter', layerId, () => { if (!state.whatIfMode) map.getCanvas().style.cursor = 'pointer'; });
+  map.on('mouseleave', layerId, () => { if (!state.whatIfMode) map.getCanvas().style.cursor = ''; });
 }
 
 let coordsRaf = null;
@@ -1073,8 +1249,73 @@ function flyTo(lng, lat, zoom) {
   map.flyTo({ center: [lng, lat], zoom, speed: 1.5 });
   addLog(`JUMP -> ${lat.toFixed(1)}, ${lng.toFixed(1)}`);
 }
-function jumpToISS() { if (state.issCoords) { map.flyTo({ center: state.issCoords, zoom: 4.0, speed: 1.5 }); addLog('LOCKED ON ISS'); } }
 
+function jumpToISS() {
+  if (state.issCoords) {
+    if (state.rightExpanded) setRightExpanded(false);
+    map.flyTo({ center: state.issCoords, zoom: 3.5, speed: 1.5 });
+    addLog('LOCKED ON ISS');
+  }
+}
+
+// --- RADIO ATC / HF COMMS + VISUALIZER ---
+function drawRadioVisualizer() {
+  const canvas = document.getElementById('radio-visualizer');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const bars = 36;
+  const barW = w / bars;
+  for (let i = 0; i < bars; i++) {
+    const amp = state.radioPlaying
+      ? (0.2 + 0.8 * Math.abs(Math.sin(Date.now() * 0.006 + i * 0.45)))
+      : 0.08;
+    const bh = Math.max(2, amp * (h - 4));
+    ctx.fillStyle = state.radioPlaying ? '#d946ef' : '#475569';
+    ctx.fillRect(i * barW + 1, (h - bh) / 2, Math.max(2, barW - 2), bh);
+  }
+}
+
+function toggleRadioAudio() {
+  const audio = document.getElementById('radio-audio');
+  const btn = document.getElementById('btn-radio-play');
+  const status = document.getElementById('radio-status');
+  const sel = document.getElementById('radio-freq-select');
+  if (!audio) return;
+
+  if (state.radioPlaying) {
+    audio.pause();
+    audio.src = '';
+    state.radioPlaying = false;
+    if (btn) { btn.innerText = '▶ LISTEN'; btn.classList.remove('active'); }
+    if (status) status.innerText = 'STANDBY · SELECT FREQ';
+    addLog('COMMS SDR STREAM STOPPED');
+    return;
+  }
+
+  audio.src = sel.value;
+  audio.play().then(() => {
+    state.radioPlaying = true;
+    if (btn) { btn.innerText = '■ STOP'; btn.classList.add('active'); }
+    if (status) status.innerText = `LIVE · ${sel.options[sel.selectedIndex].text}`;
+    addLog(`COMMS TUNED -> ${sel.options[sel.selectedIndex].text}`);
+  }).catch(() => {
+    if (status) status.innerText = 'STREAM BLOCKED OR OFFLINE';
+    addLog('ATC AUDIO STREAM UNAVAILABLE', 'warn');
+  });
+}
+
+function changeRadioChannel() {
+  if (state.radioPlaying) {
+    toggleRadioAudio();
+    toggleRadioAudio();
+  }
+}
+
+// --- MARITIME AIS GLOBAL ---
 function decodeShipInfo(code, kind) {
   if (kind === 'sar') return { label: 'SEARCH & RESCUE', color: '#ff2a4b', mil: true };
   if (kind === 'aton') return { label: 'NAV AID / BUOY', color: '#94a3b8', mil: false };
@@ -1134,9 +1375,7 @@ function buildShipPopupHtml(d, expanded, isTracked, isLocked) {
 }
 
 async function openShipDossierFromFeature(f) {
-  if (state.activePopup) {
-    state.activePopup.remove();
-  }
+  if (state.activePopup) state.activePopup.remove();
   const p = f.properties || {};
   const coords = f.geometry.coordinates.slice();
   const mmsi = String(p.mmsi || f.id || 'N/A');
@@ -1176,16 +1415,10 @@ async function openShipDossierFromFeature(f) {
     .addTo(map);
 
   state.activePopup = popup;
-  popup.on('close', () => {
-    if (state.activePopup === popup) state.activePopup = null;
-  });
+  popup.on('close', () => { if (state.activePopup === popup) state.activePopup = null; });
 
-  popup._onToggleTrail = () => {
-    toggleTrackForTarget('ship', mmsi, dossierData.name, dossierData.color, coords, dossierData.hdgNum, dossierData.sogNum);
-  };
-  popup._onToggleLock = () => {
-    toggleLockTarget('ship', mmsi, dossierData.name, coords);
-  };
+  popup._onToggleTrail = () => toggleTrackForTarget('ship', mmsi, dossierData.name, dossierData.color, coords, dossierData.hdgNum, dossierData.sogNum);
+  popup._onToggleLock = () => toggleLockTarget('ship', mmsi, dossierData.name, coords);
   attachPopupControls(popup, exp => buildShipPopupHtml(dossierData, exp, isTrackedNow(), isLockedNow()));
 
   if (mmsi && mmsi !== 'N/A') {
@@ -1310,9 +1543,7 @@ function updateShipCount() {
         if (Math.hypot(cur.lng - nextCoords[0], cur.lat - nextCoords[1]) > 0.0005) {
           map.easeTo({ center: nextCoords, duration: 400 });
         }
-        if (state.activePopup) {
-          state.activePopup.setLngLat(nextCoords);
-        }
+        if (state.activePopup) state.activePopup.setLngLat(nextCoords);
       }
     }
   } catch {}
@@ -1365,11 +1596,11 @@ function initMaritimeAIS() {
       applyShipFilters();
 
       map.on('click', 'ships-layer', e => {
-        openShipDossierFromFeature(e.features[0]);
+        if (!state.whatIfMode) openShipDossierFromFeature(e.features[0]);
       });
 
-      map.on('mouseenter', 'ships-layer', () => map.getCanvas().style.cursor = 'pointer');
-      map.on('mouseleave', 'ships-layer', () => map.getCanvas().style.cursor = '');
+      map.on('mouseenter', 'ships-layer', () => { if (!state.whatIfMode) map.getCanvas().style.cursor = 'pointer'; });
+      map.on('mouseleave', 'ships-layer', () => { if (!state.whatIfMode) map.getCanvas().style.cursor = ''; });
       map.on('idle', scheduleShipCount);
     }
     bringTrackLayersToTop();
@@ -1413,6 +1644,7 @@ async function loadSubseaCables() {
     if (!res.ok) throw new Error('Proxy');
     const data = await res.json();
     if (!data.features || !data.features.length) throw new Error('Empty');
+    state.cablesData = data;
     document.getElementById('cables-count').innerText = `${data.features.length} DORSALI GLOBALI`;
 
     if (!map.getSource('cables')) {
@@ -1539,6 +1771,7 @@ async function loadWebcams() {
   }
 }
 
+// --- AIRSPACE + ETICHETTE ZOOM ---
 function ensureAircraftLayer() {
   if (!map.getSource('aircraft')) {
     map.addSource('aircraft', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -1556,13 +1789,14 @@ function ensureAircraftLayer() {
     });
 
     map.on('click', 'air-layer', e => {
+      if (state.whatIfMode) return;
       const p = e.features[0].properties;
       const coords = e.features[0].geometry.coordinates.slice();
       openAirDossierPopup(p, coords);
     });
 
-    map.on('mouseenter', 'air-layer', () => map.getCanvas().style.cursor = 'pointer');
-    map.on('mouseleave', 'air-layer', () => map.getCanvas().style.cursor = '');
+    map.on('mouseenter', 'air-layer', () => { if (!state.whatIfMode) map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', 'air-layer', () => { if (!state.whatIfMode) map.getCanvas().style.cursor = ''; });
   }
 
   if (!map.getLayer('air-labels-layer')) {
@@ -1642,15 +1876,14 @@ function renderFilteredAircraft(force = false) {
   map.getSource('aircraft').setData({ type: 'FeatureCollection', features: filtered });
   DOM.airCount.innerText = `${filtered.length} VOLI (${milCount} MIL)${state.anomaliesOnly ? ' [ANOM]' : ` [${state.airProvider}]`}`;
   renderTacticalTrack();
+  updateTensionScore();
 
   if (lockedCoords && !state.isMoving) {
     const cur = map.getCenter();
     if (Math.hypot(cur.lng - lockedCoords[0], cur.lat - lockedCoords[1]) > 0.0005) {
       map.jumpTo({ center: lockedCoords });
     }
-    if (state.activePopup) {
-      state.activePopup.setLngLat(lockedCoords);
-    }
+    if (state.activePopup) state.activePopup.setLngLat(lockedCoords);
   }
 }
 
@@ -1658,9 +1891,7 @@ async function loadAircraft(isManualMove = false) {
   if (!DOM.toggleAir.checked) return;
   if (state.airLoading && !isManualMove) return;
 
-  if (isManualMove && state.airAbort) {
-    state.airAbort.abort();
-  }
+  if (isManualMove && state.airAbort) state.airAbort.abort();
 
   const ctrl = new AbortController();
   state.airAbort = ctrl;
@@ -1677,9 +1908,7 @@ async function loadAircraft(isManualMove = false) {
 
     const nowTs = Date.now();
     state.lastAirTs = nowTs;
-    if (json.provider) {
-      state.airProvider = json.provider;
-    }
+    if (json.provider) state.airProvider = json.provider;
 
     const parsed = (json.ac || [])
       .filter(a => Number.isFinite(Number(a.lat)) && Number.isFinite(Number(a.lon)))
@@ -1735,6 +1964,7 @@ async function loadAircraft(isManualMove = false) {
   }
 }
 
+// --- VERIFIED NEWS ---
 function extractImg(item) {
   if (item.thumbnail && item.thumbnail.startsWith('http')) return item.thumbnail;
   if (item.enclosure && item.enclosure.link && item.enclosure.link.startsWith('http')) return item.enclosure.link;
@@ -1746,9 +1976,7 @@ const cleanText = html => (html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, 
 
 function detectNewsLocation(text) {
   for (let i = 0; i < NEWS_GEO_HOTSPOTS.length; i++) {
-    if (NEWS_GEO_HOTSPOTS[i].rx.test(text)) {
-      return NEWS_GEO_HOTSPOTS[i];
-    }
+    if (NEWS_GEO_HOTSPOTS[i].rx.test(text)) return NEWS_GEO_HOTSPOTS[i];
   }
   return null;
 }
@@ -1771,11 +1999,8 @@ function setNewsChannel(ch, btn) {
 }
 
 function toggleNewsExpand(id) {
-  if (state.expandedNewsIds.has(id)) {
-    state.expandedNewsIds.delete(id);
-  } else {
-    state.expandedNewsIds.add(id);
-  }
+  if (state.expandedNewsIds.has(id)) state.expandedNewsIds.delete(id);
+  else state.expandedNewsIds.add(id);
   renderNewsList();
 }
 
@@ -1784,21 +2009,13 @@ function renderNewsList() {
   const q = state.newsSearchQuery.trim().toLowerCase();
 
   let filtered = state.allNews;
-
-  if (state.channel === 'critical') {
-    filtered = filtered.filter(n => n.critical);
-  } else if (state.channel === 'breaking') {
-    filtered = filtered.filter(n => n.breaking);
-  } else {
-    filtered = filtered.filter(n => n.category === state.channel);
-  }
+  if (state.channel === 'critical') filtered = filtered.filter(n => n.critical);
+  else if (state.channel === 'breaking') filtered = filtered.filter(n => n.breaking);
+  else filtered = filtered.filter(n => n.category === state.channel);
 
   if (q) {
     filtered = filtered.filter(
-      n =>
-        n.title.toLowerCase().includes(q) ||
-        n.desc.toLowerCase().includes(q) ||
-        n.src.toLowerCase().includes(q)
+      n => n.title.toLowerCase().includes(q) || n.desc.toLowerCase().includes(q) || n.src.toLowerCase().includes(q)
     );
   }
 
@@ -1908,9 +2125,7 @@ async function loadVerifiedNews(manual = false) {
       merged.push(item);
     }
 
-    if (merged.length > 0) {
-      state.allNews = merged;
-    }
+    if (merged.length > 0) state.allNews = merged;
 
     const critCount = state.allNews.filter(n => n.critical).length;
     const brkCount = state.allNews.filter(n => n.breaking).length;
@@ -1920,11 +2135,10 @@ async function loadVerifiedNews(manual = false) {
     if (brkBadge) brkBadge.innerText = brkCount;
 
     renderNewsList();
+    updateTensionScore();
     checkScheduledAiRecap();
 
-    if (manual) {
-      addLog(`WIRE SYNCED: ${state.allNews.length} NEWS (${critCount} CRIT / ${brkCount} BREAKING)`);
-    }
+    if (manual) addLog(`WIRE SYNCED: ${state.allNews.length} NEWS (${critCount} CRIT / ${brkCount} BREAKING)`);
   } catch {
     addLog('WIRE ERROR', 'err');
   }
@@ -1935,7 +2149,7 @@ document.getElementById('news-search-input').addEventListener('input', e => {
   renderNewsList();
 });
 
-// --- AI INTEL ANALYST (RECAP PERIODICO + Q&A) ---
+// --- AI INTEL ANALYST (RECAP + INFO-WAR + Q&A) ---
 function toggleAiBox() {
   const box = document.getElementById('ai-intel-box');
   const panel = document.getElementById('intel-panel');
@@ -1946,10 +2160,7 @@ function toggleAiBox() {
   if (box.classList.contains('ai-full')) {
     box.classList.remove('ai-full');
     panel.classList.remove('ai-full-mode');
-    if (btnExp) {
-      btnExp.innerText = '⤢ FULL AI';
-      btnExp.classList.remove('active');
-    }
+    if (btnExp) { btnExp.innerText = '⤢ FULL AI'; btnExp.classList.remove('active'); }
   }
 
   const collapsed = body.classList.toggle('collapsed');
@@ -1977,9 +2188,7 @@ function toggleAiExpand() {
 function copyAiOutput() {
   const txt = document.getElementById('ai-output')?.innerText || '';
   if (!txt) return;
-  navigator.clipboard?.writeText(txt).then(() => {
-    addLog('AI BRIEFING COPIATO NEGLI APPUNTI');
-  }).catch(() => {});
+  navigator.clipboard?.writeText(txt).then(() => addLog('AI BRIEFING COPIATO NEGLI APPUNTI')).catch(() => {});
 }
 
 function formatAiMarkdown(text) {
@@ -1998,15 +2207,11 @@ function loadSavedAiRecap() {
   try {
     const saved = JSON.parse(localStorage.getItem('aegis_ai_recap') || 'null');
     const savedInterval = localStorage.getItem('aegis_ai_interval');
-    if (savedInterval) {
-      document.getElementById('ai-auto-interval').value = savedInterval;
-    }
+    if (savedInterval) document.getElementById('ai-auto-interval').value = savedInterval;
     if (saved && saved.reply) {
       document.getElementById('ai-output').innerHTML = formatAiMarkdown(saved.reply);
       const ageEl = document.getElementById('ai-recap-age');
-      if (ageEl && saved.ts) {
-        ageEl.innerText = `UPD ${formatRelativeTime(saved.ts).toUpperCase()}`;
-      }
+      if (ageEl && saved.ts) ageEl.innerText = `UPD ${formatRelativeTime(saved.ts).toUpperCase()}`;
     }
   } catch {}
 }
@@ -2016,17 +2221,12 @@ function checkScheduledAiRecap() {
   if (!hours || !state.allNews.length || state.aiLoading) return;
   try {
     const saved = JSON.parse(localStorage.getItem('aegis_ai_recap') || 'null');
-    const lastTs = saved?.ts || 0;
-    if (Date.now() - lastTs >= hours * 3600 * 1000) {
-      generateAiRecap(false);
-    }
+    if (Date.now() - (saved?.ts || 0) >= hours * 3600 * 1000) generateAiRecap(false);
   } catch {}
 }
 
 document.getElementById('ai-auto-interval').addEventListener('change', e => {
-  try {
-    localStorage.setItem('aegis_ai_interval', e.target.value);
-  } catch {}
+  try { localStorage.setItem('aegis_ai_interval', e.target.value); } catch {}
   checkScheduledAiRecap();
 });
 
@@ -2065,9 +2265,7 @@ async function generateAiRecap(manual = true) {
     const nowTs = Date.now();
     out.innerHTML = formatAiMarkdown(data.reply);
     if (ageEl) ageEl.innerText = 'UPD ORA';
-    try {
-      localStorage.setItem('aegis_ai_recap', JSON.stringify({ reply: data.reply, ts: nowTs, model: data.model }));
-    } catch {}
+    try { localStorage.setItem('aegis_ai_recap', JSON.stringify({ reply: data.reply, ts: nowTs, model: data.model })); } catch {}
     if (manual) addLog(`AI INTEL RECAP GENERATO (${data.model || 'GEMINI'})`);
   } catch {
     out.innerHTML = '<span style="color:var(--red);">Connessione AI non disponibile.</span>';
@@ -2077,11 +2275,36 @@ async function generateAiRecap(manual = true) {
   }
 }
 
+async function runInfoWarAnalysis() {
+  if (state.aiLoading || !state.allNews.length) return;
+  state.aiLoading = true;
+  const out = document.getElementById('ai-output');
+  const ageEl = document.getElementById('ai-recap-age');
+  out.innerHTML = '<span style="color:var(--magenta);">ANALISI DIVERGENZA NARRATIVA (INFO-WAR) IN CORSO...</span>';
+  if (ageEl) ageEl.innerText = 'INFO-WAR';
+
+  try {
+    const res = await fetch('/api/intel-ai', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'infowar', items: state.allNews.slice(0, 36) })
+    });
+    const data = await res.json();
+    out.innerHTML = res.ok
+      ? formatAiMarkdown(data.reply)
+      : `<span style="color:var(--amber);">${data.message || 'Errore Info-War'}</span>`;
+    addLog('INFO-WAR NARRATIVE ANALYSIS READY');
+  } catch {
+    out.innerHTML = '<span style="color:var(--red);">Errore di connessione Info-War.</span>';
+  } finally {
+    state.aiLoading = false;
+  }
+}
+
 async function askAiIntel() {
   const input = document.getElementById('ai-question');
   const question = input.value.trim();
-  if (!question || state.aiLoading) return;
-  if (!state.allNews.length) return;
+  if (!question || state.aiLoading || !state.allNews.length) return;
 
   state.aiLoading = true;
   const out = document.getElementById('ai-output');
@@ -2091,19 +2314,13 @@ async function askAiIntel() {
     const res = await fetch('/api/intel-ai', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        mode: 'ask',
-        question,
-        items: state.allNews.slice(0, 40)
-      })
+      body: JSON.stringify({ mode: 'ask', question, items: state.allNews.slice(0, 40) })
     });
     const data = await res.json();
-
     if (!res.ok) {
       out.innerHTML = `<span style="color:var(--amber);">${data.message || 'Errore AI'}</span>`;
       return;
     }
-
     input.value = '';
     out.innerHTML = formatAiMarkdown(data.reply);
     addLog('AI INTEL Q&A COMPLETATA');
@@ -2120,6 +2337,127 @@ document.getElementById('ai-question').addEventListener('keydown', e => {
 
 loadSavedAiRecap();
 
+// --- ORBITAL RECON CONSTELLATION (SATELLITE.JS + CELESTRAK TLE) ---
+async function loadSatelliteTles() {
+  try {
+    const res = await fetch('/api/satellites');
+    if (!res.ok) return;
+    const data = await res.json();
+    if (Array.isArray(data.satellites) && data.satellites.length) {
+      state.satTles = data.satellites;
+      updateOrbitalConstellation();
+      addLog(`ORBITAL TLE SYNCED (${data.source}): ${state.satTles.length} SATS`);
+    }
+  } catch {}
+}
+
+function updateOrbitalConstellation() {
+  const satLib = window.satellite;
+  if (!satLib || !state.satTles.length) return;
+
+  const now = new Date();
+  const gmst = satLib.gstime(now);
+  const center = map.getCenter();
+  const points = [];
+  const swaths = [];
+  const positions = [];
+  let closestInfo = null;
+
+  for (const sat of state.satTles) {
+    try {
+      const satrec = satLib.twoline2satrec(sat.line1, sat.line2);
+      const pv = satLib.propagate(satrec, now);
+      if (!pv?.position || typeof pv.position === 'boolean') continue;
+
+      const geo = satLib.eciGeodetic(pv.position, gmst);
+      const lon = satLib.degreesLong(geo.longitude);
+      const lat = satLib.degreesLat(geo.latitude);
+      const altKm = geo.height;
+
+      if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue;
+
+      if (sat.name.includes('ISS')) {
+        state.issCoords = [lon, lat];
+        if (state.issTrail.length && Math.abs(state.issTrail[state.issTrail.length - 1][0] - lon) > 180) state.issTrail.length = 0;
+        state.issTrail.push([lon, lat]);
+        if (state.issTrail.length > 80) state.issTrail.shift();
+        document.getElementById('iss-count').innerText = `ISS ${Math.round(altKm)}km · ${state.satTles.length} SATS LIVE`;
+      }
+
+      positions.push({ name: sat.name, cat: sat.cat, lon, lat, altKm });
+
+      points.push({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [lon, lat] },
+        properties: { name: sat.name, cat: sat.cat, alt: `${Math.round(altKm)} km`, color: sat.color }
+      });
+
+      const swathCircle = buildCirclePolygon(lon, lat, sat.swathKm || 250, 32);
+      swathCircle.features[0].properties = { name: sat.name, color: sat.color };
+      swaths.push(swathCircle.features[0]);
+
+      const distKm = haversineKm(center.lat, center.lng, lat, lon);
+      if (!closestInfo || distKm < closestInfo.distKm) {
+        closestInfo = { name: sat.name, cat: sat.cat, distKm };
+      }
+    } catch {}
+  }
+
+  state.satPositions = positions;
+
+  if (DOM.reconNextPass && closestInfo) {
+    const mins = Math.max(1, Math.round(closestInfo.distKm / 420));
+    DOM.reconNextPass.innerText = `NEAREST RECON: ${closestInfo.name} (${Math.round(closestInfo.distKm)} km · ~${mins}m)`;
+  }
+
+  const vis = document.getElementById('toggle-iss')?.checked !== false ? 'visible' : 'none';
+  const ptGeo = { type: 'FeatureCollection', features: points };
+  const swGeo = { type: 'FeatureCollection', features: swaths };
+
+  if (!map.getSource('recon-swaths')) {
+    map.addSource('recon-swaths', { type: 'geojson', data: swGeo });
+    map.addLayer({
+      id: 'recon-swaths-layer',
+      type: 'fill',
+      source: 'recon-swaths',
+      layout: { visibility: vis },
+      paint: { 'fill-color': ['coalesce', ['get', 'color'], '#00f0ff'], 'fill-opacity': 0.08 }
+    });
+  } else {
+    map.getSource('recon-swaths').setData(swGeo);
+    map.setLayoutProperty('recon-swaths-layer', 'visibility', vis);
+  }
+
+  if (!map.getSource('recon-sats')) {
+    map.addSource('recon-sats', { type: 'geojson', data: ptGeo });
+    map.addLayer({
+      id: 'recon-sats-layer',
+      type: 'circle',
+      source: 'recon-sats',
+      layout: { visibility: vis },
+      paint: {
+        'circle-radius': 5.5,
+        'circle-color': ['coalesce', ['get', 'color'], '#00ff66'],
+        'circle-stroke-width': 1.5,
+        'circle-stroke-color': '#ffffff'
+      }
+    });
+    bindPopup('recon-sats-layer', p => `
+      <div class="dossier-hdr">ORBITAL // ${p.name}</div>
+      <div class="dossier-row"><span class="dossier-k">SENSOR:</span><span class="dossier-v">${p.cat}</span></div>
+      <div class="dossier-row"><span class="dossier-k">ALTITUDE:</span><span class="dossier-v" style="color:var(--green);">${p.alt}</span></div>
+    `);
+  } else {
+    map.getSource('recon-sats').setData(ptGeo);
+    map.setLayoutProperty('recon-sats-layer', 'visibility', vis);
+  }
+
+  if (state.issCoords && map.getSource('iss-trail')) {
+    map.getSource('iss-trail').setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: state.issTrail } });
+  }
+}
+
+// --- CONFLICTS ---
 async function loadGdeltMap() {
   try {
     const data = await (await fetch('/api/conflicts')).json();
@@ -2134,12 +2472,15 @@ async function loadGdeltMap() {
   } catch { document.getElementById('gdelt-count').innerText = 'STANDBY'; }
 }
 
+// --- EW // GPS JAMMING ---
 async function loadGpsJam() {
   try {
     const res = await fetch('/data/gpsjam.geojson');
     if (!res.ok) throw new Error('Not ready');
     const data = await res.json();
     const feats = data.features || [];
+    state.gpsJamHighCount = feats.filter(f => f.properties?.level === 'high').length;
+    updateTensionScore();
     const dateTag = data.metadata?.date || 'LIVE';
     document.getElementById('gpsjam-count').innerText = `${feats.length} ZONE EW (${dateTag})`;
 
@@ -2151,10 +2492,7 @@ async function loadGpsJam() {
       const beforeId = map.getLayer('ships-layer') ? 'ships-layer' : undefined;
 
       map.addLayer({
-        id: 'gpsjam-fill',
-        type: 'fill',
-        source: 'gpsjam',
-        layout: { visibility: vis },
+        id: 'gpsjam-fill', type: 'fill', source: 'gpsjam', layout: { visibility: vis },
         paint: {
           'fill-color': ['match', ['get', 'level'], 'high', '#ff2a4b', '#ffb800'],
           'fill-opacity': ['match', ['get', 'level'], 'high', 0.42, 0.25]
@@ -2162,15 +2500,8 @@ async function loadGpsJam() {
       }, beforeId);
 
       map.addLayer({
-        id: 'gpsjam-outline',
-        type: 'line',
-        source: 'gpsjam',
-        layout: { visibility: vis },
-        paint: {
-          'line-color': ['match', ['get', 'level'], 'high', '#ff2a4b', '#ffb800'],
-          'line-width': 1,
-          'line-opacity': 0.75
-        }
+        id: 'gpsjam-outline', type: 'line', source: 'gpsjam', layout: { visibility: vis },
+        paint: { 'line-color': ['match', ['get', 'level'], 'high', '#ff2a4b', '#ffb800'], 'line-width': 1, 'line-opacity': 0.75 }
       }, beforeId);
 
       bindPopup('gpsjam-fill', p => `
@@ -2189,12 +2520,15 @@ async function loadGpsJam() {
   }
 }
 
+// --- THERMAL ANOMALIES (NASA FIRMS) ---
 async function loadFirmsThermal() {
   try {
     const res = await fetch('/data/firms.geojson');
     if (!res.ok) throw new Error('Not ready');
     const data = await res.json();
     const feats = data.features || [];
+    state.firmsHighCount = feats.filter(f => ['high', 'extreme'].includes(f.properties?.sev)).length;
+    updateTensionScore();
     document.getElementById('firms-count').innerText = `${feats.length} HOTSPOTS`;
 
     if (map.getSource('firms')) {
@@ -2205,16 +2539,11 @@ async function loadFirmsThermal() {
       const beforeId = map.getLayer('ships-layer') ? 'ships-layer' : undefined;
 
       map.addLayer({
-        id: 'firms-layer',
-        type: 'circle',
-        source: 'firms',
-        layout: { visibility: vis },
+        id: 'firms-layer', type: 'circle', source: 'firms', layout: { visibility: vis },
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['get', 'frp'], 15, 3.5, 100, 9],
           'circle-color': ['match', ['get', 'sev'], 'extreme', '#ff2a4b', 'high', '#ff7b00', '#ffb800'],
-          'circle-opacity': 0.78,
-          'circle-stroke-width': 1,
-          'circle-stroke-color': '#fff'
+          'circle-opacity': 0.78, 'circle-stroke-width': 1, 'circle-stroke-color': '#fff'
         }
       }, beforeId);
 
@@ -2234,33 +2563,12 @@ async function loadFirmsThermal() {
   }
 }
 
-async function loadISS() {
-  try {
-    const d = await (await fetch('https://api.wheretheiss.at/v1/satellites/25544')).json();
-    const coords = [d.longitude, d.latitude];
-    state.issCoords = coords;
-    if (state.issTrail.length && Math.abs(state.issTrail[state.issTrail.length - 1][0] - coords[0]) > 180) state.issTrail.length = 0;
-    state.issTrail.push(coords);
-    if (state.issTrail.length > 80) state.issTrail.shift();
-    document.getElementById('iss-count').innerText = `ALT ${Math.round(d.altitude)}km | ${Math.round(d.velocity)} km/h`;
-
-    const pt = { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: coords }, properties: { alt: Math.round(d.altitude) + ' km', vel: Math.round(d.velocity) + ' km/h', vis: d.visibility.toUpperCase() } }] };
-    const ln = { type: 'Feature', geometry: { type: 'LineString', coordinates: state.issTrail } };
-    if (map.getSource('iss-point')) { map.getSource('iss-point').setData(pt); map.getSource('iss-trail').setData(ln); }
-    else {
-      map.addSource('iss-trail', { type: 'geojson', data: ln });
-      map.addLayer({ id: 'iss-trail-layer', type: 'line', source: 'iss-trail', paint: { 'line-color': '#00ff66', 'line-width': 2, 'line-dasharray': [2, 2], 'line-opacity': 0.8 } });
-      map.addSource('iss-point', { type: 'geojson', data: pt });
-      map.addLayer({ id: 'iss-layer', type: 'circle', source: 'iss-point', paint: { 'circle-radius': 7, 'circle-color': '#00ff66', 'circle-stroke-width': 2, 'circle-stroke-color': '#fff' } });
-      bindPopup('iss-layer', p => `<div class="dossier-hdr">ORBITAL // ISS</div><div class="dossier-row"><span class="dossier-k">ALT:</span><span class="dossier-v" style="color:#00ff66;">${p.alt}</span></div><div class="dossier-row"><span class="dossier-k">VEL:</span><span class="dossier-v">${p.vel}</span></div><div class="dossier-row"><span class="dossier-k">STATUS:</span><span class="dossier-v">${p.vis}</span></div>`);
-    }
-    bringTrackLayersToTop();
-  } catch {}
-}
-
+// --- SEISMIC USGS ---
 async function loadEarthquakes() {
   try {
     const data = await (await fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson')).json();
+    state.eqMajorCount = (data.features || []).filter(f => Number(f.properties?.mag || 0) >= 4.5).length;
+    updateTensionScore();
     document.getElementById('eq-count').innerText = `${data.features.length} EVENTS`;
     if (map.getSource('earthquakes')) map.getSource('earthquakes').setData(data);
     else {
@@ -2273,6 +2581,7 @@ async function loadEarthquakes() {
   } catch {}
 }
 
+// --- NASA HAZARDS ---
 async function loadNasaEvents() {
   try {
     const json = await (await fetch('https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=100')).json();
@@ -2292,6 +2601,7 @@ async function loadNasaEvents() {
   } catch {}
 }
 
+// --- EVENTI MOVIMENTO E FILTRI ---
 [DOM.airType, DOM.airAlt].forEach(el => el.addEventListener('change', () => renderFilteredAircraft(true)));
 DOM.airSearch.addEventListener('input', () => renderFilteredAircraft(true));
 
@@ -2307,6 +2617,7 @@ map.on('moveend', () => {
   state.isMoving = false;
   clearTimeout(state.moveTimer);
   renderFilteredAircraft(true);
+  updateOrbitalConstellation();
   state.moveTimer = setTimeout(() => {
     loadAircraft(true);
     loadWebcams();
@@ -2328,13 +2639,15 @@ toggleLayer('toggle-air', ['air-layer', 'air-labels-layer'], () => loadAircraft(
 toggleLayer('toggle-gdelt', ['gdelt-layer']);
 toggleLayer('toggle-gpsjam', ['gpsjam-fill', 'gpsjam-outline']);
 toggleLayer('toggle-firms', ['firms-layer']);
-toggleLayer('toggle-iss', ['iss-layer', 'iss-trail-layer']);
+toggleLayer('toggle-iss', ['recon-sats-layer', 'recon-swaths-layer']);
 toggleLayer('toggle-eq', ['eq-layer']);
 toggleLayer('toggle-nasa', ['nasa-layer']);
 
 if (window.innerWidth <= 768) { toggleLeftPanel(); toggleRightPanel(); }
 
 map.on('load', async () => {
+  applyGlobeProjection();
+
   const planeSvg = c => `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><path fill="${c}" stroke="#03070c" stroke-width="1.2" d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>`;
   const shipSvg = c => `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><path fill="${c}" stroke="#03070c" stroke-width="1.4" d="M12 2L17 10V21L12 18.5L7 21V10L12 2Z"/></svg>`;
   const camSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2" fill="#00ff66" stroke="#03070c" stroke-width="1.5"/><polygon points="16,10 22,7 22,17 16,14" fill="#00ff66" stroke="#03070c" stroke-width="1.5"/><circle cx="7" cy="11" r="2" fill="#03070c"/></svg>`;
@@ -2355,33 +2668,52 @@ map.on('load', async () => {
 
   ensureTrackLayers();
   ensureAircraftLayer();
-  addLog('AEGIS v3.8.2 FULL AI + EXPANDABLE WIRE READY');
+  drawRadioVisualizer();
+  addLog('AEGIS v4.0 ORBITAL GLOBE + FUSION CORE READY');
+
   initMaritimeAIS();
   loadSubseaCables();
   loadWeatherRadar();
   loadWebcams();
   loadAircraft(true);
+  loadSatelliteTles();
   loadVerifiedNews(true);
   loadGdeltMap();
   loadGpsJam();
   loadFirmsThermal();
-  loadISS();
   loadEarthquakes();
   loadNasaEvents();
 
-  setInterval(() => renderFilteredAircraft(false), 300);
-  setInterval(() => { if (!state.isMoving) loadAircraft(false); }, 5000);
+  setInterval(() => {
+    if (!document.hidden) {
+      renderFilteredAircraft(false);
+      if (state.radioPlaying) drawRadioVisualizer();
+    }
+  }, 300);
+
+  setInterval(() => {
+    if (!document.hidden) updateOrbitalConstellation();
+  }, 2000);
+
+  setInterval(() => {
+    if (!document.hidden && !state.isMoving) loadAircraft(false);
+  }, 5000);
+
   setInterval(() => {
     const src = map.getSource('vessels');
-    if (src && src.setUrl && DOM.toggleShips.checked && !state.isMoving) {
+    if (!document.hidden && src && src.setUrl && DOM.toggleShips.checked && !state.isMoving) {
       src.setUrl(`https://ais.openwaters.io/v1/vessels/tiles.json?t=${Date.now()}`);
     }
   }, 90000);
-  setInterval(() => { if (state.terminatorEnabled) updateTerminatorLayer(); }, 60000);
-  setInterval(loadISS, 5000);
-  setInterval(loadEarthquakes, 60000);
-  setInterval(() => loadVerifiedNews(false), 120000);
-  setInterval(loadGdeltMap, 300000);
-  setInterval(loadNasaEvents, 300000);
-  setInterval(loadWeatherRadar, 600000);
+
+  setInterval(() => {
+    if (!document.hidden && state.terminatorEnabled) updateTerminatorLayer();
+  }, 60000);
+
+  setInterval(() => { if (!document.hidden) loadEarthquakes(); }, 60000);
+  setInterval(() => { if (!document.hidden) loadVerifiedNews(false); }, 120000);
+  setInterval(() => { if (!document.hidden) loadSatelliteTles(); }, 1800000);
+  setInterval(() => { if (!document.hidden) loadGdeltMap(); }, 300000);
+  setInterval(() => { if (!document.hidden) loadNasaEvents(); }, 300000);
+  setInterval(() => { if (!document.hidden) loadWeatherRadar(); }, 600000);
 });
