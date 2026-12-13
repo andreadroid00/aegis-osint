@@ -454,7 +454,31 @@ function toggle3DTerrain() {
     addLog('3D ELEVATION TERRAIN OFF');
   }
 }
+function syncThemeButton() {
+  const btn = document.getElementById('btn-theme');
+  const current = document.documentElement.getAttribute('data-theme') || 'dark';
+  if (btn) {
+    btn.innerText = current === 'dark' ? 'LIGHT' : 'DARK';
+    btn.classList.toggle('active', current === 'light');
+  }
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute('content', current === 'dark' ? '#03070c' : '#e6eef6');
+  }
+}
 
+function toggleTheme() {
+  const current = document.documentElement.getAttribute('data-theme') || 'dark';
+  const next = current === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try {
+    localStorage.setItem('aegis_theme', next);
+  } catch {}
+  syncThemeButton();
+  addLog(`UI THEME -> ${next.toUpperCase()}`);
+}
+
+syncThemeButton();
 // --- RICERCA LOCALITÀ ---
 function closeSearchResults() {
   DOM.geoResults.classList.remove('open');
