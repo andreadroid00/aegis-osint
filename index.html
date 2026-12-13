@@ -8,7 +8,13 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="AEGIS OSINT" />
   <link rel="manifest" href="/manifest.json" />
-  <title>AEGIS // GLOBAL OSINT COMMAND v3.5</title>
+  <title>AEGIS // GLOBAL OSINT COMMAND v3.6</title>
+  <script>
+    (function () {
+      const savedTheme = localStorage.getItem('aegis_theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', savedTheme);
+    })();
+  </script>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -33,6 +39,7 @@
     <div class="map-modes">
       <button id="btn-sat" class="btn-mode" onclick="toggleSatellite()">SAT</button>
       <button id="btn-3d" class="btn-mode" onclick="toggle3DTerrain()">3D</button>
+      <button id="btn-theme" class="btn-mode" onclick="toggleTheme()">LIGHT</button>
     </div>
 
     <div class="telemetry">
@@ -125,7 +132,7 @@
         </select>
         <input type="text" id="filter-ship-search" class="tac-input" placeholder="FILTRA NOME O MMSI (es. MSC, MAERSK, 247)..." />
       </div>
-      <div style="display:flex; flex-wrap:wrap; gap:6px; font-size:8.5px; color:var(--text-dim); padding-top:2px;">
+      <div class="ship-legend">
         <span><b style="color:#ff2a4b;">●</b>MIL</span>
         <span><b style="color:#ff7b00;">●</b>TNK</span>
         <span><b style="color:#00ff66;">●</b>CRG</span>
@@ -241,7 +248,7 @@
 
   <!-- TERMINAL -->
   <div id="terminal" class="hud-panel">
-    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v3.5</span></div>
+    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v3.6</span></div>
     <div id="log-feed"></div>
   </div>
 
