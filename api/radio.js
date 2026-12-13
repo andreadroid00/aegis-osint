@@ -4,12 +4,14 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   const STREAMS = {
-    jfk: 'https://s1-bos.liveatc.net/kjfk9_s',
-    lhr: 'https://s1-fmt2.liveatc.net/egll_twr'
+    lirf: 'https://s1-bos.liveatc.net/lirf_app',
+    jfk: 'https://s1-bos.liveatc.net/kjfk_twr',
+    lhr: 'https://s1-fmt2.liveatc.net/egll_twr',
+    eddf: 'https://s1-bos.liveatc.net/eddf_twr'
   };
 
-  const ch = String(req.query.ch || 'jfk').toLowerCase();
-  const targetUrl = STREAMS[ch] || STREAMS.jfk;
+  const ch = String(req.query.ch || 'lirf').toLowerCase();
+  const targetUrl = STREAMS[ch] || STREAMS.lirf;
 
   try {
     const upstream = await fetch(targetUrl, {
