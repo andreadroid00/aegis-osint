@@ -55,6 +55,8 @@ const state = {
   allNews: [],
   expandedNewsIds: new Set(),
   newsSearchQuery: '',
+  rightExpanded: false,
+  leftWasOpenBeforeExpand: true,
   aiLoading: false,
   issCoords: null, issTrail: [],
   rawAircraft: [], lastAirTs: Date.now(), airProvider: 'RADAR',
@@ -92,22 +94,85 @@ const DOM = {
   btnTerminator: document.getElementById('btn-terminator')
 };
 
-function toggleLeftPanel() {
+function setLeftPanelVisible(visible) {
   const sb = document.getElementById('sidebar'), term = document.getElementById('terminal');
   const btn = document.getElementById('btn-toggle-left'), icon = document.getElementById('icon-left');
-  const isHidden = sb.classList.toggle('hidden-left');
-  term.classList.toggle('hidden-left', isHidden);
-  btn.classList.toggle('collapsed', isHidden);
-  icon.innerText = isHidden ? '▶ SHOW' : '▼ HIDE';
+  sb.classList.toggle('hidden-left', !visible);
+  term.classList.toggle('hidden-left', !visible);
+  btn.classList.toggle('collapsed', !visible);
+  icon.innerText = visible ? '▼ HIDE' : '▶ SHOW';
+}
+
+function toggleLeftPanel() {
+  const sb = document.getElementById('sidebar');
+  const isCurrentlyHidden = sb.classList.contains('hidden-left');
+  if (isCurrentlyHidden && state.rightExpanded) {
+    setRightExpanded(false);
+  }
+  setLeftPanelVisible(isCurrentlyHidden);
+}
+
+function setRightExpanded(expand) {
+  const ip = document.getElementById('intel-panel');
+  const bar = document.getElementById('right-drawer-bar');
+  const btnTop = document.getElementById('btn-expand-right');
+  const edgeIcon = document.getElementById('edge-expand-icon');
+  const iconRight = document.getElementById('icon-right');
+  const leftToggle = document.getElementById('btn-toggle-left');
+
+  state.rightExpanded = expand;
+
+  if (expand) {
+    // Assicura che il pannello destro sia visibile
+    ip.classList.remove('hidden-right');
+    bar.classList.remove('collapsed');
+    if (iconRight) iconRight.innerText = '▼ HIDE';
+
+    // Ricorda lo stato della tendina sinistra e chiudila per fare spazio
+    const sb = document.getElementById('sidebar');
+    state.leftWasOpenBeforeExpand = !sb.classList.contains('hidden-left');
+    setLeftPanelVisible(false);
+    if (leftToggle) leftToggle.style.display = 'none';
+  } else {
+    if (leftToggle) leftToggle.style.display = '';
+    if (state.leftWasOpenBeforeExpand && window.innerWidth > 768) {
+      setLeftPanelVisible(true);
+    }
+  }
+
+  ip.classList.toggle('expanded-right', expand);
+  bar.classList.toggle('expanded-right', expand);
+  if (btnTop) {
+    btnTop.innerText = expand ? '⤡ REDUCE' : '⤢ EXPAND';
+    btnTop.classList.toggle('active', expand);
+  }
+  if (edgeIcon) {
+    edgeIcon.innerText = expand ? '⤡' : '⤢';
+  }
+}
+
+function toggleRightExpand(e) {
+  if (e) e.stopPropagation();
+  setRightExpanded(!state.rightExpanded);
 }
 
 function toggleRightPanel() {
   const ip = document.getElementById('intel-panel');
-  const btn = document.getElementById('btn-toggle-right'), icon = document.getElementById('icon-right');
+  const btn = document.getElementById('right-drawer-bar'), icon = document.getElementById('icon-right');
   const isHidden = ip.classList.toggle('hidden-right');
+  if (isHidden && state.rightExpanded) {
+    setRightExpanded(false);
+    ip.classList.add('hidden-right');
+  }
   btn.classList.toggle('collapsed', isHidden);
   icon.innerText = isHidden ? '◀ SHOW' : '▼ HIDE';
 }
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && state.rightExpanded) {
+    setRightExpanded(false);
+  }
+});
 
 function addLog(msg, type = 'info') {
   const el = document.createElement('div');
@@ -1014,7 +1079,11 @@ map.on('mousemove', e => {
   }
 });
 
-function flyTo(lng, lat, zoom) { map.flyTo({ center: [lng, lat], zoom, speed: 1.5 }); addLog(`JUMP -> ${lat.toFixed(1)}, ${lng.toFixed(1)}`); }
+function flyTo(lng, lat, zoom) {
+  if (state.rightExpanded) setRightExpanded(false);
+  map.flyTo({ center: [lng, lat], zoom, speed: 1.5 });
+  addLog(`JUMP -> ${lat.toFixed(1)}, ${lng.toFixed(1)}`);
+}
 function jumpToISS() { if (state.issCoords) { map.flyTo({ center: state.issCoords, zoom: 4.0, speed: 1.5 }); addLog('LOCKED ON ISS'); } }
 
 // --- MARITIME AIS GLOBAL ---
@@ -2268,7 +2337,7 @@ map.on('load', async () => {
 
   ensureTrackLayers();
   ensureAircraftLayer();
-  addLog('AEGIS v3.8 INTEL WIRE + AI ANALYST READY');
+  addLog('AEGIS v3.8.1 EXPANDABLE INTEL WIRE READY');
   initMaritimeAIS();
   loadSubseaCables();
   loadWeatherRadar();
