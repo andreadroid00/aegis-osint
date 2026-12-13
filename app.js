@@ -83,9 +83,16 @@ setInterval(() => {
   DOM.clock.innerText = new Date().toISOString().substr(11, 8) + ' Z';
 }, 1000);
 
+const MAP_STYLES = {
+  dark: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
+  light: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json'
+};
+
+const initialThemeAttr = document.documentElement.getAttribute('data-theme') || 'dark';
+
 const map = new maplibregl.Map({
   container: 'map',
-  style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
+  style: MAP_STYLES[initialThemeAttr] || MAP_STYLES.dark,
   center: [14.5, 38.5],
   zoom: 6.0,
   fadeDuration: 0,
@@ -258,7 +265,6 @@ function renderTacticalTrack() {
         lineCoords.push(liveCoords);
       }
     } else if (liveSpeedKn > 20) {
-      // Fallback di rotta passata stimata a ritroso se il server non ha storico per il volo
       const backNm = Math.max(liveSpeedKn * 0.45, 35);
       const backPt = projectPoint(liveCoords[0], liveCoords[1], (Number(liveHdg) + 180) % 360, backNm);
       lineCoords = [backPt, liveCoords];
@@ -454,6 +460,62 @@ function toggle3DTerrain() {
     addLog('3D ELEVATION TERRAIN OFF');
   }
 }
+
+// --- DUAL THEME (DARK / LIGHT) ---
+let isStyleSwitching = false;
+
+function reapplyMapOverlaysAfterStyleChange() {
+  if (state.satEnabled && map.getSource('satellite')) {
+    const layers = map.getStyle().layers || [];
+    const targetBefore = layers.find(l =>
+      ['cables-layer', 'ships-layer', 'air-layer', 'gpsjam-fill', 'firms-layer', 'cams-layer'].includes(l.id)
+    )?.id;
+    if (!map.getLayer('satellite-layer')) {
+      map.addLayer(
+        {
+          id: 'satellite-layer',
+          type: 'raster',
+          source: 'satellite',
+          layout: { visibility: 'visible' },
+          paint: { 'raster-opacity': 1.0 }
+        },
+        targetBefore
+      );
+    }
+  }
+  if (state.terrainEnabled && map.getSource('dem-terrain')) {
+    map.setTerrain({ source: 'dem-terrain', exaggeration: 2.1 });
+  }
+  ensureTrackLayers();
+  initMaritimeAIS();
+  loadSubseaCables();
+  loadWeatherRadar();
+  loadWebcams();
+  loadAircraft(true);
+  loadGdeltMap();
+  loadGpsJam();
+  loadFirmsThermal();
+  loadISS();
+  loadEarthquakes();
+  loadNasaEvents();
+}
+
+function syncMapThemeStyle(theme) {
+  const targetStyle = MAP_STYLES[theme] || MAP_STYLES.dark;
+  const currentUrl = map.getStyle()?.sprite || '';
+  const wantsLight = theme === 'light';
+  const isLightLoaded = currentUrl.includes('positron');
+
+  if (wantsLight === isLightLoaded && !isStyleSwitching) return;
+
+  isStyleSwitching = true;
+  map.once('style.load', () => {
+    isStyleSwitching = false;
+    reapplyMapOverlaysAfterStyleChange();
+  });
+  map.setStyle(targetStyle);
+}
+
 function syncThemeButton() {
   const btn = document.getElementById('btn-theme');
   const current = document.documentElement.getAttribute('data-theme') || 'dark';
@@ -475,10 +537,12 @@ function toggleTheme() {
     localStorage.setItem('aegis_theme', next);
   } catch {}
   syncThemeButton();
+  syncMapThemeStyle(next);
   addLog(`UI THEME -> ${next.toUpperCase()}`);
 }
 
 syncThemeButton();
+
 // --- RICERCA LOCALITÀ ---
 function closeSearchResults() {
   DOM.geoResults.classList.remove('open');
@@ -1400,7 +1464,7 @@ map.on('load', async () => {
   ]);
 
   ensureTrackLayers();
-  addLog('AEGIS v3.6.4 SOLID TRAILS + CONTINUOUS PROJECTION READY');
+  addLog('AEGIS v3.6 DUAL THEME + TRAILS READY');
   initMaritimeAIS();
   loadSubseaCables();
   loadWeatherRadar();
