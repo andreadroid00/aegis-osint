@@ -1,408 +1,372 @@
 <!DOCTYPE html>
-<html lang="it" data-theme="dark">
+<html lang="it">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#02050b" />
-  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#03070c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AEGIS OSINT" />
+  <link rel="manifest" href="/manifest.json" />
   <title>AEGIS // GLOBAL ORBITAL COMMAND v4.0</title>
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-  <link rel="stylesheet" href="./style.css" />
   <script>
-    try {
-      const savedTheme = localStorage.getItem('aegis_theme');
-      if (savedTheme === 'light' || savedTheme === 'dark') {
-        document.documentElement.setAttribute('data-theme', savedTheme);
-      }
-    } catch {}
+    (function () {
+      const savedTheme = localStorage.getItem('aegis_theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', savedTheme);
+    })();
   </script>
+  <script src="https://unpkg.com/maplibre-gl@5.2.0/dist/maplibre-gl.js"></script>
+  <link href="https://unpkg.com/maplibre-gl@5.2.0/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div id="starfield"></div>
+  <div class="scanlines"></div>
   <div id="map"></div>
 
-  <!-- TOP TACTICAL HUD -->
-  <header id="hud-top">
-    <div class="hud-brand">
-      <span class="brand-title">AEGIS // <span class="brand-ver">v4.0</span></span>
-      <span id="tension-pill" class="tension-pill" title="Indice Globale di Tensione Geopolitica e Operativa">
-        TENSION <strong id="tension-score">25/100</strong>
-      </span>
+  <!-- TOP HUD -->
+  <div id="topbar" class="hud-panel">
+    <div class="brand">
+      <span class="brand-title">AEGIS // v4.0</span>
+      <span class="sys-tag">● LIVE 24/7</span>
+      <div class="tension-pill" id="tension-pill" title="Indice di Tensione Globale calcolato da voli militari, EW jamming, FIRMS, sismi e news critiche">
+        <span class="tension-lbl">TENSION</span>
+        <span class="tension-val" id="tension-score">--/100</span>
+      </div>
     </div>
 
     <div class="search-box">
-      <input
-        type="text"
-        id="geo-search"
-        placeholder="CERCA VOLO, NAVE, SATELLITE O LUOGO..."
-        autocomplete="off"
-        spellcheck="false"
-      />
-      <div id="geo-results" class="search-dropdown"></div>
+      <input type="text" id="geo-search" class="search-input" placeholder="CERCA VOLO, NAVE, SATELLITE O LUOGO..." autocomplete="off" />
+      <div id="geo-results" class="search-results"></div>
     </div>
 
-    <div class="hud-controls">
-      <button type="button" id="btn-anomalies" class="btn-tac" onclick="toggleAnomaliesMode()">ANOMALIES</button>
-      <button type="button" id="btn-whatif" class="btn-tac" onclick="toggleWhatIfMode()">WHAT-IF</button>
-      <button type="button" id="btn-globe" class="btn-tac active" onclick="toggleGlobeProjection()">GLOBE</button>
-      <button type="button" id="btn-terminator" class="btn-tac" onclick="toggleDayNight()">DAY/NIGHT</button>
-      <button type="button" id="btn-sat" class="btn-tac" onclick="toggleSatellite()">SAT</button>
-      <button type="button" id="btn-3d" class="btn-tac" onclick="toggle3DTerrain()">3D</button>
-      <button type="button" id="btn-theme" class="btn-tac" onclick="toggleTheme()">LIGHT</button>
+    <div class="map-modes">
+      <button id="btn-anomalies" class="btn-mode btn-mode-alert" onclick="toggleAnomaliesMode()" title="Mostra solo emergenze, unità militari e anomalie critiche">ANOMALIES</button>
+      <button id="btn-whatif" class="btn-mode btn-mode-warn" onclick="toggleWhatIfMode()" title="Simula blocco stretto o taglio cavi sottomarini cliccando sulla mappa">WHAT-IF</button>
+      <button id="btn-globe" class="btn-mode active" onclick="toggleGlobeProjection()" title="Attiva vista Globo 3D planetario al de-zoom">GLOBE</button>
+      <button id="btn-terminator" class="btn-mode" onclick="toggleDayNight()" title="Mostra ombra solare Giorno/Notte">DAY/NIGHT</button>
+      <button id="btn-sat" class="btn-mode" onclick="toggleSatellite()">SAT</button>
+      <button id="btn-3d" class="btn-mode" onclick="toggle3DTerrain()">3D</button>
+      <button id="btn-theme" class="btn-mode" onclick="toggleTheme()">LIGHT</button>
     </div>
 
-    <div class="hud-telemetry">
+    <div class="telemetry">
       <div class="tele-block">
-        <span class="tele-lbl">CURSOR COORDS</span>
-        <span id="coords-display" class="tele-val">38.5000° N, 14.5000° E</span>
+        <span class="tele-label">CURSOR COORDS</span>
+        <span class="tele-val" id="coords-display">38.5000° N, 14.5000° E</span>
       </div>
       <div class="tele-block">
-        <span class="tele-lbl">ZULU TIME (UTC)</span>
-        <span id="utc-clock" class="tele-val">00:00:00 Z</span>
+        <span class="tele-label">ZULU TIME (UTC)</span>
+        <span class="tele-val live" id="utc-clock">00:00:00 Z</span>
       </div>
     </div>
-  </header>
+  </div>
 
-  <!-- LEFT DRAWER TOGGLE -->
-  <button type="button" id="btn-toggle-left" class="drawer-bar left-bar" onclick="toggleLeftPanel()">
-    <span>▣ DATA FEEDS &amp; ORBITAL</span>
+  <!-- TOGGLE BARRE -->
+  <button id="btn-toggle-left" class="drawer-toggle" onclick="toggleLeftPanel()">
+    <span>◧ DATA FEEDS & ORBITAL</span>
     <span id="icon-left">▼ HIDE</span>
   </button>
 
-  <!-- LEFT SIDEBAR -->
-  <aside id="sidebar" class="panel-box">
-    <!-- ORBITAL RECON & ISS -->
-    <div class="layer-card">
-      <div class="layer-hdr">
-        <div>
-          <div class="layer-title">🛰 ORBITAL RECON &amp; ISS</div>
+  <div id="right-drawer-bar" class="drawer-toggle">
+    <span style="cursor:pointer; flex:1;" onclick="toggleRightPanel()">◨ BREAKING INTEL WIRE</span>
+    <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+      <button type="button" id="btn-expand-right" class="drawer-mini-btn" onclick="toggleRightExpand(event)" title="Espandi o riduci il pannello notizie">⤢ EXPAND</button>
+      <span id="icon-right" style="cursor:pointer;" onclick="toggleRightPanel()">▼ HIDE</span>
+    </div>
+  </div>
+
+  <!-- LEFT PANEL -->
+  <div id="sidebar" class="hud-panel">
+    <!-- ORBITAL RECON PREDICTOR (SATELLITI EO/SAR + ISS) -->
+    <div class="layer-card" style="border-color: rgba(0, 240, 255, 0.45);">
+      <div class="layer-row">
+        <div class="layer-meta">
+          <span class="layer-title"><span style="color: var(--cyan);">🛰</span> ORBITAL RECON & ISS</span>
           <span class="layer-sub" id="iss-count">COMPUTING TLE ORBITS...</span>
         </div>
-        <div style="display:flex; gap:6px; align-items:center;">
-          <button type="button" class="btn-mini" onclick="flyTo(14.5, 38.5, 1.8)">PLANET</button>
-          <label class="switch">
-            <input type="checkbox" id="toggle-iss" checked />
-            <span class="slider"></span>
-          </label>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button class="btn-tac" style="padding:3px 6px; font-size:8.5px;" onclick="flyTo(15.0, 20.0, 1.6)" title="De-zoom su tutto il pianeta">PLANET</button>
+          <label class="switch"><input type="checkbox" id="toggle-iss" checked><span class="slider"></span></label>
         </div>
       </div>
-      <div id="recon-next-pass" class="layer-foot">NEXT OVERHEAD RECON: SCANNING...</div>
+      <div class="recon-sub" id="recon-next-pass">NEXT OVERHEAD RECON: SCANNING...</div>
     </div>
 
-    <!-- COMMS // ATC & HF SDR -->
-    <div class="layer-card">
-      <div class="layer-hdr">
-        <div>
-          <div class="layer-title">📻 COMMS // ATC &amp; HF SDR</div>
+    <!-- ATC & HF RADIO SDR SCANNER -->
+    <div class="layer-card" style="border-color: rgba(217, 70, 239, 0.4);">
+      <div class="layer-row">
+        <div class="layer-meta">
+          <span class="layer-title"><span style="color: var(--magenta);">📻</span> COMMS // ATC & HF SDR</span>
           <span class="layer-sub" id="radio-status">STANDBY · SELECT FREQ</span>
         </div>
-        <button type="button" id="btn-radio-play" class="btn-mini" onclick="toggleRadioAudio()">▶ LISTEN</button>
+        <button type="button" id="btn-radio-play" class="btn-tac" style="padding:3px 8px;" onclick="toggleRadioAudio()">▶ LISTEN</button>
       </div>
-      <select id="radio-freq-select" class="tac-select" onchange="changeRadioChannel()">
-        <option value="https://ice1.somafm.com/secretagent-128-mp3">HF SDR // SECRET AGENT INTEL STREAM</option>
-        <option value="https://ice1.somafm.com/dronezone-128-mp3">HF SDR // DEEP SPACE / DRONE FEED</option>
-        <option value="https://ice1.somafm.com/missioncontrol-128-mp3">COMMS // NASA MISSION CONTROL</option>
-      </select>
-      <canvas id="radio-visualizer" width="260" height="22" style="width:100%; height:22px; margin-top:6px; display:block;"></canvas>
-      <audio id="radio-audio" preload="none"></audio>
+      <div class="radio-controls">
+        <select id="radio-freq-select" class="tac-select" onchange="changeRadioChannel()">
+          <option value="https://s1-bos.liveatc.net/kjfk_twr">119.10 MHz · JFK TOWER ATC</option>
+          <option value="https://s1-fmt2.liveatc.net/egll_twr">118.50 MHz · LONDON HEATHROW</option>
+          <option value="https://s1-bos.liveatc.net/lirf_app">125.50 MHz · ROMA FIUMICINO APP</option>
+          <option value="https://s1-bos.liveatc.net/eddf_twr">118.70 MHz · FRANKFURT ATC</option>
+        </select>
+        <canvas id="radio-visualizer" width="280" height="22"></canvas>
+      </div>
+      <audio id="radio-audio" crossorigin="anonymous" preload="none"></audio>
     </div>
 
-    <!-- WEBCAMS -->
-    <div class="layer-card">
-      <div class="layer-hdr">
-        <div>
-          <div class="layer-title">📹 WEBCAMS (WINDY LIVE)</div>
+    <div class="layer-card" style="border-color: rgba(0,255,102,0.35);">
+      <div class="layer-row">
+        <div class="layer-meta">
+          <span class="layer-title"><span style="color: var(--green);">📹</span> WEBCAMS (WINDY LIVE)</span>
           <span class="layer-sub" id="cam-count">SCANNING SECTOR...</span>
         </div>
-        <div style="display:flex; gap:6px; align-items:center;">
-          <button type="button" class="btn-mini" onclick="openFirstCam()">OPEN</button>
-          <label class="switch">
-            <input type="checkbox" id="toggle-cams" checked />
-            <span class="slider"></span>
-          </label>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button class="btn-tac btn-green" style="padding:3px 7px;" onclick="openFirstCam()">OPEN</button>
+          <label class="switch"><input type="checkbox" id="toggle-cams" checked><span class="slider"></span></label>
         </div>
       </div>
     </div>
 
-    <!-- AIRSPACE -->
     <div class="layer-card">
-      <div class="layer-hdr">
-        <div>
-          <div class="layer-title">✈ AIRSPACE (MULTI-ADSB)</div>
-          <span class="layer-sub" id="air-count">SYNCING RADAR...</span>
+      <div class="layer-row">
+        <div class="layer-meta">
+          <span class="layer-title"><span style="color: var(--cyan);">✈</span> AIRSPACE (MULTI-ADSB)</span>
+          <span class="layer-sub" id="air-count">SCANNING...</span>
         </div>
-        <label class="switch">
-          <input type="checkbox" id="toggle-air" checked />
-          <span class="slider"></span>
-        </label>
+        <label class="switch"><input type="checkbox" id="toggle-air" checked><span class="slider"></span></label>
       </div>
-      <div class="filter-row">
+      <div class="air-filters">
         <select id="filter-air-type" class="tac-select">
           <option value="all">NATURA: TUTTI</option>
-          <option value="mil">SOLO MILITARI</option>
           <option value="civ">SOLO CIVILI</option>
-          <option value="emg">EMERGENZA (7700/7600)</option>
+          <option value="mil">SOLO MILITARI</option>
+          <option value="emg">EMERGENZE (7700)</option>
         </select>
         <select id="filter-air-alt" class="tac-select">
           <option value="all">QUOTA: TUTTE</option>
-          <option value="high">&gt; 30.000 FT</option>
-          <option value="mid">10K - 30K FT</option>
-          <option value="low">&lt; 10.000 FT</option>
+          <option value="high">ALTA (>30k ft)</option>
+          <option value="mid">MEDIA (10k-30k)</option>
+          <option value="low">BASSA (<10k ft)</option>
         </select>
+        <input type="text" id="filter-air-search" class="tac-input" placeholder="FILTRA CALLSIGN / TIPO (es. RYR, NATO, C130)..." />
       </div>
-      <input type="text" id="filter-air-search" class="tac-input" placeholder="FILTRA CALLSIGN / TIPO (es. RYR, NATO, C130)..." />
     </div>
 
-    <!-- MARITIME AIS -->
-    <div class="layer-card">
-      <div class="layer-hdr">
-        <div>
-          <div class="layer-title">🚢 MARITIME (AIS GLOBAL)</div>
+    <div class="layer-card" style="border-color: rgba(250, 204, 21, 0.35);">
+      <div class="layer-row">
+        <div class="layer-meta">
+          <span class="layer-title"><span style="color: #facc15;">🚢</span> MARITIME (AIS GLOBAL)</span>
           <span class="layer-sub" id="ships-count">CONNECTING AIS...</span>
         </div>
-        <label class="switch">
-          <input type="checkbox" id="toggle-ships" checked />
-          <span class="slider"></span>
-        </label>
+        <label class="switch"><input type="checkbox" id="toggle-ships" checked><span class="slider"></span></label>
       </div>
-      <div class="filter-row">
+      <div class="air-filters">
         <select id="filter-ship-type" class="tac-select">
           <option value="all">TIPO: TUTTE</option>
-          <option value="mil">MILITARI / SAR</option>
-          <option value="tanker">PETROLIERE (TANKER)</option>
-          <option value="cargo">CARGO</option>
-          <option value="pass">PASSEGGERI</option>
+          <option value="mil">MILITARI / SAR / POL</option>
+          <option value="tanker">PETROLIERE / TANKER</option>
+          <option value="cargo">CARGO / CONTAINER</option>
+          <option value="pass">PASSEGGERI / TRAGH.</option>
           <option value="fish">PESCHERECCI</option>
-          <option value="pleasure">YACHT / VELA</option>
-          <option value="tug">RIMORCHIATORI / SERVIZIO</option>
+          <option value="pleasure">YACHT / DIPORTO</option>
+          <option value="tug">RIMORCH. / SERVIZIO</option>
         </select>
         <select id="filter-ship-status" class="tac-select">
           <option value="all">STATO: TUTTE</option>
-          <option value="moving">IN NAVIGAZIONE (&gt;1 kn)</option>
-          <option value="fast">ALTA VELOCITÀ (&gt;12 kn)</option>
-          <option value="moored">ALL'ANCORA / ORMEGGIATE</option>
+          <option value="moving">IN MOTO (>1 kn)</option>
+          <option value="fast">VELOCI (>12 kn)</option>
+          <option value="moored">FERME / ANCORA</option>
         </select>
+        <input type="text" id="filter-ship-search" class="tac-input" placeholder="FILTRA NOME O MMSI (es. MSC, MAERSK, 247)..." />
       </div>
-      <input type="text" id="filter-ship-search" class="tac-input" placeholder="FILTRA NOME O MMSI (es. MSC, MAERSK, 247)..." />
       <div class="ship-legend">
-        <span style="color:#ff2a4b;">■MIL</span>
-        <span style="color:#ff7b00;">■TNK</span>
-        <span style="color:#00ff66;">■CRG</span>
-        <span style="color:#38bdf8;">■PAS</span>
-        <span style="color:#c084fc;">■FSH</span>
-        <span style="color:#f472b6;">■YCT</span>
-        <span style="color:#facc15;">■TUG</span>
-        <span style="color:#94a3b8;">■OTH</span>
+        <span><b style="color:#ff2a4b;">●</b>MIL</span>
+        <span><b style="color:#ff7b00;">●</b>TNK</span>
+        <span><b style="color:#00ff66;">●</b>CRG</span>
+        <span><b style="color:#38bdf8;">●</b>PAS</span>
+        <span><b style="color:#c084fc;">●</b>FSH</span>
+        <span><b style="color:#f472b6;">●</b>YCT</span>
+        <span><b style="color:#facc15;">●</b>TUG</span>
+        <span><b style="color:#94a3b8;">●</b>OTH</span>
       </div>
     </div>
 
-    <!-- WEATHER -->
     <div class="layer-card">
-      <div class="layer-hdr">
-        <div>
-          <div class="layer-title">⛈ WEATHER (RAINVIEWER)</div>
+      <div class="layer-row">
+        <div class="layer-meta">
+          <span class="layer-title"><span style="color: var(--blue);">🌧</span> WEATHER (RAINVIEWER)</span>
           <span class="layer-sub" id="weather-count">SYNCING RADAR...</span>
         </div>
-        <label class="switch">
-          <input type="checkbox" id="toggle-weather" />
-          <span class="slider"></span>
-        </label>
+        <label class="switch"><input type="checkbox" id="toggle-weather" checked><span class="slider"></span></label>
       </div>
     </div>
 
-    <!-- SUBSEA CABLES -->
     <div class="layer-card">
-      <div class="layer-hdr">
-        <div>
-          <div class="layer-title">🌐 SUBSEA CABLES (NET)</div>
-          <span class="layer-sub" id="cables-count">LOADING TOPOLOGY...</span>
+      <div class="layer-row">
+        <div class="layer-meta">
+          <span class="layer-title"><span style="color: var(--cyan);">🌐</span> SUBSEA CABLES (NET)</span>
+          <span class="layer-sub" id="cables-count">LOADING BACKBONE...</span>
         </div>
-        <label class="switch">
-          <input type="checkbox" id="toggle-cables" checked />
-          <span class="slider"></span>
-        </label>
+        <label class="switch"><input type="checkbox" id="toggle-cables" checked><span class="slider"></span></label>
       </div>
     </div>
 
-    <!-- CONFLICTS -->
     <div class="layer-card">
-      <div class="layer-hdr">
-        <div>
-          <div class="layer-title">⚔ CONFLICTS (INTEL GEO)</div>
-          <span class="layer-sub" id="gdelt-count">SCANNING...</span>
+      <div class="layer-row">
+        <div class="layer-meta">
+          <span class="layer-title"><span style="color: var(--magenta);">✦</span> CONFLICTS (INTEL GEO)</span>
+          <span class="layer-sub" id="gdelt-count">SYNCING...</span>
         </div>
-        <label class="switch">
-          <input type="checkbox" id="toggle-gdelt" checked />
-          <span class="slider"></span>
-        </label>
+        <label class="switch"><input type="checkbox" id="toggle-gdelt" checked><span class="slider"></span></label>
       </div>
     </div>
 
-    <!-- GPS JAMMING -->
+    <div class="layer-card" style="border-color: rgba(255, 42, 75, 0.4);">
+      <div class="layer-row">
+        <div class="layer-meta">
+          <span class="layer-title"><span style="color: var(--red);">📡</span> EW // GPS JAMMING</span>
+          <span class="layer-sub" id="gpsjam-count">SCANNING SPECTRUM...</span>
+        </div>
+        <label class="switch"><input type="checkbox" id="toggle-gpsjam" checked><span class="slider"></span></label>
+      </div>
+    </div>
+
+    <div class="layer-card" style="border-color: rgba(255, 184, 0, 0.4);">
+      <div class="layer-row">
+        <div class="layer-meta">
+          <span class="layer-title"><span style="color: var(--amber);">🔥</span> THERMAL ANOMALIES (FIRMS)</span>
+          <span class="layer-sub" id="firms-count">SCANNING ORBIT...</span>
+        </div>
+        <label class="switch"><input type="checkbox" id="toggle-firms" checked><span class="slider"></span></label>
+      </div>
+    </div>
+
     <div class="layer-card">
-      <div class="layer-hdr">
-        <div>
-          <div class="layer-title">📡 EW // GPS JAMMING</div>
-          <span class="layer-sub" id="gpsjam-count">LOADING EW...</span>
+      <div class="layer-row">
+        <div class="layer-meta">
+          <span class="layer-title"><span style="color: var(--amber);">◉</span> SEISMIC (USGS)</span>
+          <span class="layer-sub" id="eq-count">ACQUIRING...</span>
         </div>
-        <label class="switch">
-          <input type="checkbox" id="toggle-gpsjam" checked />
-          <span class="slider"></span>
-        </label>
+        <label class="switch"><input type="checkbox" id="toggle-eq" checked><span class="slider"></span></label>
       </div>
     </div>
 
-    <!-- THERMAL ANOMALIES -->
     <div class="layer-card">
-      <div class="layer-hdr">
-        <div>
-          <div class="layer-title">🔥 THERMAL ANOMALIES (FIRMS)</div>
-          <span class="layer-sub" id="firms-count">LOADING FIRMS...</span>
+      <div class="layer-row">
+        <div class="layer-meta">
+          <span class="layer-title"><span style="color: var(--red);">❖</span> FIRES & HAZARDS (NASA)</span>
+          <span class="layer-sub" id="nasa-count">ACQUIRING...</span>
         </div>
-        <label class="switch">
-          <input type="checkbox" id="toggle-firms" checked />
-          <span class="slider"></span>
-        </label>
+        <label class="switch"><input type="checkbox" id="toggle-nasa" checked><span class="slider"></span></label>
       </div>
     </div>
 
-    <!-- SEISMIC -->
-    <div class="layer-card">
-      <div class="layer-hdr">
-        <div>
-          <div class="layer-title">🌋 SEISMIC (USGS)</div>
-          <span class="layer-sub" id="eq-count">LOADING USGS...</span>
-        </div>
-        <label class="switch">
-          <input type="checkbox" id="toggle-eq" checked />
-          <span class="slider"></span>
-        </label>
-      </div>
-    </div>
-
-    <!-- NASA HAZARDS -->
-    <div class="layer-card">
-      <div class="layer-hdr">
-        <div>
-          <div class="layer-title">☄ FIRES &amp; HAZARDS (NASA)</div>
-          <span class="layer-sub" id="nasa-count">LOADING EONET...</span>
-        </div>
-        <label class="switch">
-          <input type="checkbox" id="toggle-nasa" checked />
-          <span class="slider"></span>
-        </label>
-      </div>
-    </div>
-
-    <!-- SECTOR JUMP -->
-    <div class="sector-title">SECTOR JUMP</div>
-    <div class="sector-grid">
-      <button type="button" class="btn-sector" onclick="flyTo(14.5, 38.5, 5.5)">ITALY / MED</button>
-      <button type="button" class="btn-sector" onclick="flyTo(31.5, 48.5, 5.2)">EAST EUROPE</button>
-      <button type="button" class="btn-sector" onclick="flyTo(38.0, 31.0, 5.2)">MIDDLE EAST</button>
-      <button type="button" class="btn-sector" onclick="flyTo(121.0, 24.0, 6.2)">TAIWAN STRAIT</button>
-      <button type="button" class="btn-sector" onclick="jumpToISS()">TRACK ISS</button>
-      <button type="button" class="btn-sector" onclick="flyTo(14.5, 38.5, 1.8)">PLANET GLOBE</button>
-    </div>
-  </aside>
-
-  <!-- BOTTOM LEFT SYSTEM TERMINAL -->
-  <section id="terminal" class="panel-box">
-    <div class="term-hdr">
-      <span>SYS // INTEL LOG</span>
-      <span>v4.0</span>
-    </div>
-    <div id="log-feed"></div>
-  </section>
-
-  <!-- RIGHT DRAWER TOGGLE -->
-  <div id="right-drawer-bar" class="drawer-bar right-bar" onclick="toggleRightPanel()">
-    <span>📰 BREAKING INTEL WIRE</span>
-    <div style="display:flex; gap:6px; align-items:center;">
-      <button type="button" id="btn-expand-right" class="btn-mini" onclick="toggleRightExpand(event)">⤢ EXPAND</button>
-      <span id="icon-right">▼ HIDE</span>
+    <div class="section-hdr" style="margin-top: 2px;"><span>SECTOR JUMP</span></div>
+    <div class="hotspots">
+      <button class="btn-tac" onclick="flyTo(14.5, 38.5, 6.2)">ITALY / MED</button>
+      <button class="btn-tac" onclick="flyTo(31.5, 48.5, 5.5)">EAST EUROPE</button>
+      <button class="btn-tac" onclick="flyTo(35.2, 31.8, 6.2)">MIDDLE EAST</button>
+      <button class="btn-tac" onclick="flyTo(121.0, 24.2, 6.5)">TAIWAN STRAIT</button>
+      <button class="btn-tac" onclick="jumpToISS()">TRACK ISS</button>
+      <button class="btn-tac" onclick="flyTo(15.0, 20.0, 1.6)">PLANET GLOBE</button>
     </div>
   </div>
 
-  <!-- RIGHT INTEL & AI PANEL -->
-  <aside id="intel-panel" class="panel-box">
-    <button type="button" class="edge-expand-btn" onclick="toggleRightExpand(event)" title="Espandi/Riduci pannello">
+  <!-- RIGHT PANEL: INTEL WIRE + AI ANALYST -->
+  <div id="intel-panel" class="hud-panel">
+    <button type="button" id="intel-side-edge-btn" class="intel-edge-tab" onclick="toggleRightExpand(event)" title="Espandi o riduci pannello notizie">
       <span id="edge-expand-icon">⤢</span>
     </button>
 
-    <!-- AI SYNTHESIS BOX -->
-    <div id="ai-intel-box" class="ai-box">
-      <div class="ai-hdr">
-        <div style="display:flex; align-items:center; gap:6px;">
-          <span>🧠 AEGIS AI FUSION</span>
-          <span id="ai-recap-age" class="ai-badge">READY</span>
+    <!-- AI BRIEFING, INFO-WAR & Q&A BOX -->
+    <div class="ai-intel-box" id="ai-intel-box">
+      <div class="ai-intel-hdr">
+        <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+          <span style="color:var(--cyan); font-weight:700; font-size:10px; letter-spacing:1px; white-space:nowrap;">🤖 AI INTEL ANALYST</span>
+          <span id="ai-recap-age" class="ai-badge">STANDBY</span>
         </div>
-        <div style="display:flex; gap:4px; align-items:center;">
-          <select id="ai-auto-interval" class="tac-select" style="padding:2px 4px; font-size:9px;" title="Auto-recap">
+        <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
+          <select id="ai-auto-interval" class="tac-select ai-select" title="Frequenza aggiornamento automatico recap">
             <option value="0">AUTO: OFF</option>
-            <option value="1">1H</option>
-            <option value="3">3H</option>
-            <option value="6">6H</option>
+            <option value="2">AUTO: 2H</option>
+            <option value="4" selected>AUTO: 4H</option>
+            <option value="8">AUTO: 8H</option>
           </select>
-          <button type="button" class="btn-mini" onclick="generateAiRecap(true)">RECAP</button>
-          <button type="button" class="btn-mini" onclick="runInfoWarAnalysis()">INFO-WAR</button>
-          <button type="button" class="btn-mini" onclick="copyAiOutput()" title="Copia">📋</button>
-          <button type="button" id="btn-ai-expand" class="btn-mini" onclick="toggleAiExpand()">⤢ FULL AI</button>
-          <button type="button" id="btn-ai-toggle" class="btn-mini" onclick="toggleAiBox()">▼</button>
+          <button type="button" class="btn-tac" style="padding:3px 7px; font-size:8.5px;" onclick="generateAiRecap(true)">RECAP</button>
+          <button type="button" class="btn-tac" style="padding:3px 7px; font-size:8.5px; border-color:var(--magenta); color:var(--magenta);" onclick="runInfoWarAnalysis()" title="Confronta divergenza narrativa tra fonti">INFO-WAR</button>
+          <button type="button" class="btn-tac" style="padding:3px 6px; font-size:8.5px;" onclick="copyAiOutput()" title="Copia testo recap">COPY</button>
+          <button type="button" id="btn-ai-expand" class="btn-tac" style="padding:3px 7px; font-size:8.5px;" onclick="toggleAiExpand()" title="Espandi o riduci box AI">⤢ FULL AI</button>
+          <button type="button" id="btn-ai-toggle" class="btn-tac" style="padding:3px 6px; font-size:8.5px;" onclick="toggleAiBox()" title="Comprimi box AI">▼</button>
         </div>
       </div>
-      <div id="ai-intel-body" class="ai-body">
-        <div id="ai-output" class="ai-output">Premi <b>RECAP</b> per generare il briefing strategico sulle notizie critiche o <b>INFO-WAR</b> per confrontare le fonti.</div>
+
+      <div id="ai-intel-body" class="ai-intel-body">
+        <div id="ai-output" class="ai-output">Premi <b>RECAP</b> per il bollettino giornaliero, <b>INFO-WAR</b> per la divergenza narrativa o attiva <b>WHAT-IF</b> sulla mappa per simulare blocchi strategici.</div>
         <div class="ai-ask-row">
-          <input type="text" id="ai-question" class="tac-input" placeholder="Chiedi all'analista AI su crisi, rotte o notizie..." />
-          <button type="button" class="btn-mini" onclick="askAiIntel()">ASK</button>
+          <input type="text" id="ai-question" class="tac-input" style="grid-column:auto;" placeholder="Chiedi all'AI sulle notizie o sugli scenari..." />
+          <button type="button" class="btn-tac btn-green" style="padding:5px 9px; white-space:nowrap;" onclick="askAiIntel()">ASK</button>
         </div>
       </div>
     </div>
 
-    <!-- NEWS CHANNELS -->
-    <div class="news-tabs-grid">
-      <button type="button" class="btn-tac active" onclick="setNewsChannel('critical', this)">CRITICHE <span id="crit-badge" class="tab-badge">0</span></button>
-      <button type="button" class="btn-tac" onclick="setNewsChannel('breaking', this)">ULTIMA ORA <span id="brk-badge" class="tab-badge">0</span></button>
-      <button type="button" class="btn-tac" onclick="setNewsChannel('world', this)">WORLD</button>
-      <button type="button" class="btn-tac" onclick="setNewsChannel('europe', this)">EUROPE</button>
-      <button type="button" class="btn-tac" onclick="setNewsChannel('italia', this)">ITALIA</button>
-      <button type="button" class="btn-tac" onclick="setNewsChannel('cyber', this)">CYBER</button>
+    <!-- CATEGORIE NOTIZIE -->
+    <div class="filter-tabs news-tabs-grid">
+      <button class="btn-tac btn-crit active" id="tab-critical" onclick="setNewsChannel('critical', this)">🚨 CRITICHE <span id="crit-badge">0</span></button>
+      <button class="btn-tac" id="tab-breaking" onclick="setNewsChannel('breaking', this)">⚡ ULTIMA ORA <span id="brk-badge">0</span></button>
+      <button class="btn-tac" onclick="setNewsChannel('world', this)">WORLD</button>
+      <button class="btn-tac" onclick="setNewsChannel('cyber', this)">CYBER</button>
+      <button class="btn-tac" onclick="setNewsChannel('europe', this)">EUROPE</button>
+      <button class="btn-tac" onclick="setNewsChannel('italia', this)">ITALIA</button>
     </div>
 
-    <div style="display:flex; gap:6px; margin-bottom:8px;">
-      <input type="text" id="news-search-input" class="tac-input" placeholder="FILTRA NOTIZIE O PAROLE CHIAVE..." />
-      <button type="button" class="btn-mini" onclick="loadVerifiedNews(true)">↻</button>
+    <!-- FILTRO RICERCA NEWS -->
+    <div class="news-tools-row">
+      <input type="text" id="news-search-input" class="tac-input" style="grid-column:auto;" placeholder="FILTRA NOTIZIE (es. Taiwan, NATO, cyber, Iran)..." />
+      <button type="button" class="btn-tac" style="padding:5px 8px; white-space:nowrap;" onclick="loadVerifiedNews(true)" title="Aggiorna tutti i feed">↻ SYNC</button>
     </div>
 
-    <div id="news-list" class="news-list"></div>
-  </aside>
-
-  <!-- CCTV MODAL -->
-  <div id="cctv-modal" class="modal-overlay">
-    <div class="modal-card">
-      <div class="modal-hdr">
-        <div>
-          <div id="cctv-title" class="modal-title">LIVE CCTV FEED</div>
-          <div id="cctv-meta" class="modal-sub">SECTOR FEED</div>
-        </div>
-        <div style="display:flex; gap:6px; align-items:center;">
-          <button type="button" id="btn-cam-player" class="btn-mini active" onclick="setCctvMode('player')">STREAM / 24H</button>
-          <button type="button" id="btn-cam-img" class="btn-mini" onclick="setCctvMode('img')">SNAPSHOT</button>
-          <button type="button" class="btn-mini" onclick="closeCctv()">✕</button>
-        </div>
-      </div>
-      <div class="modal-media">
-        <iframe id="cctv-iframe" allowfullscreen loading="lazy"></iframe>
-        <img id="cctv-img" alt="Webcam feed" />
-      </div>
-      <div id="cctv-switcher" class="cctv-strip"></div>
-    </div>
+    <div id="news-list"></div>
   </div>
 
-  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <script src="https://unpkg.com/satellite.js@5.0.0/dist/satellite.min.js"></script>
-  <script src="./app.js"></script>
+  <!-- TERMINAL -->
+  <div id="terminal" class="hud-panel">
+    <div class="section-hdr"><span>SYS // INTEL LOG</span><span style="color: var(--text-dim);">v4.0</span></div>
+    <div id="log-feed"></div>
+  </div>
+
+  <!-- CCTV SURVEILLANCE MODAL -->
+  <div id="cctv-modal" class="hud-panel">
+    <div class="cctv-hdr">
+      <div class="cctv-title-wrap">
+        <span class="rec-dot"></span>
+        <div style="min-width:0;">
+          <div class="cctv-name" id="cctv-title">CCTV // WINDY LIVE</div>
+          <div class="cctv-coords" id="cctv-meta">ACQUIRING SIGNAL...</div>
+        </div>
+      </div>
+      <div class="cctv-actions">
+        <button id="btn-cam-player" class="btn-tac btn-green active" style="padding:4px 8px;" onclick="setCctvMode('player')">▶ PLAYER</button>
+        <button id="btn-cam-img" class="btn-tac" style="padding:4px 8px;" onclick="setCctvMode('img')">📷 HD SNAP</button>
+        <button class="btn-tac" style="padding:4px 10px; border-color:var(--red); color:var(--red);" onclick="closeCctv()">✕</button>
+      </div>
+    </div>
+
+    <div class="cctv-video-box">
+      <iframe id="cctv-iframe" src="" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+      <img id="cctv-img" src="" alt="Webcam HD" style="display:none;" />
+    </div>
+
+    <div class="cctv-strip" id="cctv-switcher"></div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/service-worker.js').catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>
