@@ -4,12 +4,26 @@ import { store } from './store.js';
 import { addLayer, upsertGeoJson, EMPTY_FC } from './layerKit.js';
 import { lineFeature, projectNm } from '../lib/geo.js';
 import * as history from './trackHistory.js';
+import { registerDeck, requestDeck } from './deck.js';
+import { lazyViz } from '../layers/deckLazy.js';
+
+const trailViz = lazyViz('trailViz');
+
+let trailLine = null;
+let trailColor = '#2bff88';
+let deckReady = false;
 
 export function ensureTacticalLayers() {
   const map = ctx.map;
+  if (!deckReady) {
+    deckReady = true;
+    // fading gradient trail via deck.gl; the plain MapLibre line below is the performance-mode fallback
+    registerDeck('tactical-trail', { visible: true, build: f => (f.perf ? [] : trailViz(trailLine, trailColor)) });
+    store.subscribe((_s, patch) => patch.perf !== undefined && render());
+  }
   upsertGeoJson(map, 'tactical-trail', EMPTY_FC);
   upsertGeoJson(map, 'tactical-projection', EMPTY_FC);
-  addLayer(map, { id: 'tactical-trail-layer', type: 'line', source: 'tactical-trail', paint: { 'line-color': ['coalesce', ['get', 'color'], '#00ff66'], 'line-width': 3, 'line-opacity': 0.95 } }, 'tactical');
+  addLayer(map, { id: 'tactical-trail-layer', type: 'line', source: 'tactical-trail', paint: { 'line-color': ['coalesce', ['get', 'color'], '#00ff66'], 'line-width': 3, 'line-opacity': store.get().perf ? 0.95 : 0 } }, 'tactical');
   addLayer(map, { id: 'tactical-projection-layer', type: 'line', source: 'tactical-projection', paint: { 'line-color': ['coalesce', ['get', 'color'], '#ffb800'], 'line-width': 2.6, 'line-dasharray': [2, 1.5], 'line-opacity': 0.94 } }, 'tactical');
   render();
 }
@@ -20,6 +34,8 @@ export function render(live = null) {
   if (!map?.getSource('tactical-trail')) return;
   const sel = store.get().tracked;
   if (!sel) {
+    trailLine = null;
+    requestDeck();
     map.getSource('tactical-trail').setData(EMPTY_FC);
     map.getSource('tactical-projection').setData(EMPTY_FC);
     return;
@@ -46,6 +62,11 @@ export function render(live = null) {
     const f = lineFeature([coords, projectNm(coords[0], coords[1], hdg, nm)], { color: sel.kind === 'air' ? '#ffb800' : sel.color || '#00ff66' });
     if (f) proj.push(f);
   }
+  const g = trail[0]?.geometry;
+  trailLine = g ? (g.type === 'LineString' ? g.coordinates : g.coordinates[g.coordinates.length - 1]) : null; // MultiLineString: the segment that holds the head
+  trailColor = trail[0]?.properties.color || '#2bff88';
+  map.setPaintProperty('tactical-trail-layer', 'line-opacity', store.get().perf ? 0.95 : 0);
+  requestDeck();
   map.getSource('tactical-trail').setData({ type: 'FeatureCollection', features: trail });
   map.getSource('tactical-projection').setData({ type: 'FeatureCollection', features: proj });
 }

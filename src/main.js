@@ -1,8 +1,12 @@
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/600.css';
 import '@fontsource/jetbrains-mono/700.css';
+import '@fontsource/space-grotesk/400.css';
+import '@fontsource/space-grotesk/500.css';
+import '@fontsource/space-grotesk/700.css';
+import './styles/tokens.css';
 import './styles/base.css';
-import './styles/v5.css';
+import './styles/components.css';
 
 import { ctx } from './core/ctx.js';
 import { store, setLayerStatus } from './core/store.js';
@@ -18,6 +22,11 @@ import { initAiPanel } from './ui/aiPanel.js';
 import { initSearchBar } from './ui/searchBar.js';
 import { initChrome } from './ui/chrome.js';
 import { initCctv } from './ui/cctv.js';
+import { initPanels } from './ui/panels.js';
+import { initDossier } from './ui/dossier.js';
+import { initDeck, pickDeck } from './core/deck.js';
+import { probeBasemap } from './core/mapStyle.js';
+import { shouldRunIntro, introStartView, runIntro, initAutoRotate, isRotating } from './core/cinematic.js';
 import { initTension } from './core/tension.js';
 
 import satellites from './layers/satellites.js';
@@ -44,7 +53,7 @@ const read = (k, fallback) => {
   }
 };
 
-function boot() {
+function boot(basemap) {
   const theme = localStorage.getItem('aegis_theme') === 'light' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', theme);
   store.set({ theme, layerVisible: read('aegis_layers', {}) });
@@ -54,6 +63,8 @@ function boot() {
 
   [satellites, terminator, imagery, terrain, weather, cables, gpsjam, firms, conflicts, earthquakes, hazards, webcams, ships, aircraft, whatif].forEach(registry.register);
 
+  initPanels();
+  initDossier();
   initChrome();
   initCctv();
   initTension();
@@ -66,19 +77,29 @@ function boot() {
 
   store.subscribe((s, patch) => {
     if (patch.layerVisible) localStorage.setItem('aegis_layers', JSON.stringify(s.layerVisible));
+    if (patch.perf !== undefined) registry.perfChanged(s.perf);
   });
 
-  const view = read('aegis_view', null);
+  // A shared link (#c=lon,lat,zoom) wins over the saved view.
+  const m = /#c=(-?[\d.]+),(-?[\d.]+),([\d.]+)/.exec(location.hash);
+  const view = m ? { center: [Number(m[1]), Number(m[2])], zoom: Number(m[3]), pitch: 0, bearing: 0 } : read('aegis_view', null);
+  const intro = !m && shouldRunIntro();
+  const fullView = { center: view?.center || [14.5, 38.5], zoom: view?.zoom ?? 3.2, pitch: view?.pitch || 0, bearing: view?.bearing || 0 };
   createMap('map', {
     theme,
-    view,
+    view: intro ? introStartView(view) : view,
+    basemap,
+    onThemeChange: () => registry.themeChanged(),
     onFirstStyle: async () => {
+      initDeck(ctx.map);
       initMapEvents(ctx.map);
       tactical.initLockRelease();
       tactical.ensureTacticalLayers();
       await registry.initAll();
       registry.startPolling();
-      ctx.log('AEGIS v5 ORBITAL GLOBE + FUSION CORE READY');
+      ctx.log(`AEGIS v5 ORBITAL GLOBE + FUSION CORE READY · BASEMAP ${basemap === 'aegis' ? 'OPENFREEMAP' : 'CARTO (FALLBACK)'}`);
+      if (intro) runIntro(fullView, () => initAutoRotate());
+      else initAutoRotate();
       // reflect persisted mode state on the buttons
       for (const [id, btn] of [['terminator', 'btn-terminator'], ['imagery', 'btn-sat'], ['terrain', 'btn-3d']]) {
         document.getElementById(btn).classList.toggle('active', registry.isVisible(id));
@@ -90,6 +111,7 @@ function boot() {
     }
   });
   ctx.map.on('moveend', () => {
+    if (isRotating()) return; // idle spin must not overwrite the user's saved view
     const c = ctx.map.getCenter();
     localStorage.setItem('aegis_view', JSON.stringify({ center: [Number(c.lng.toFixed(4)), Number(c.lat.toFixed(4))], zoom: Number(ctx.map.getZoom().toFixed(2)), pitch: ctx.map.getPitch(), bearing: ctx.map.getBearing() }));
   });
@@ -100,12 +122,12 @@ function boot() {
       setLayerStatus('ships', 'error', 'TILE AIS NON RAGGIUNGIBILI');
     }
   });
-  window.__aegis = import.meta.env.DEV || location.search.includes('debug') ? { ctx, store, registry, setTheme } : undefined;
+  window.__aegis = import.meta.env.DEV || location.search.includes('debug') ? { ctx, store, registry, setTheme, pickDeck } : undefined;
 }
 
 // Rasterise icons before the map exists so the very first style load already finds them.
 registerBuiltinIcons();
-preloadIcons().then(boot);
+Promise.all([preloadIcons(), probeBasemap()]).then(([, basemap]) => boot(basemap));
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

@@ -20,6 +20,7 @@ export const store = createStore({
   theme: 'dark',
   globe: true,
   anomaliesOnly: false,
+  perf: false, // performance mode: no glow / trails / extrusions / animation
   tool: null, // null | 'whatif'
   selected: null, // { kind, id }
   locked: null, // { kind, id, label, coords }

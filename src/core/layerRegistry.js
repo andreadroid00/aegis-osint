@@ -42,6 +42,21 @@ export function reloadAll() {
   }
 }
 
+/** Theme switched without a style swap: layers update the few paint properties that depend on it. */
+export function themeChanged() {
+  for (const l of layers.values()) {
+    try {
+      l.onTheme?.(ctx);
+    } catch (e) {
+      console.error(`layer ${l.id} theme update failed`, e);
+    }
+  }
+}
+
+export function perfChanged(perf) {
+  for (const l of layers.values()) l.onPerf?.(perf);
+}
+
 export function setLayerVisible(id, visible) {
   const l = layers.get(id);
   if (!l) return;

@@ -1,4 +1,5 @@
 import { defineGeoJsonLayer } from './_factory.js';
+import { lazyViz } from './deckLazy.js';
 
 export default defineGeoJsonLayer({
   id: 'gpsjam',
@@ -8,14 +9,9 @@ export default defineGeoJsonLayer({
   group: 'hazards',
   refreshEvery: 30 * 60_000,
   sourceId: 'gpsjam',
-  popupLayer: 'gpsjam-fill',
-  filterLayers: ['gpsjam-fill', 'gpsjam-outline'],
-  anomalyFilter: ['==', ['get', 'level'], 'high'],
-  legend: [['#ff2a4b', 'ALTO ≥10%'], ['#ffb800', 'MEDIO 2-10%']],
-  layers: [
-    { group: 'fills', spec: { id: 'gpsjam-fill', type: 'fill', paint: { 'fill-color': ['match', ['get', 'level'], 'high', '#ff2a4b', '#ffb800'], 'fill-opacity': ['match', ['get', 'level'], 'high', 0.42, 0.25] } } },
-    { group: 'fills', spec: { id: 'gpsjam-outline', type: 'line', paint: { 'line-color': ['match', ['get', 'level'], 'high', '#ff2a4b', '#ffb800'], 'line-width': 1, 'line-opacity': 0.75 } } }
-  ],
+  legend: [['#ff4a5e', 'ALTO ≥10%'], ['#ffb020', 'MEDIO 2-10%']],
+  layers: [],
+  deck: { build: lazyViz('gpsjamViz'), pickLayer: 'gpsjam-deck', area: true, anomalyPredicate: f => f.properties?.level === 'high' },
   async load() {
     const res = await fetch('/api/data/gpsjam');
     if (!res.ok) throw new Error(res.status === 404 ? 'PIPELINE DATI NON ANCORA ESEGUITA' : `HTTP ${res.status}`);

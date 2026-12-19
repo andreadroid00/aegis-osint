@@ -8,9 +8,11 @@ import * as history from '../core/trackHistory.js';
 import { parseAircraft, interpolate, isEmergencySquawk, EMERGENCY_LABEL } from '../lib/aircraft.js';
 import { quantizeCenter } from '../../api/_lib/airGrid.js';
 import { trigger } from '../core/scheduler.js';
+import { shareView, askAi } from '../ui/targetActions.js';
 import { isVisible } from '../core/layerRegistry.js';
+import { labelFont } from '../core/map.js';
 
-const IDS = ['air-layer', 'air-labels-layer'];
+const IDS = ['air-glow-layer', 'air-layer', 'air-labels-layer'];
 let raw = []; // parsed properties of the latest report
 let byId = new Map();
 let lastTs = Date.now();
@@ -45,9 +47,13 @@ function dossierData(p, expanded) {
       ['COORDS', `${p.baseLat.toFixed(4)}°, ${p.baseLon.toFixed(4)}°`],
       ['TRAIL PTS', history.get(p.trackId).length]
     ],
+    spark: [
+      { label: 'QUOTA (FT)', values: history.getMetrics(p.trackId).alt, now: p.alt, color: '#00e5ff' },
+      { label: 'VELOCITÀ (KN)', values: history.getMetrics(p.trackId).spd, now: knots, color: '#2bff88' }
+    ],
     alert: EMERGENCY_LABEL[p.squawk] || '',
     links: p.hex ? [{ href: `https://globe.adsbexchange.com/?icao=${encodeURIComponent(p.hex)}`, label: 'ADSBX TELEMETRY' }] : [],
-    actions: [expandAction(expanded), { id: 'trail', label: tracked ? 'STOP SCIA' : 'SCIA', active: tracked }, { id: 'lock', label: locked ? 'UNLOCK' : 'LOCK CAM', active: locked }]
+    actions: [expandAction(expanded), { id: 'trail', label: tracked ? 'STOP SCIA' : 'SCIA', active: tracked }, { id: 'lock', label: locked ? 'UNLOCK' : 'LOCK CAM', active: locked }, { id: 'share', label: 'CONDIVIDI' }, { id: 'ask', label: 'CHIEDI ALL\'AI' }]
   };
 }
 
@@ -62,9 +68,16 @@ function openAir(p, coords) {
       const c = ctl.popup.getLngLat();
       if (a === 'trail') tactical.toggleTrack({ kind: 'air', id, label: cur.callsign, color: cur.mil ? '#ff2a4b' : '#00f0ff', coords: [c.lng, c.lat], hdg: cur.hdgNum, speedKn: cur.gsKnots, hex: cur.hex });
       if (a === 'lock') tactical.toggleLock({ kind: 'air', id, label: cur.callsign, coords: [c.lng, c.lat] });
+      if (a === 'share') shareView(cur.callsign, [c.lng, c.lat]);
+      if (a === 'ask') askAi(`Cosa può dirmi su ${cur.callsign} (${cur.type}, ${cur.reg}) e sul contesto operativo in quest'area?`);
     }
   });
 }
+
+const labelPaint = light => ({
+  'text-color': ['case', ['==', ['get', 'mil'], 1], light ? '#c4152b' : '#ff4a5e', light ? '#0f172a' : '#e6f1fa'],
+  'text-halo-color': light ? 'rgba(248,251,255,0.92)' : 'rgba(5,13,23,0.9)'
+});
 
 function passesFilter(p) {
   const emg = isEmergencySquawk(p.squawk);
@@ -179,6 +192,14 @@ export default {
   onStyleReload() {
     const map = ctx.map;
     upsertGeoJson(map, 'aircraft', { type: 'FeatureCollection', features: [] });
+    // soft red halo ONLY where it carries information: military and emergency squawks
+    addLayer(map, {
+      id: 'air-glow-layer',
+      type: 'circle',
+      source: 'aircraft',
+      filter: ['any', ['==', ['get', 'mil'], 1], ['in', ['get', 'squawk'], ['literal', ['7500', '7600', '7700']]]],
+      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 9, 8, 15], 'circle-color': '#ff4a5e', 'circle-blur': 0.9, 'circle-opacity': store.get().perf ? 0 : 0.42 }
+    }, 'air');
     addLayer(map, {
       id: 'air-layer',
       type: 'symbol',
@@ -200,15 +221,14 @@ export default {
       minzoom: 7.5,
       layout: {
         'text-field': ['get', 'labelText'],
-        'text-font': ['Open Sans Regular', 'Arial Unicode MS Regular'],
+        'text-font': labelFont(),
         'text-size': ['interpolate', ['linear'], ['zoom'], 7.5, 9.5, 11, 11.5],
         'text-offset': [1.25, 0],
         'text-anchor': 'left',
         'text-optional': true
       },
       paint: {
-        'text-color': ['case', ['==', ['get', 'mil'], 1], '#ff2a4b', light ? '#0f172a' : '#e2f6ff'],
-        'text-halo-color': light ? 'rgba(248,251,255,0.92)' : 'rgba(5,13,23,0.9)',
+        ...labelPaint(light),
         'text-halo-width': 1.5
       }
     }, 'labels');
@@ -241,7 +261,10 @@ export default {
       const parsed = json.data.ac.map(parseAircraft).filter(Boolean);
       raw = parsed;
       byId = new Map(parsed.map(p => [p.trackId, p]));
-      for (const p of parsed) history.record(p.trackId, p.baseLon, p.baseLat, lastTs);
+      for (const p of parsed) {
+        history.record(p.trackId, p.baseLon, p.baseLat, lastTs);
+        history.recordMetric(p.trackId, p.altNum, p.gsKnots);
+      }
       // statistics only when NEW data arrives
       const emg = parsed.filter(p => isEmergencySquawk(p.squawk)).length;
       setStats('aircraft', { total: parsed.length, mil: parsed.filter(p => p.mil).length, emergency: emg, ts: lastTs, provider });
@@ -254,6 +277,13 @@ export default {
     }
   },
 
+  onPerf(perf) {
+    if (ctx.map.getLayer('air-glow-layer')) ctx.map.setPaintProperty('air-glow-layer', 'circle-opacity', perf ? 0 : 0.42);
+  },
+  onTheme() {
+    if (!ctx.map.getLayer('air-labels-layer')) return;
+    for (const [k, v] of Object.entries(labelPaint(store.get().theme === 'light'))) ctx.map.setPaintProperty('air-labels-layer', k, v);
+  },
   getStats: () => store.get().stats.aircraft,
   popup: p => dossierData(p, false),
   destroy() {

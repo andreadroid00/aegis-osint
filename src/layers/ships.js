@@ -34,6 +34,7 @@ function applyFilters() {
     c.push(['any', ['>=', ['index-of', filters.search, ['upcase', ['coalesce', ['get', 'name'], '']]], 0], ['>=', ['index-of', filters.search, ['to-string', ['coalesce', ['get', 'mmsi'], '']]], 0]]);
   }
   map.setFilter('ships-layer', c);
+  if (map.getLayer('ships-halo-layer')) map.setFilter('ships-halo-layer', c);
   scheduleCount();
 }
 
@@ -174,7 +175,7 @@ export default {
   id: 'ships',
   label: 'MARITIME (AIS GLOBAL)',
   icon: '🚢',
-  color: '#facc15',
+  color: '#56b4e9',
   group: 'tracking',
   defaultVisible: true,
   filters: [
@@ -182,7 +183,7 @@ export default {
     { key: 'status', type: 'select', options: [['all', 'STATO: TUTTE'], ['moving', 'IN MOTO (>1 kn)'], ['fast', 'VELOCI (>12 kn)'], ['moored', 'FERME / ANCORA']] },
     { key: 'search', type: 'text', placeholder: 'FILTRA NOME O MMSI (es. MSC, MAERSK, 247)...' }
   ],
-  legend: [['#ff2a4b', 'MIL'], ['#ff7b00', 'TNK'], ['#00ff66', 'CRG'], ['#38bdf8', 'PAS'], ['#c084fc', 'FSH'], ['#f472b6', 'YCT'], ['#facc15', 'TUG'], ['#94a3b8', 'OTH']],
+  legend: [['#ff4a5e', 'MIL'], ['#e69f00', 'TNK'], ['#56b4e9', 'CRG'], ['#f0e442', 'PAS'], ['#cc79a7', 'FSH'], ['#a58bff', 'YCT'], ['#d55e00', 'TUG'], ['#9aa8b6', 'OTH']],
 
   init() {
     setLayerStatus('ships', 'loading', 'CONNECTING AIS...');
@@ -200,6 +201,13 @@ export default {
     if (!map.getSource('vessels')) map.addSource('vessels', { type: 'vector', url: 'https://ais.openwaters.io/v1/vessels/tiles.json' });
     const sar = ['==', ['get', 'kind'], 'sar'];
     const between = (a, b) => ['all', ['>=', typeExpr, a], ['<=', typeExpr, b]];
+    addLayer(map, {
+      id: 'ships-halo-layer',
+      type: 'circle',
+      source: 'vessels',
+      'source-layer': 'vessels',
+      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 3.5, 9, 9], 'circle-color': '#7fd7ff', 'circle-blur': 1, 'circle-opacity': store.get().perf ? 0 : 0.2 }
+    }, 'ships');
     addLayer(map, {
       id: 'ships-layer',
       type: 'symbol',
@@ -222,8 +230,11 @@ export default {
     applyFilters();
   },
   refilter: applyFilters,
+  onPerf(perf) {
+    if (ctx.map.getLayer('ships-halo-layer')) ctx.map.setPaintProperty('ships-halo-layer', 'circle-opacity', perf ? 0 : 0.2);
+  },
   setVisible(_c, v) {
-    setVisibility(ctx.map, ['ships-layer'], v);
+    setVisibility(ctx.map, ['ships-halo-layer', 'ships-layer'], v);
     if (v) scheduleCount();
     else setLayerStatus('ships', 'idle', 'LAYER OFF');
   },

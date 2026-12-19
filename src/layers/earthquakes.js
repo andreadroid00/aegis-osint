@@ -1,4 +1,5 @@
 import { defineGeoJsonLayer } from './_factory.js';
+import { lazyViz } from './deckLazy.js';
 
 export default defineGeoJsonLayer({
   id: 'earthquakes',
@@ -8,23 +9,8 @@ export default defineGeoJsonLayer({
   group: 'hazards',
   refreshEvery: 60_000,
   sourceId: 'earthquakes',
-  anomalyFilter: ['>=', ['to-number', ['coalesce', ['get', 'mag'], 0]], 4.0],
-  layers: [
-    {
-      group: 'points',
-      spec: {
-        id: 'eq-layer',
-        type: 'circle',
-        paint: {
-          'circle-radius': ['interpolate', ['linear'], ['get', 'mag'], 2.5, 4, 7.0, 20],
-          'circle-color': ['interpolate', ['linear'], ['get', 'mag'], 2.5, '#ffb800', 5.0, '#ff2a4b'],
-          'circle-opacity': 0.65,
-          'circle-stroke-width': 1,
-          'circle-stroke-color': '#fff'
-        }
-      }
-    }
-  ],
+  layers: [],
+  deck: { build: lazyViz('quakesViz'), animated: true, pickLayer: 'quakes-deck', anomalyPredicate: f => Number(f.properties?.mag || 0) >= 4.0 },
   async load() {
     const res = await fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson');
     if (!res.ok) throw new Error(`USGS HTTP ${res.status}`);

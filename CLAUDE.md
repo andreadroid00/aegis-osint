@@ -12,7 +12,8 @@ src/main.js           bootstrap: registra i layer, crea la mappa, avvia polling
 src/core/             store, scheduler, ctx, map (stile/tema/proiezione), events (click/hover UNA volta),
                       layerRegistry, layerKit (z-order), icons, tactical (scia/lock), tension
 src/layers/*.js       un layer per file (+ _factory.js per i layer GeoJSON "semplici")
-src/ui/               pannelli, dossier (popup), ricerca, chrome (topbar/drawer), news, AI, CCTV
+src/styles/           tokens.css (design tokens), base.css, components.css
+src/ui/               pannelli (panels.js), dossier (card laterale), ricerca, chrome (topbar/drawer), news, AI, CCTV
 src/lib/              funzioni pure testabili: escape, geo, orbit, aircraft, ais, markdown, format
 api/*.js              funzioni edge Vercel; api/_lib/ = http, cache, rateLimit, rss, dedupe, prompts…
 scripts/              pipeline dati Python (branch orfano `data`) + dev-api
@@ -20,6 +21,8 @@ scripts/              pipeline dati Python (branch orfano `data`) + dev-api
 Convenzioni: codice e commenti in inglese, testi UI in italiano. API → `{ ok, data, source, ts, error? }`.
 **Mai** inserire dati esterni in HTML senza `html\`\``/`escapeHtml`/`textContent`; ogni URL passa da `safeUrl()`.
 Niente `onclick` inline, niente funzioni su `window`. Registra gli eventi mappa solo con `registerInteractive`.
+
+deck.gl: `core/deck.js` (hub lazy) + `layers/deckViz.js`; la factory accetta `deck:{build, animated, pickLayer, area}`. Basemap: `core/mapStyle.js` (+ fallback Carto in `core/map.js`). Intro/rotazione: `core/cinematic.js`.
 
 ## Come aggiungere un layer
 1. Crea `src/layers/mio.js`. Per un layer GeoJSON semplice usa `defineGeoJsonLayer({ id, label, icon, group, refreshEvery, sourceId, layers:[{group:'points', spec}], load(), popup() })`; `load()` ritorna `{data, stats?, text}` o lancia.

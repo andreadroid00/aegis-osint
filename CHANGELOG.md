@@ -11,3 +11,9 @@
 - **News:** `api/news` (parser RSS/Atom/RDF, dedup, geotag) al posto di 15 chiamate rss2json dal client.
 - **PWA:** service worker senza versione manuale; icone PNG; manifest.
 - **Rimosso:** radio ATC/SDR, scanlines, `onclick` inline, globali su `window`, dipendenze da unpkg/jsdelivr (ora npm bloccate).
+
+### Fase 2 — design system "Cinematic 3D"
+- Token di design (`src/styles/tokens.css`), pannelli glass trascinabili, dock, barra di stato, dossier laterale con sparkline, bottom sheet mobile, tema chiaro, modalità prestazioni, `prefers-reduced-motion`.
+- Basemap vettoriale propria (OpenFreeMap) con fallback Carto, atmosfera, terminatore a bande e luci delle città, cambio tema senza `setStyle`.
+- deck.gl: colonne FIRMS, esagoni H3 GPS jam estrusi, anelli conflitti, onde sismiche, impulsi sui cavi, scia con gradiente; caricato in lazy.
+- Intro cinematica (prima visita) e auto-rotazione; icone SVG coerenti; palette sicura per daltonismo con test; `styleguide.html` (solo dev).

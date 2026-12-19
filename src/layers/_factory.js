@@ -4,6 +4,7 @@ import { store, setLayerStatus, setStats } from '../core/store.js';
 import { addLayer, upsertGeoJson, setVisibility, EMPTY_FC } from '../core/layerKit.js';
 import { registerInteractive } from '../core/events.js';
 import { openDossier } from '../ui/dossier.js';
+import { registerDeck, setDeckVisible, requestDeck } from '../core/deck.js';
 
 /**
  * @param o.load      async () => ({ data: FeatureCollection, stats?, text })  (throw on failure)
@@ -11,12 +12,19 @@ import { openDossier } from '../ui/dossier.js';
  * @param o.layers    [{ spec (without source), group }]
  * @param o.popup     (props, feature) => dossier data
  * @param o.anomalyFilter  expression applied to `o.filterLayers` when ANOMALIES mode is on
+ * @param o.deck      { build(features, frame) => deck layers, animated?, pickLayer, anomalyPredicate?(feature), source?: 'features'|'collection' }
+ *                    deck.gl visuals; `layers` may then be empty (deck is the only renderer) or additive (e.g. cables)
  */
 export function defineGeoJsonLayer(o) {
   let lastData = EMPTY_FC;
   let loaded = false;
   let inited = false;
   const ids = o.layers.map(l => l.spec.id);
+  const deck = o.deck;
+  const shownFeatures = () => {
+    const feats = lastData.features || [];
+    return deck?.anomalyPredicate && store.get().anomaliesOnly ? feats.filter(deck.anomalyPredicate) : feats;
+  };
   const applyAnomaly = () => {
     if (!o.anomalyFilter) return;
     const f = store.get().anomaliesOnly ? o.anomalyFilter : null;
@@ -38,18 +46,22 @@ export function defineGeoJsonLayer(o) {
       this.onStyleReload();
       if (inited) return;
       inited = true;
-      if (o.popup) registerInteractive(o.popupLayer || ids[0], { click: (f, e) => openDossier({ id: o.id, coords: f.geometry.type === 'Point' ? f.geometry.coordinates.slice() : [e.lngLat.lng, e.lngLat.lat], build: () => o.popup(f.properties, f), onAction: () => {} }) });
+      if (deck) registerDeck(o.id, { animated: !!deck.animated, visible: false, build: f => (deck.source === 'collection' ? deck.build(lastData, f) : deck.build(shownFeatures(), f)) });
+      if (o.popup) registerInteractive(o.popupLayer || deck?.pickLayer || ids[0], { area: !!deck?.area, click: (f, e) => openDossier({ id: o.id, coords: f.geometry.type === 'Point' ? f.geometry.coordinates.slice() : [e.lngLat.lng, e.lngLat.lat], build: () => o.popup(f.properties, f), onAction: () => {} }) });
       if (o.anomalyFilter) store.subscribe((_s, patch) => patch.anomaliesOnly !== undefined && applyAnomaly());
     },
 
     onStyleReload() {
       const map = ctx.map;
-      upsertGeoJson(map, o.sourceId, lastData, o.sourceOptions);
+      if (!deck || o.layers.length) upsertGeoJson(map, o.sourceId, lastData, o.sourceOptions);
       for (const l of o.layers) addLayer(map, { ...l.spec, source: o.sourceId }, l.group);
       applyAnomaly();
     },
 
-    setVisible: (_c, v) => setVisibility(ctx.map, ids, v),
+    setVisible: (_c, v) => {
+      setVisibility(ctx.map, ids, v);
+      if (deck) setDeckVisible(o.id, v);
+    },
 
     async refresh() {
       try {
@@ -57,6 +69,7 @@ export function defineGeoJsonLayer(o) {
         lastData = data;
         loaded = true;
         ctx.map.getSource(o.sourceId)?.setData(data);
+        if (deck) requestDeck();
         if (stats) setStats(o.id, stats);
         setLayerStatus(o.id, state || 'live', text);
         applyAnomaly();

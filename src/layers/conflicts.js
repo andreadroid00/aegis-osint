@@ -1,5 +1,6 @@
 import { defineGeoJsonLayer, fetchEnvelope } from './_factory.js';
 import { html, safeUrl } from '../lib/escape.js';
+import { lazyViz } from './deckLazy.js';
 
 export default defineGeoJsonLayer({
   id: 'conflicts',
@@ -9,16 +10,8 @@ export default defineGeoJsonLayer({
   group: 'hazards',
   refreshEvery: 5 * 60_000,
   sourceId: 'gdelt',
-  layers: [
-    {
-      group: 'points',
-      spec: {
-        id: 'gdelt-layer',
-        type: 'circle',
-        paint: { 'circle-radius': ['interpolate', ['linear'], ['coalesce', ['get', 'count'], 1], 1, 5, 20, 14], 'circle-color': '#d946ef', 'circle-opacity': 0.7, 'circle-stroke-width': 1.5, 'circle-stroke-color': '#00f0ff' }
-      }
-    }
-  ],
+  layers: [],
+  deck: { build: lazyViz('conflictsViz'), animated: true, pickLayer: 'conflicts-deck' },
   async load() {
     const json = await fetchEnvelope('/api/conflicts');
     const data = json.data;

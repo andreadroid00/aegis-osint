@@ -1,4 +1,4 @@
-// Topbar mode buttons, drawers, sector jumps, clock, coordinates. All wired via data-attributes (no inline handlers).
+// Top bar modes, sector jumps, status bar (clock, cursor, fps), performance mode, intel panel expand, AI box toggles.
 import { ctx } from '../core/ctx.js';
 import { store } from '../core/store.js';
 import * as registry from '../core/layerRegistry.js';
@@ -7,65 +7,64 @@ import { setTool } from '../layers/whatif.js';
 import { satTools } from '../layers/satellites.js';
 import { utcClock, fmtCoord } from '../lib/format.js';
 import { closeDossier } from './dossier.js';
+import { resetLayout, setOpen, isMobile } from './panels.js';
 
 const $ = id => document.getElementById(id);
-const ui = { left: true, right: true, expanded: false, leftBeforeExpand: true };
-
-function setLeft(v) {
-  ui.left = v;
-  $('sidebar').classList.toggle('hidden-left', !v);
-  $('terminal').classList.toggle('hidden-left', !v);
-  $('btn-toggle-left').classList.toggle('collapsed', !v);
-  $('icon-left').textContent = v ? '▼ HIDE' : '▶ SHOW';
-}
+const toggleMode = (btn, on) => btn.classList.toggle('active', on);
 
 function setExpanded(v) {
-  ui.expanded = v;
-  if (v) {
-    $('intel-panel').classList.remove('hidden-right');
-    $('right-drawer-bar').classList.remove('collapsed');
-    ui.leftBeforeExpand = ui.left;
-    setLeft(false);
-    $('btn-toggle-left').style.display = 'none';
-  } else {
-    $('btn-toggle-left').style.display = '';
-    if (ui.leftBeforeExpand && innerWidth > 768) setLeft(true);
-  }
   $('intel-panel').classList.toggle('expanded-right', v);
-  $('right-drawer-bar').classList.toggle('expanded-right', v);
-  $('btn-expand-right').textContent = v ? '⤡ REDUCE' : '⤢ EXPAND';
+  $('btn-expand-right').textContent = v ? '⤡' : '⤢';
   $('btn-expand-right').classList.toggle('active', v);
+  if (v) $('intel-panel').style.cssText = '';
 }
 
-function setRight(v) {
-  ui.right = v;
-  $('intel-panel').classList.toggle('hidden-right', !v);
-  $('right-drawer-bar').classList.toggle('collapsed', !v);
-  $('icon-right').textContent = v ? '▼ HIDE' : '◀ SHOW';
-  if (!v && ui.expanded) setExpanded(false), $('intel-panel').classList.add('hidden-right');
+export function setPerf(on) {
+  store.set({ perf: on });
+  document.body.classList.toggle('perf', on);
+  for (const id of ['btn-perf', 'btn-perf2']) {
+    $(id)?.setAttribute('aria-pressed', String(on));
+    $(id)?.classList.toggle('on', on);
+  }
+  try {
+    localStorage.setItem('aegis_perf', on ? '1' : '0');
+  } catch {
+    /* private mode */
+  }
 }
 
-function toggleMode(btn, on) {
-  btn.classList.toggle('active', on);
+function initFps() {
+  if (!/[?&]debug\b/.test(location.search) && !import.meta.env.DEV) return;
+  const el = $('fps-display');
+  el.hidden = false;
+  let frames = 0;
+  let t0 = performance.now();
+  const loop = t => {
+    frames++;
+    if (t - t0 >= 1000) {
+      el.textContent = `${Math.round((frames * 1000) / (t - t0))} fps`;
+      ctx.fps = Math.round((frames * 1000) / (t - t0));
+      frames = 0;
+      t0 = t;
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
 }
 
 export function initChrome() {
-  $('btn-toggle-left').addEventListener('click', () => {
-    if (!ui.left && ui.expanded) setExpanded(false);
-    setLeft(!ui.left);
-  });
-  $('right-title').addEventListener('click', () => setRight(!ui.right));
-  $('icon-right').addEventListener('click', () => setRight(!ui.right));
-  $('btn-expand-right').addEventListener('click', e => {
-    e.stopPropagation();
-    setExpanded(!ui.expanded);
-  });
+  setPerf(localStorage.getItem('aegis_perf') === '1');
+  $('btn-perf').addEventListener('click', () => setPerf(!store.get().perf));
+  $('btn-perf2').addEventListener('click', () => setPerf(!store.get().perf));
+  initFps();
+
+  $('btn-expand-right').addEventListener('click', () => setExpanded(!$('intel-panel').classList.contains('expanded-right')));
   $('btn-ai-toggle').addEventListener('click', () => {
     const box = $('ai-intel-box');
     if (box.classList.contains('ai-full')) {
       box.classList.remove('ai-full');
       $('intel-panel').classList.remove('ai-full-mode');
-      $('btn-ai-expand').textContent = '⤢ FULL AI';
+      $('btn-ai-expand').textContent = '⤢ AI';
     }
     $('btn-ai-toggle').textContent = $('ai-intel-body').classList.toggle('collapsed') ? '◀' : '▼';
   });
@@ -74,37 +73,37 @@ export function initChrome() {
     $('btn-ai-toggle').textContent = '▼';
     const full = $('ai-intel-box').classList.toggle('ai-full');
     $('intel-panel').classList.toggle('ai-full-mode', full);
-    $('btn-ai-expand').textContent = full ? '⤡ NEWS + AI' : '⤢ FULL AI';
+    $('btn-ai-expand').textContent = full ? '⤡ NEWS' : '⤢ AI';
     $('btn-ai-expand').classList.toggle('active', full);
   });
 
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     if (store.get().tool) setTool(null);
-    if (ui.expanded) setExpanded(false);
+    if ($('intel-panel').classList.contains('expanded-right')) setExpanded(false);
     closeDossier();
   });
 
-  // sector jumps (delegated)
-  document.body.addEventListener('click', e => {
+  // sector jumps (delegated, only inside the layers panel)
+  $('sidebar').addEventListener('click', e => {
     const f = e.target.closest('[data-fly]');
-    if (f && f.closest('#sidebar')) {
+    if (f) {
       const [lon, lat, zoom] = f.dataset.fly.split(',').map(Number);
       ctx.flyTo(lon, lat, zoom);
     }
+    if (e.target.closest('#btn-reset-layout')) resetLayout();
   });
   $('btn-iss').addEventListener('click', () => {
     const iss = satTools.issCoords();
     if (iss) {
-      if (ui.expanded) setExpanded(false);
-      ctx.map.flyTo({ center: iss, zoom: 3.5, speed: 1.5 });
+      ctx.map.flyTo({ center: iss, zoom: 3.5, speed: 1.2, curve: 1.5 });
       ctx.log('LOCKED ON ISS');
     } else ctx.log('ISS NON DISPONIBILE (TLE ASSENTI)', 'warn');
   });
 
   // mode buttons
   const modeLayer = { terminator: 'terminator', imagery: 'imagery', terrain: 'terrain' };
-  $('topbar').addEventListener('click', e => {
+  $('map-modes').addEventListener('click', e => {
     const b = e.target.closest('[data-mode]');
     if (!b) return;
     const m = b.dataset.mode;
@@ -118,6 +117,7 @@ export function initChrome() {
       const on = store.get().tool !== 'whatif';
       setTool(on ? 'whatif' : null);
       toggleMode(b, on);
+      if (on && isMobile()) setOpen('intel-panel', false);
     } else if (m === 'globe') {
       const on = !store.get().globe;
       setGlobe(on);
@@ -151,13 +151,8 @@ export function initChrome() {
   };
 
   ctx.flyTo = (lon, lat, zoom) => {
-    if (ui.expanded) setExpanded(false);
-    ctx.map.flyTo({ center: [lon, lat], zoom, speed: 1.5 });
+    setExpanded(false);
+    ctx.map.flyTo({ center: [lon, lat], zoom, speed: 1.2, curve: 1.5 });
     ctx.log(`JUMP -> ${lat.toFixed(1)}, ${lon.toFixed(1)}`);
   };
-
-  if (innerWidth <= 768) {
-    setLeft(false);
-    setRight(false);
-  }
 }

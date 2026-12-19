@@ -1,4 +1,5 @@
 import { store } from './store.js';
+import { tweenNumber } from '../lib/tween.js';
 
 export function computeTension(stats) {
   const a = stats.aircraft || {};
@@ -21,7 +22,7 @@ export function initTension() {
     const { score } = computeTension(s.stats);
     if (score === last) return;
     last = score;
-    el.textContent = `${score}/100`;
+    tweenNumber(el, score, { format: n => `${Math.round(n)}/100` });
     pill.classList.toggle('high', score >= 70);
   });
 }

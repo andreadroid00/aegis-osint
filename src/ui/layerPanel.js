@@ -1,6 +1,7 @@
 import { store } from '../core/store.js';
 import * as registry from '../core/layerRegistry.js';
-import { html } from '../lib/escape.js';
+import { html, raw } from '../lib/escape.js';
+import { glyph } from './glyphs.js';
 import { hhmm } from '../lib/format.js';
 
 const GROUP_ORDER = ['space', 'tracking', 'infra', 'hazards', 'environment'];
@@ -12,19 +13,19 @@ function cardHtml(l) {
       : html`<input type="text" class="tac-input" data-filter="${l.id}:${f.key}" placeholder="${f.placeholder}" />`
   );
   return html`
-    <div class="layer-card" data-layer="${l.id}">
+    <div class="layer-card" data-layer="${l.id}" style="--layer-color:${l.color || 'var(--accent)'};">
       <div class="layer-row">
         <div class="layer-meta">
-          <span class="layer-title"><span style="color:${l.color || 'var(--cyan)'};">${l.icon}</span> ${l.label}</span>
+          <span class="layer-title"><span class="gly">${glyph(l.id) ? raw(glyph(l.id)) : l.icon}</span>${l.label}</span>
           <span class="layer-sub"><span class="status-dot" data-dot></span><span data-status>…</span></span>
         </div>
         <div class="card-actions">
-          ${(l.actions || []).map(a => html`<button type="button" class="btn-tac btn-green" style="padding:3px 7px;" data-card-action="${l.id}:${a.id}">${a.label}</button>`)}
+          ${(l.actions || []).map(a => html`<button type="button" class="btn-tac btn-green btn-sm" data-card-action="${l.id}:${a.id}">${a.label}</button>`)}
           <label class="switch"><input type="checkbox" data-toggle="${l.id}" ${registry.isVisible(l.id) ? 'checked' : ''}><span class="slider"></span></label>
         </div>
       </div>
       ${filters.length ? html`<div class="air-filters">${filters}</div>` : ''}
-      ${l.legend ? html`<div class="legend-row">${l.legend.map(([c, t]) => html`<span><b style="color:${c};">●</b> ${t}</span>`)}</div>` : ''}
+      ${l.legend ? html`<div class="legend-row">${l.legend.map(([c, t]) => html`<span><i style="background:${c};"></i>${t}</span>`)}</div>` : ''}
       ${l.id === 'satellites' ? html`<div class="pass-list" data-passes><span class="pass-empty">PREVISIONE PASSAGGI: in calcolo…</span></div>` : ''}
     </div>`;
 }

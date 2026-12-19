@@ -1,4 +1,5 @@
 import { defineGeoJsonLayer } from './_factory.js';
+import { lazyViz } from './deckLazy.js';
 
 export default defineGeoJsonLayer({
   id: 'firms',
@@ -9,23 +10,9 @@ export default defineGeoJsonLayer({
   refreshEvery: 30 * 60_000,
   sourceId: 'firms',
   anomalyFilter: ['in', ['get', 'sev'], ['literal', ['high', 'extreme']]],
-  legend: [['#ff2a4b', 'FRP ≥100 MW'], ['#ff7b00', 'FRP ≥35 MW'], ['#ffb800', 'MODERATO']],
-  layers: [
-    {
-      group: 'points',
-      spec: {
-        id: 'firms-layer',
-        type: 'circle',
-        paint: {
-          'circle-radius': ['interpolate', ['linear'], ['get', 'frp'], 15, 3.5, 100, 9],
-          'circle-color': ['match', ['get', 'sev'], 'extreme', '#ff2a4b', 'high', '#ff7b00', '#ffb800'],
-          'circle-opacity': 0.78,
-          'circle-stroke-width': 1,
-          'circle-stroke-color': '#fff'
-        }
-      }
-    }
-  ],
+  legend: [['#ff4a5e', 'FRP ≥100 MW'], ['#ff6b1a', 'FRP ≥35 MW'], ['#ffb020', 'MODERATO']],
+  layers: [],
+  deck: { build: lazyViz('firmsViz'), animated: true, pickLayer: 'firms-deck', anomalyPredicate: f => ['high', 'extreme'].includes(f.properties?.sev) },
   async load() {
     const res = await fetch('/api/data/firms');
     if (!res.ok) throw new Error(res.status === 404 ? 'PIPELINE DATI NON ANCORA ESEGUITA' : `HTTP ${res.status}`);

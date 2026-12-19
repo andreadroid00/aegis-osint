@@ -1,4 +1,5 @@
 import { defineGeoJsonLayer, fetchEnvelope } from './_factory.js';
+import { lazyViz } from './deckLazy.js';
 
 let cablesData = null;
 export const cableTools = { data: () => cablesData };
@@ -12,6 +13,7 @@ export default defineGeoJsonLayer({
   refreshEvery: 6 * 3600_000,
   sourceId: 'cables',
   sourceOptions: { tolerance: 0.6 },
+  deck: { build: lazyViz('cablesViz'), animated: true, source: 'collection' },
   layers: [{ group: 'lines', spec: { id: 'cables-layer', type: 'line', paint: { 'line-color': ['coalesce', ['get', 'color'], '#38bdf8'], 'line-width': ['interpolate', ['linear'], ['zoom'], 2, 1.0, 7, 2.2], 'line-opacity': 0.65 } } }],
   async load() {
     const json = await fetchEnvelope('/api/cables');
