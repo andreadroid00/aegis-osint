@@ -16,6 +16,9 @@ export const GLYPHS = {
   earthquakes: g('<path d="M2.5 12h4l2-5 3 10 2.5-8 2 3h5.5"/>'),
   hazards: g('<path d="M12 3.5 21.5 20h-19Z"/><path d="M12 10v4.5M12 17.5v.2"/>'),
   webcams: g('<rect x="3" y="7" width="12.5" height="10" rx="1.2"/><path d="m15.5 11 5.5-3v8l-5.5-3"/>'),
+  fusion: g('<circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="12" r="6"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>'),
+  outages: g('<path d="M3 9a14 14 0 0 1 18 0M6 12.5a9.5 9.5 0 0 1 12 0M9 16a5 5 0 0 1 6 0"/><path d="m4 4 16 16"/>'),
+  spaceweather: g('<circle cx="12" cy="12" r="3.4"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/>'),
   whatif: g('<path d="M9.5 3.5h5M10.5 3.5v6.2L5.2 18.2A1.8 1.8 0 0 0 6.8 21h10.4a1.8 1.8 0 0 0 1.6-2.8l-5.3-8.5V3.5"/><path d="M8.2 15h7.6" opacity=".6"/>')
 };
 

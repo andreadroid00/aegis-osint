@@ -2,6 +2,7 @@
 import { ctx } from './ctx.js';
 import { store } from './store.js';
 import { pickDeckAll } from './deck.js';
+import { runTool } from './tools.js';
 
 const interactive = new Map(); // layerId -> { click(feature,e), cursor }
 
@@ -15,7 +16,7 @@ function activeIds(map) {
 
 export function initMapEvents(map) {
   map.on('click', e => {
-    if (store.get().tool === 'whatif') return ctx.onToolClick?.(e);
+    if (store.get().tool) return runTool(store.get().tool, e);
     // 1) deck.gl pickables (their data objects are GeoJSON features), 2) native MapLibre layers
     // Area-like deck layers (GPS jamming hexagons) must not steal clicks from points on top of them.
     const hits = pickDeckAll(e.point).filter(h => interactive.has(h.layerId));

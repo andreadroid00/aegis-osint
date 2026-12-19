@@ -2,11 +2,15 @@
 
 Dashboard di *situational awareness* geopolitica su globo 3D (MapLibre GL): aerei ADS-B, navi AIS, satelliti con previsione dei passaggi, GPS jamming, anomalie termiche, conflitti, sismi, meteo, cavi sottomarini, webcam, notizie e briefing AI. Solo dati pubblici aggregati su infrastrutture, eventi e mezzi; nessuna funzione di profilazione di persone.
 
-> **Stato:** Fasi 1–2 (fondamenta, sicurezza, grafica "Cinematic 3D") completate. Motore di correlazione, timeline e test estesi sono le fasi 3–5 (vedi `docs/DECISIONS.md`).
+> **Stato:** Fasi 1–3 (fondamenta, grafica "Cinematic 3D", Fusion Alerts e strumenti di analisi) completate. Timeline/replay, condivisione ed export e la chiusura qualità sono le fasi 4–5 (vedi `docs/DECISIONS.md`).
 
 ![Desktop](docs/screenshots/desktop.png)
 ![Dossier](docs/screenshots/desktop-dossier.png)
 <img src="docs/screenshots/mobile.png" width="260"> <img src="docs/screenshots/mobile-dossier.png" width="260">
+
+![Fusion Alerts](docs/screenshots/fusion.png)
+![WHAT-IF](docs/screenshots/whatif.png)
+![Aree di interesse](docs/screenshots/aoi.png)
 
 *Gli screenshot usano dati di prova, non dati live.*
 

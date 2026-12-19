@@ -80,6 +80,10 @@ export async function runCascade(simContext) {
   return call('/api/intel-ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'cascade', simContext }) }, { label: 'Elaborazione scenario strategico AI in corso...', badge: 'WHAT-IF' });
 }
 
+export async function runAreaBrief(areaContext) {
+  return call('/api/intel-ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'area', areaContext }) }, { label: 'BRIEFING DI AREA IN CORSO...', color: 'var(--accent)', badge: 'AREA' });
+}
+
 function maybeAutoRecap() {
   const hours = Number($('ai-auto-interval').value || 0);
   if (!hours || busy || !store.get().news.items.length) return;

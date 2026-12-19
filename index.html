@@ -26,10 +26,14 @@
       <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>
       <span class="brand-title">AEGIS <b>v5</b></span>
       <span class="sys-tag">LIVE</span>
-      <div class="tension-pill" id="tension-pill" title="Indice euristico di tensione globale (voli militari, EW jamming, FIRMS, sismi, news critiche)">
-        <span class="tension-lbl">TENSION</span>
-        <span class="tension-val" id="tension-score">--/100</span>
+      <div class="tension-wrap">
+        <div class="tension-pill" id="tension-pill" tabindex="0" role="button" aria-describedby="tension-card" title="Indice euristico di tensione globale: passa il mouse per la scomposizione">
+          <span class="tension-lbl">TENSION</span>
+          <span class="tension-val" id="tension-score">--/100</span>
+        </div>
+        <div id="tension-card" class="tension-card glass" role="tooltip" hidden></div>
       </div>
+      <span class="space-badge" id="space-badge" hidden title="Meteo spaziale NOAA"></span>
     </div>
 
     <div class="search-box">
@@ -38,6 +42,7 @@
     </div>
 
     <div class="map-modes" id="map-modes">
+      <button type="button" id="btn-palette" class="btn-mode" title="Palette comandi (Ctrl/⌘+K)" aria-keyshortcuts="Control+K Meta+K">⌘K</button>
       <button type="button" id="btn-anomalies" class="btn-mode btn-mode-alert" data-mode="anomalies" title="Mostra solo emergenze, unità militari e anomalie critiche">ANOMALIES</button>
       <button type="button" id="btn-whatif" class="btn-mode btn-mode-warn" data-mode="whatif" title="Simula blocco stretto o taglio cavi sottomarini cliccando sulla mappa">WHAT-IF</button>
       <button type="button" id="btn-globe" class="btn-mode active" data-mode="globe" title="Vista Globo 3D">GLOBE</button>
@@ -55,6 +60,12 @@
     </button>
     <button type="button" class="dock-btn" data-panel-toggle="intel-panel" title="Intel wire e analista AI">
       <svg viewBox="0 0 24 24"><path d="M4 5h13a3 3 0 0 1 3 3v11H7a3 3 0 0 1-3-3V5Z"/><path d="M8 9h8M8 13h8M8 16.5h5"/></svg><span>INTEL</span><em class="badge" id="dock-crit"></em>
+    </button>
+    <button type="button" class="dock-btn" data-panel-toggle="fusion-panel" title="Fusion Alerts: convergenza di segnali indipendenti">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="12" r="6"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg><span>FUSION</span><em class="badge" id="dock-fusion"></em>
+    </button>
+    <button type="button" class="dock-btn" data-panel-toggle="aoi-panel" title="Aree di interesse e notifiche">
+      <svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg><span>AOI</span><em class="badge" id="dock-aoi"></em>
     </button>
     <button type="button" class="dock-btn" data-panel-toggle="terminal" title="Log di sistema">
       <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="m7 9 3 3-3 3M12 16h5"/></svg><span>LOG</span>
@@ -133,6 +144,25 @@
         <button type="button" id="btn-news-sync" class="btn-tac" style="white-space:nowrap;" title="Aggiorna tutti i feed">↻ SYNC</button>
       </div>
       <div id="news-list"></div>
+    </div>
+  </section>
+
+  <!-- FUSION ALERTS -->
+  <section id="fusion-panel" class="panel glass" data-panel="fusion-panel" aria-label="Fusion Alerts" hidden>
+    <header class="panel-hdr"><div class="panel-title">FUSION ALERTS <small id="fusion-count"></small></div><div class="panel-ctl"><button type="button" class="icon-btn" data-collapse aria-label="Riduci pannello">–</button><button type="button" class="icon-btn" data-close aria-label="Chiudi pannello">✕</button></div></header>
+    <div class="panel-body">
+      <p class="fusion-intro">Allerte generate quando almeno 2 fonti indipendenti coincidono nella stessa area (H3) nelle ultime 24 h. Punteggio euristico e spiegabile.</p>
+      <div id="fusion-list" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- AREAS OF INTEREST -->
+  <section id="aoi-panel" class="panel glass" data-panel="aoi-panel" aria-label="Aree di interesse" hidden>
+    <header class="panel-hdr"><div class="panel-title">AREE DI INTERESSE <small id="aoi-count"></small></div><div class="panel-ctl"><button type="button" class="icon-btn" data-collapse aria-label="Riduci pannello">–</button><button type="button" class="icon-btn" data-close aria-label="Chiudi pannello">✕</button></div></header>
+    <div class="panel-body">
+      <p class="fusion-intro">Disegna un cerchio o un poligono e scegli cosa ti interessa: ricevi una notifica quando la condizione scatta <b>con la scheda aperta</b>. Le aree sono salvate solo su questo dispositivo.</p>
+      <div class="aoi-add"><button type="button" class="btn-tac" id="aoi-add-circle">+ CERCHIO</button><button type="button" class="btn-tac" id="aoi-add-poly">+ POLIGONO</button><button type="button" class="btn-tac btn-sm" id="aoi-notify">ATTIVA NOTIFICHE</button></div>
+      <div id="aoi-list"></div>
     </div>
   </section>
 

@@ -94,3 +94,16 @@ describe('air grid', () => {
     expect(quantizeCenter(38.512, 14.49, 9).lat).toBe(38.5);
   });
 });
+
+import { minPathDistanceKm } from '../src/lib/geo.js';
+describe('minPathDistanceKm', () => {
+  it('catches a long straight segment that has no vertex nearby', () => {
+    const line = { type: 'LineString', coordinates: [[0, 0], [20, 0]] };
+    expect(minPathDistanceKm(0.5, 10, line)).toBeLessThan(60); // ~55 km north of the midpoint
+    expect(minPathDistanceKm(30, 10, line)).toBeGreaterThan(3000);
+  });
+  it('handles MultiLineString and unsupported geometry', () => {
+    expect(minPathDistanceKm(0, 5, { type: 'MultiLineString', coordinates: [[[0, 10], [1, 10]], [[4, 0], [6, 0]]] })).toBeLessThan(13); // sampling tolerance is stepKm/2
+    expect(minPathDistanceKm(0, 0, { type: 'Point', coordinates: [0, 0] })).toBe(Infinity);
+  });
+});

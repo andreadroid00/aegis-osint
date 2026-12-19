@@ -3,13 +3,16 @@ import { fetchWithTimeout } from './_lib/http.js';
 import { createCache } from './_lib/cache.js';
 import { clientIp, takeToken } from './_lib/rateLimit.js';
 import { loadNews } from './_lib/newsService.js';
-import { SYSTEM_INSTRUCTION, buildDigest, pickRecapItems, buildPrompt, validateSim } from './_lib/prompts.js';
+import { SYSTEM_INSTRUCTION, buildDigest, pickRecapItems, buildPrompt, validateSim, validateArea } from './_lib/prompts.js';
+import { latLngToCell } from 'h3-js';
+import { haversineKm } from './_lib/geoMath.js';
 
 export const config = { runtime: 'edge' };
 
 // Override with GEMINI_MODELS="a,b" (comma separated, tried in order). Names must be checked against ai.google.dev.
 const DEFAULT_MODELS = ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
 const sharedCache = createCache(8);
+const areaCache = createCache(60); // per H3 cell (res 3): one Gemini call per area per 30 min
 const SHARED_TTL = 30 * 60_000;
 const CDN_SHARED = 's-maxage=1800, stale-while-revalidate=3600';
 
@@ -53,20 +56,24 @@ export default async function handler(request) {
   let mode;
   let question = '';
   let sim = null;
+  let area = null;
 
   if (request.method === 'GET') {
     mode = url.searchParams.get('mode') === 'infowar' ? 'infowar' : 'recap';
   } else if (request.method === 'POST') {
     const text = await request.text();
-    if (text.length > 4000) return fail(413, 'PAYLOAD_TOO_LARGE');
+    if (text.length > 6000) return fail(413, 'PAYLOAD_TOO_LARGE');
     let body;
     try {
       body = JSON.parse(text || '{}');
     } catch {
       return fail(400, 'INVALID_JSON');
     }
-    mode = body.mode === 'cascade' ? 'cascade' : 'ask';
-    if (mode === 'ask') {
+    mode = body.mode === 'cascade' ? 'cascade' : body.mode === 'area' ? 'area' : 'ask';
+    if (mode === 'area') {
+      area = validateArea(body.areaContext);
+      if (!area) return fail(400, 'INVALID_AREA_CONTEXT');
+    } else if (mode === 'ask') {
       question = String(body.question || '').trim().slice(0, 500);
       if (question.length < 3) return fail(400, 'QUESTION_REQUIRED');
     } else {
@@ -83,23 +90,33 @@ export default async function handler(request) {
     const hit = sharedCache.get(mode, SHARED_TTL);
     if (hit) return ok(hit, { source: 'GEMINI_CACHE', cache: CDN_SHARED });
   } else {
+    if (mode === 'area') {
+      const hitA = areaCache.get(latLngToCell(area.lat, area.lon, 3), SHARED_TTL);
+      if (hitA) return ok({ ...hitA, cached: true }, { source: 'GEMINI_CACHE', cache: 'no-store' });
+    }
     const rl = takeToken(`${mode}:${clientIp(request)}`, { capacity: 6, refillPerSec: 1 / 20 });
     if (!rl.allowed) return fail(429, 'RATE_LIMITED', 'Troppe richieste AI: riprova tra qualche secondo.', { headers: { 'Retry-After': String(rl.retryAfter) } });
   }
 
   try {
     let digest = '';
-    if (mode !== 'cascade') {
+    if (mode === 'area') {
+      // Headlines come from the server's own news fetch (geotagged within range), never from the client.
+      const { items } = await loadNews();
+      const near = items.filter(n => n.geo && haversineKm(area.lat, area.lon, n.geo.lat, n.geo.lon) <= area.radiusKm + 250).slice(0, 12);
+      digest = near.length ? buildDigest(near, 12) : '<untrusted_news>\n(nessuna notizia geotaggata nell\'area)\n</untrusted_news>';
+    } else if (mode !== 'cascade') {
       // The server fetches news itself: client-supplied items are never trusted.
       const { items } = await loadNews();
       digest = buildDigest(mode === 'recap' ? pickRecapItems(items) : items);
     }
-    const { reply, model } = await callGemini(apiKey, buildPrompt(mode, { digest, question, sim }));
+    const { reply, model } = await callGemini(apiKey, buildPrompt(mode, { digest, question, sim, area }));
     const value = { reply, model, mode, generatedAt: Date.now() };
     if (shared) {
       sharedCache.set(mode, value);
       return ok(value, { source: 'GEMINI', cache: CDN_SHARED });
     }
+    if (mode === 'area') areaCache.set(latLngToCell(area.lat, area.lon, 3), value);
     return ok(value, { source: 'GEMINI', cache: 'no-store' });
   } catch (e) {
     if (e.code === 'GEMINI_QUOTA_OR_MODEL') return fail(429, 'GEMINI_QUOTA_OR_MODEL', e.message);

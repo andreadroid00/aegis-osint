@@ -39,6 +39,7 @@ export function defineGeoJsonLayer(o) {
     group: o.group,
     defaultVisible: o.defaultVisible !== false,
     refreshEvery: o.refreshEvery,
+    alwaysRefresh: !!o.alwaysRefresh,
     legend: o.legend,
 
     init() {
@@ -79,7 +80,8 @@ export function defineGeoJsonLayer(o) {
       }
     },
 
-    getStats: () => store.get().stats[o.id]
+    getStats: () => store.get().stats[o.id],
+    getData: () => lastData
   };
 }
 

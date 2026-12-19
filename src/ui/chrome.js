@@ -79,7 +79,7 @@ export function initChrome() {
 
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
-    if (store.get().tool) setTool(null);
+    if (store.get().tool === 'whatif') setTool(null);
     if ($('intel-panel').classList.contains('expanded-right')) setExpanded(false);
     closeDossier();
   });

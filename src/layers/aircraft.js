@@ -151,6 +151,10 @@ export const aircraftTools = {
     }
     return out;
   },
+  /** Military aircraft and emergency squawks currently in the feed (regional coverage only). */
+  notable() {
+    return raw.filter(p => p.mil === 1 || isEmergencySquawk(p.squawk)).map(p => ({ id: p.trackId, callsign: p.callsign, type: p.type, lat: p.baseLat, lon: p.baseLon, mil: p.mil === 1, squawk: p.squawk, emergency: isEmergencySquawk(p.squawk), ts: lastTs }));
+  },
   /** All aircraft within radiusKm of a point (used by WHAT-IF; real data, not just what is rendered). */
   within(lat, lon, radiusKm, haversine) {
     return raw.filter(p => haversine(lat, lon, p.baseLat, p.baseLon) <= radiusKm);

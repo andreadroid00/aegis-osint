@@ -4,7 +4,7 @@ import { html, raw } from '../lib/escape.js';
 import { glyph } from './glyphs.js';
 import { hhmm } from '../lib/format.js';
 
-const GROUP_ORDER = ['space', 'tracking', 'infra', 'hazards', 'environment'];
+const GROUP_ORDER = ['intel', 'space', 'tracking', 'infra', 'hazards', 'environment'];
 
 function cardHtml(l) {
   const filters = (l.filters || []).map(f =>

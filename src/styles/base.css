@@ -40,6 +40,7 @@ button { cursor: pointer; }
 :root[data-theme='light'] #starfield { background: radial-gradient(circle at 50% 46%, #eef4fb 0%, var(--bg-space) 80%); }
 
 #map, .maplibregl-map, .maplibregl-canvas { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent !important; z-index: 1; }
+.maplibregl-marker { z-index: 3; } /* the canvas has z-index 1: markers (what-if handle, target ring) must stay above it to be grabbable */
 #vignette {
   position: fixed; inset: 0; z-index: 2; pointer-events: none;
   background: radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(1, 3, 8, 0.55) 100%);

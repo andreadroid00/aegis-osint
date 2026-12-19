@@ -1,5 +1,5 @@
 // deck.gl visuals ("data as light"). Pure builders: (features, frame) => deck layers. `frame` comes from core/deck.js.
-import { ScatterplotLayer, ColumnLayer, PathLayer } from '@deck.gl/layers';
+import { ScatterplotLayer, ColumnLayer, PathLayer, ArcLayer } from '@deck.gl/layers';
 import { H3HexagonLayer, TripsLayer } from '@deck.gl/geo-layers';
 
 const hex = (h, a = 255) => {
@@ -164,4 +164,48 @@ export function trailViz(line, color = '#2bff88') {
       pickable: false
     })
   ];
+}
+
+const SEV = { CRITICA: hex('#ff4a5e'), ALTA: hex('#ff8a1a'), MEDIA: hex('#ffb020'), BASSA: hex('#8fd3ff') };
+
+/** Fusion alerts: pulsing double ring per alert + animated arcs towards each contributing signal. data = { alerts } */
+export function fusionViz({ alerts }, f) {
+  if (!alerts?.length) return [];
+  const wrap = alerts.map(a => ({ ...a, properties: { name: `FUSION ${a.score} · ${a.severity}` } }));
+  const col = a => SEV[a.severity] || SEV.BASSA;
+  const out = [];
+  if (!f.perf) {
+    const arcs = alerts.flatMap(a => a.signals.map(s => ({ from: [a.lon, a.lat], to: [s.lon, s.lat], c: col(a) }))).filter(d => Math.abs(d.from[0] - d.to[0]) + Math.abs(d.from[1] - d.to[1]) > 0.05);
+    out.push(new ArcLayer({ id: 'fusion-arcs', data: arcs, getSourcePosition: d => d.from, getTargetPosition: d => d.to, getSourceColor: d => [...d.c.slice(0, 3), 230], getTargetColor: d => [...d.c.slice(0, 3), 40], getWidth: 1.6, widthUnits: 'pixels', greatCircle: true, getHeight: 0.35, pickable: false }));
+    for (const k of [0, 0.5]) {
+      const w = wave(f.t, 2.6, k);
+      out.push(new ScatterplotLayer({ id: `fusion-wave-${k}`, data: alerts, getPosition: a => [a.lon, a.lat], radiusUnits: 'pixels', getRadius: a => 14 + w * (26 + a.score * 0.25), stroked: true, filled: false, lineWidthUnits: 'pixels', getLineWidth: 2, getLineColor: a => [...col(a).slice(0, 3), Math.round(210 * (1 - w))], pickable: false, parameters: { depthWriteEnabled: false } }));
+    }
+  }
+  out.push(new ScatterplotLayer({ id: 'fusion-rings', data: wrap, getPosition: a => [a.lon, a.lat], radiusUnits: 'pixels', getRadius: a => 11 + a.score * 0.1, stroked: true, filled: true, lineWidthUnits: 'pixels', getLineWidth: 2.5, getFillColor: a => [...col(a).slice(0, 3), 70], getLineColor: a => [...col(a).slice(0, 3), 255], pickable: true }));
+  return out;
+}
+
+/** IODA outages: amber/red broken-ring markers + the nearby subsea cables highlighted. data = { features, cables } */
+export function outagesViz({ features, cables }, f) {
+  const sev = d => Number(d.properties.severity) || 0.3;
+  const colour = d => (sev(d) >= 0.7 ? hex('#ff4a5e') : hex('#ffb020'));
+  const out = [];
+  if (cables?.length && !f.perf) {
+    out.push(new PathLayer({ id: 'outage-cables', data: cables, getPath: d => d.path, getColor: [255, 90, 110, 200], widthUnits: 'pixels', getWidth: 2.4, capRounded: true, jointRounded: true, pickable: false }));
+  }
+  out.push(new ScatterplotLayer({ id: 'outages-deck', data: features, getPosition: pos, radiusUnits: 'pixels', getRadius: d => 9 + sev(d) * 10, stroked: true, filled: true, lineWidthUnits: 'pixels', getLineWidth: 2, getFillColor: d => [...colour(d).slice(0, 3), 60], getLineColor: d => [...colour(d).slice(0, 3), 240], pickable: true }));
+  return out;
+}
+
+/** Aurora oval (NOAA OVATION): faint green glow, brighter with probability. */
+export function auroraViz(features, f) {
+  if (f.perf) return [];
+  return [new ScatterplotLayer({ id: 'aurora-deck', data: features, getPosition: pos, radiusUnits: 'pixels', getRadius: 7, getFillColor: d => [60, 255, 150, Math.min(150, 20 + Number(d.properties.p) * 4)], pickable: false, parameters: { depthWriteEnabled: false } })];
+}
+
+/** Dashed great-circle arcs used by what-if / area tools. */
+export function ringViz({ id, center, radiusKm, color = '#ffb020' }) {
+  const [r, g, b] = hex(color);
+  return [new ScatterplotLayer({ id, data: [{ c: center }], getPosition: d => d.c, radiusUnits: 'meters', getRadius: radiusKm * 1000, stroked: true, filled: false, lineWidthUnits: 'pixels', getLineWidth: 2, getLineColor: [r, g, b, 240], pickable: false })];
 }

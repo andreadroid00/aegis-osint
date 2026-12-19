@@ -149,3 +149,23 @@ export function minVertexDistanceKm(lat, lon, geometry) {
   for (const line of lines) for (const pt of line) min = Math.min(min, haversineKm(lat, lon, pt[1], pt[0]));
   return min;
 }
+
+/** Minimum distance (km) from a point to a LineString/MultiLineString, sampling each segment every ~`stepKm` (not just at vertices). */
+export function minPathDistanceKm(lat, lon, geometry, stepKm = 25) {
+  const lines = geometry.type === 'MultiLineString' ? geometry.coordinates : geometry.type === 'LineString' ? [geometry.coordinates] : [];
+  let best = Infinity;
+  for (const line of lines) {
+    for (let i = 0; i < line.length; i++) {
+      const [x1, y1] = line[i];
+      best = Math.min(best, haversineKm(lat, lon, y1, x1));
+      if (i === line.length - 1) break;
+      const [x2, y2] = line[i + 1];
+      const n = Math.min(400, Math.floor(haversineKm(y1, x1, y2, x2) / stepKm));
+      for (let k = 1; k <= n; k++) {
+        const t = k / (n + 1);
+        best = Math.min(best, haversineKm(lat, lon, y1 + (y2 - y1) * t, x1 + (x2 - x1) * t));
+      }
+    }
+  }
+  return best;
+}

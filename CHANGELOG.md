@@ -17,3 +17,10 @@
 - Basemap vettoriale propria (OpenFreeMap) con fallback Carto, atmosfera, terminatore a bande e luci delle città, cambio tema senza `setStyle`.
 - deck.gl: colonne FIRMS, esagoni H3 GPS jam estrusi, anelli conflitti, onde sismiche, impulsi sui cavi, scia con gradiente; caricato in lazy.
 - Intro cinematica (prima visita) e auto-rotazione; icone SVG coerenti; palette sicura per daltonismo con test; `styleguide.html` (solo dev).
+
+### Fase 3 — nuove funzionalità
+- **Fusion Alerts:** convergenza di ≥2 fonti indipendenti su griglia H3, punteggio spiegabile (regole e pesi in `src/core/fusionConfig.js`), anelli pulsanti e archi sul globo, pannello ordinato per punteggio.
+- **Tension Score** solo su dati globali, con scomposizione per componente e storico 72 h (locale).
+- **Internet outages** (IODA) con cavi vicini evidenziati; **meteo spaziale** (NOAA SWPC): badge Kp/G/brillamento e ovale aurorale.
+- **Briefing AI per area** (clic destro), **passaggi satellitari** su un punto, **WHAT-IF** con raggio trascinabile e conteggi su dati reali.
+- **Aree di interesse** con notifiche del browser (scheda aperta); **palette comandi** Ctrl/⌘+K con scorciatoie (`?`).

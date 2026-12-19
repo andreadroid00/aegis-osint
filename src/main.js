@@ -28,6 +28,13 @@ import { initDeck, pickDeck } from './core/deck.js';
 import { probeBasemap } from './core/mapStyle.js';
 import { shouldRunIntro, introStartView, runIntro, initAutoRotate, isRotating } from './core/cinematic.js';
 import { initTension } from './core/tension.js';
+import { initSpaceBadge } from './ui/spaceBadge.js';
+import { initFusionPanel } from './ui/fusionPanel.js';
+import { initAoiPanel } from './ui/aoiPanel.js';
+import { initContextMenu } from './ui/contextMenu.js';
+import { initPalette } from './ui/palette.js';
+import { initToast } from './ui/toast.js';
+import { initAoi } from './core/aoi.js';
 
 import satellites from './layers/satellites.js';
 import terminator from './layers/terminator.js';
@@ -44,6 +51,9 @@ import webcams from './layers/webcams.js';
 import ships from './layers/ships.js';
 import aircraft from './layers/aircraft.js';
 import whatif from './layers/whatif.js';
+import outages from './layers/outages.js';
+import spaceweather from './layers/spaceweather.js';
+import fusion from './layers/fusion.js';
 
 const read = (k, fallback) => {
   try {
@@ -61,13 +71,17 @@ function boot(basemap) {
   initLog(document.getElementById('log-feed'));
   registerBuiltinIcons();
 
-  [satellites, terminator, imagery, terrain, weather, cables, gpsjam, firms, conflicts, earthquakes, hazards, webcams, ships, aircraft, whatif].forEach(registry.register);
+  [fusion, satellites, terminator, imagery, terrain, weather, cables, outages, spaceweather, gpsjam, firms, conflicts, earthquakes, hazards, webcams, ships, aircraft, whatif].forEach(registry.register);
 
   initPanels();
   initDossier();
   initChrome();
   initCctv();
   initTension();
+  initSpaceBadge();
+  initFusionPanel();
+  initToast();
+  initPalette();
   initLayerPanel(document.getElementById('layer-list'), {
     onFilter: (layerId, key, value) => registry.get(layerId)?.setFilter?.(key, value)
   });
@@ -96,6 +110,9 @@ function boot(basemap) {
       tactical.initLockRelease();
       tactical.ensureTacticalLayers();
       await registry.initAll();
+      initAoi();
+      initAoiPanel();
+      initContextMenu();
       registry.startPolling();
       ctx.log(`AEGIS v5 ORBITAL GLOBE + FUSION CORE READY · BASEMAP ${basemap === 'aegis' ? 'OPENFREEMAP' : 'CARTO (FALLBACK)'}`);
       if (intro) runIntro(fullView, () => initAutoRotate());

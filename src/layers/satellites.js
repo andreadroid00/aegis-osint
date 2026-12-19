@@ -6,6 +6,7 @@ import { openDossier } from '../ui/dossier.js';
 import { circleFeature, lineFeature } from '../lib/geo.js';
 import { makeSatrec, positionAt, groundTrack, predictPasses, tleAgeDays } from '../lib/orbit.js';
 import { isVisible } from '../core/layerRegistry.js';
+import { hhmm } from '../lib/format.js';
 
 const MAX_TLE_AGE_DAYS = 30;
 const IDS = ['recon-swaths-layer', 'recon-sats-layer', 'iss-trail-layer', 'sat-track-layer'];
@@ -63,6 +64,31 @@ export function computePasses(point) {
   }
   list.sort((a, b) => a.start - b.start);
   return list.slice(0, 6);
+}
+
+/** Click-a-point UI: next passes of the EO/SAR constellation over (lon, lat) with times, and a 90-min ground track on demand. */
+export function showPassesAt(lon, lat) {
+  if (!sats.length) return ctx.log('PASSAGGI NON DISPONIBILI: TLE NON CARICATI', 'warn');
+  const list = computePasses({ lon, lat }).filter(p => p.end.getTime() > Date.now());
+  const names = [...new Set(list.map(p => p.name))].slice(0, 3);
+  openDossier({
+    id: `passes:${lon.toFixed(2)},${lat.toFixed(2)}`,
+    coords: [lon, lat],
+    keepView: true,
+    build: () => ({
+      title: `PASSAGGI // ${lat.toFixed(2)}°, ${lon.toFixed(2)}°`,
+      badge: 'SGP4',
+      rows: list.length ? list.map(p => [p.name, `${hhmm(p.start)}–${hhmm(p.end)} · EL ${Math.round(p.maxElevationDeg)}°`, p.color]) : [['PROSSIME 24 H', 'nessun passaggio']],
+      extra: [['METODO', 'SGP4 su TLE ≤30 giorni; "passaggio" = il punto è dentro lo swath nominale']],
+      actions: names.map((n, i) => ({ id: `track:${i}`, label: trackFor === n ? `NASCONDI ${n.split(' ')[0]}` : `ORBITA 90′ ${n.split(' ')[0]}`, active: trackFor === n }))
+    }),
+    onAction: a => {
+      const n = names[Number(String(a).split(':')[1])];
+      if (!n) return;
+      trackFor = trackFor === n ? null : n;
+      drawTrack();
+    }
+  });
 }
 
 function schedulePasses() {

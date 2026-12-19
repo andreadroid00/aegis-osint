@@ -159,7 +159,8 @@ export const shipTools = {
     let total = 0;
     let mil = 0;
     const seen = new Set();
-    for (const f of map.queryRenderedFeatures({ layers: ['ships-layer'] })) {
+    // querySourceFeatures covers every loaded tile (also outside the viewport / below the label-collision limit), unlike queryRenderedFeatures
+    for (const f of map.querySourceFeatures('vessels', { sourceLayer: 'vessels' })) {
       const m = String(f.properties.mmsi || f.id);
       const c = f.geometry?.coordinates;
       if (seen.has(m) || !Array.isArray(c) || haversine(lat, lon, c[1], c[0]) > radiusKm) continue;
