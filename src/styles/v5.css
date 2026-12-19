@@ -1,0 +1,16 @@
+/* v5 additions on top of the legacy HUD (phase 2 replaces this with the cinematic design system) */
+.status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #475569; margin-right: 5px; vertical-align: middle; }
+.status-dot.live { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.status-dot.loading { background: var(--cyan); animation: pulse 1s infinite; }
+.status-dot.stale { background: var(--amber); }
+.status-dot.error { background: var(--red); }
+@keyframes pulse { 50% { opacity: 0.25; } }
+.pass-list { display: flex; flex-direction: column; gap: 3px; font-size: 9px; color: var(--cyan); padding-top: 4px; border-top: 1px dashed var(--border-subtle); font-variant-numeric: tabular-nums; }
+.pass-list .pass-row { display: flex; justify-content: space-between; gap: 6px; }
+.pass-list .pass-name { color: var(--text-strong); font-weight: 700; }
+.pass-list .pass-empty { color: var(--text-dim); }
+.legend-row { display: flex; flex-wrap: wrap; gap: 8px; font-size: 8.5px; color: var(--text-dim); padding-top: 2px; }
+.card-actions { display: flex; gap: 6px; }
+.skip-link { position: absolute; left: -999px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }

@@ -16,7 +16,6 @@
   --text-main: #e2f6ff;
   --text-strong: #ffffff;
   --text-dim: #7b9db0;
-  --scanline-opacity: 0.18;
   --shadow-panel: 0 8px 28px rgba(0, 0, 0, 0.78), inset 0 0 16px rgba(0, 240, 255, 0.04);
   --left-w: 350px;
   --right-w: 440px;
@@ -39,7 +38,6 @@
   --text-main: #0f172a;
   --text-strong: #020617;
   --text-dim: #475569;
-  --scanline-opacity: 0.04;
   --shadow-panel: 0 6px 22px rgba(15, 23, 42, 0.14), inset 0 0 10px rgba(2, 132, 199, 0.04);
   --left-w: 350px;
   --right-w: 440px;
@@ -79,11 +77,6 @@ body {
   background: transparent !important;
 }
 
-.scanlines {
-  position: fixed; inset: 0; pointer-events: none; z-index: 99;
-  background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.14) 50%);
-  background-size: 100% 4px; opacity: var(--scanline-opacity);
-}
 
 .hud-panel {
   background: var(--panel-bg);
@@ -365,20 +358,6 @@ body {
   border-top: 1px dashed var(--border-subtle);
 }
 
-.radio-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding-top: 4px;
-  border-top: 1px dashed var(--border-subtle);
-}
-#radio-visualizer {
-  width: 100%;
-  height: 22px;
-  background: var(--surface-elevated);
-  border: 1px solid var(--border-subtle);
-  border-radius: 2px;
-}
 
 .ship-legend {
   display: flex; flex-wrap: wrap; gap: 7px;

@@ -1,0 +1,58 @@
+name: Update data (orphan `data` branch)
+
+# One job for every dataset: each run force-pushes a SINGLE-commit orphan branch, so the repo history
+# never grows and `main` never receives bot commits (no Vercel redeploys). Files are served by api/data/[name].js.
+on:
+  schedule:
+    - cron: '15 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-pipeline
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: code
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - run: pip install requests h3
+
+      - name: Restore previous data (to keep the 72h history)
+        run: |
+          mkdir out
+          git clone --quiet --depth 1 --branch data "https://github.com/${{ github.repository }}.git" prev 2>/dev/null && cp prev/hist_* out/ 2>/dev/null || echo "no previous data branch"
+          cp prev/*.geojson prev/tle.txt out/ 2>/dev/null || true
+
+      - name: Fetch datasets (each step is allowed to fail independently)
+        env:
+          OUT_DIR: ${{ github.workspace }}/out
+          FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
+        run: |
+          python code/scripts/fetch_gpsjam.py || echo "gpsjam failed"
+          python code/scripts/fetch_firms.py || echo "firms failed"
+          python code/scripts/fetch_tle.py || echo "tle failed"
+          python code/scripts/build_history.py || echo "history failed"
+          echo "{\"updated\":\"$(date -u +%FT%TZ)\"}" > out/meta.json
+          ls -la out
+
+      - name: Force-push single-commit `data` branch
+        working-directory: out
+        run: |
+          git init -q -b data
+          git config user.name "AEGIS-Bot"
+          git config user.email "bot@aegis-osint.local"
+          git add -A
+          git commit -q -m "data: $(date -u +%FT%TZ)"
+          git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          git push --force origin data

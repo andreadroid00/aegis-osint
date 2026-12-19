@@ -8,7 +8,8 @@ import requests
 import h3
 
 MANIFEST_URL = "https://gpsjam.org/data/manifest.csv"
-OUT_PATH = "data/gpsjam.geojson"
+OUT_DIR = os.environ.get("OUT_DIR", "data")
+OUT_PATH = os.path.join(OUT_DIR, "gpsjam.geojson")
 
 
 def get_latest_date():

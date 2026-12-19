@@ -1,0 +1,83 @@
+// Factory for the common "fetch -> GeoJSON source -> styled layers -> popup" layer shape.
+import { ctx } from '../core/ctx.js';
+import { store, setLayerStatus, setStats } from '../core/store.js';
+import { addLayer, upsertGeoJson, setVisibility, EMPTY_FC } from '../core/layerKit.js';
+import { registerInteractive } from '../core/events.js';
+import { openDossier } from '../ui/dossier.js';
+
+/**
+ * @param o.load      async () => ({ data: FeatureCollection, stats?, text })  (throw on failure)
+ * @param o.sourceId  map source id
+ * @param o.layers    [{ spec (without source), group }]
+ * @param o.popup     (props, feature) => dossier data
+ * @param o.anomalyFilter  expression applied to `o.filterLayers` when ANOMALIES mode is on
+ */
+export function defineGeoJsonLayer(o) {
+  let lastData = EMPTY_FC;
+  let loaded = false;
+  let inited = false;
+  const ids = o.layers.map(l => l.spec.id);
+  const applyAnomaly = () => {
+    if (!o.anomalyFilter) return;
+    const f = store.get().anomaliesOnly ? o.anomalyFilter : null;
+    for (const id of o.filterLayers || ids) if (ctx.map.getLayer(id)) ctx.map.setFilter(id, f);
+  };
+
+  return {
+    id: o.id,
+    label: o.label,
+    icon: o.icon,
+    color: o.color,
+    group: o.group,
+    defaultVisible: o.defaultVisible !== false,
+    refreshEvery: o.refreshEvery,
+    legend: o.legend,
+
+    init() {
+      setLayerStatus(o.id, 'loading', 'SYNCING...');
+      this.onStyleReload();
+      if (inited) return;
+      inited = true;
+      if (o.popup) registerInteractive(o.popupLayer || ids[0], { click: (f, e) => openDossier({ id: o.id, coords: f.geometry.type === 'Point' ? f.geometry.coordinates.slice() : [e.lngLat.lng, e.lngLat.lat], build: () => o.popup(f.properties, f), onAction: () => {} }) });
+      if (o.anomalyFilter) store.subscribe((_s, patch) => patch.anomaliesOnly !== undefined && applyAnomaly());
+    },
+
+    onStyleReload() {
+      const map = ctx.map;
+      upsertGeoJson(map, o.sourceId, lastData, o.sourceOptions);
+      for (const l of o.layers) addLayer(map, { ...l.spec, source: o.sourceId }, l.group);
+      applyAnomaly();
+    },
+
+    setVisible: (_c, v) => setVisibility(ctx.map, ids, v),
+
+    async refresh() {
+      try {
+        const { data, stats, text, state } = await o.load();
+        lastData = data;
+        loaded = true;
+        ctx.map.getSource(o.sourceId)?.setData(data);
+        if (stats) setStats(o.id, stats);
+        setLayerStatus(o.id, state || 'live', text);
+        applyAnomaly();
+      } catch (e) {
+        setLayerStatus(o.id, loaded ? 'stale' : 'error', loaded ? `DATI VECCHI · ${e.message}` : e.message || 'ERRORE');
+        throw e;
+      }
+    },
+
+    getStats: () => store.get().stats[o.id]
+  };
+}
+
+export async function fetchEnvelope(url, opts) {
+  const res = await fetch(url, opts);
+  let json = null;
+  try {
+    json = await res.json();
+  } catch {
+    /* non-JSON */
+  }
+  if (!res.ok || !json?.ok) throw new Error(json?.message || json?.error || `HTTP ${res.status}`);
+  return json;
+}

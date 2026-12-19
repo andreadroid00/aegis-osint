@@ -1,0 +1,33 @@
+# CLAUDE.md — AEGIS OSINT v5
+
+## Comandi
+- `npm run dev` — Vite + le funzioni `api/` eseguite da `scripts/dev-api.js` (nessun login Vercel)
+- `npm test` — Vitest (`tests/`) · `npm run lint` — ESLint · `npm run build` — output `dist/`
+- `PLAYWRIGHT_MODULE=/opt/node-tools/node_modules/playwright/index.js node scripts/make-icons.mjs` — rigenera le icone PNG PWA
+
+## Architettura
+```
+index.html            scheletro DOM (nessun onclick inline)
+src/main.js           bootstrap: registra i layer, crea la mappa, avvia polling
+src/core/             store, scheduler, ctx, map (stile/tema/proiezione), events (click/hover UNA volta),
+                      layerRegistry, layerKit (z-order), icons, tactical (scia/lock), tension
+src/layers/*.js       un layer per file (+ _factory.js per i layer GeoJSON "semplici")
+src/ui/               pannelli, dossier (popup), ricerca, chrome (topbar/drawer), news, AI, CCTV
+src/lib/              funzioni pure testabili: escape, geo, orbit, aircraft, ais, markdown, format
+api/*.js              funzioni edge Vercel; api/_lib/ = http, cache, rateLimit, rss, dedupe, prompts…
+scripts/              pipeline dati Python (branch orfano `data`) + dev-api
+```
+Convenzioni: codice e commenti in inglese, testi UI in italiano. API → `{ ok, data, source, ts, error? }`.
+**Mai** inserire dati esterni in HTML senza `html\`\``/`escapeHtml`/`textContent`; ogni URL passa da `safeUrl()`.
+Niente `onclick` inline, niente funzioni su `window`. Registra gli eventi mappa solo con `registerInteractive`.
+
+## Come aggiungere un layer
+1. Crea `src/layers/mio.js`. Per un layer GeoJSON semplice usa `defineGeoJsonLayer({ id, label, icon, group, refreshEvery, sourceId, layers:[{group:'points', spec}], load(), popup() })`; `load()` ritorna `{data, stats?, text}` o lancia.
+2. Per un layer custom esporta un oggetto con `init/onStyleReload/setVisible/refresh/getStats/destroy` (vedi `aircraft.js`). `onStyleReload` deve ricreare sorgenti e layer (dopo `setStyle` sono spariti) con `upsertGeoJson`/`addLayer(map, spec, zGroup)`.
+3. Icone: `defineIcon(name, svg)` in `core/icons.js` (registrate su `styleimagemissing`).
+4. Click: `registerInteractive(layerId, { click(feature, e) })`; dossier con `openDossier({ coords, build(expanded) })` (dati strutturati, l'escape lo fa il renderer).
+5. Stato per la UI: `setLayerStatus(id, 'live'|'loading'|'stale'|'error', testo)`, statistiche con `setStats(id, {...})`.
+6. Registralo in `src/main.js` (`registry.register`). La card nella sidebar è generata automaticamente (`filters`, `legend`, `actions` opzionali).
+
+## Pipeline dati
+`.github/workflows/update-data.yml` → force-push del branch orfano `data` (firms, gpsjam, tle, hist_*). Il client legge `/api/data/<nome>`. Non committare file dati su `main`.
