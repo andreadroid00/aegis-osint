@@ -1,136 +1,91 @@
-const SECTOR_CACHE = new Map();
+import { ok, fail, clampNum } from './_lib/respond.js';
+import { fetchJson, HttpError } from './_lib/http.js';
+import { createCache } from './_lib/cache.js';
+import { quantizeCenter, distNmForZoom } from './_lib/airGrid.js';
+
+export const config = { runtime: 'edge' };
+
+const sectorCache = createCache(120);
 const CACHE_TTL_MS = 3000;
+const cooldown = new Map(); // provider -> timestamp until which it is skipped (429 backoff)
 
-function getCacheKey(lat, lon, dist) {
-  return `${lat.toFixed(1)}_${lon.toFixed(1)}_${dist}`;
+const PROVIDERS = [
+  { name: 'AIRPLANES.LIVE', point: (la, lo, d) => `https://api.airplanes.live/v2/point/${la}/${lo}/${d}`, trace: h => `https://api.airplanes.live/v2/trace/${h}` },
+  { name: 'ADSB.LOL', point: (la, lo, d) => `https://api.adsb.lol/v2/point/${la}/${lo}/${d}`, trace: h => `https://api.adsb.lol/v2/trace/${h}` },
+  { name: 'ADSB.FI', point: (la, lo, d) => `https://opendata.adsb.fi/api/v2/lat/${la}/lon/${lo}/dist/${d}` }
+];
+
+// Only the fields the client needs (smaller payload, no upstream surprises).
+function slim(a) {
+  return {
+    hex: a.hex,
+    flight: a.flight,
+    r: a.r,
+    t: a.t,
+    desc: a.desc,
+    lat: a.lat,
+    lon: a.lon,
+    alt_baro: a.alt_baro,
+    gs: a.gs,
+    track: a.track,
+    squawk: a.squawk,
+    dbFlags: a.dbFlags
+  };
 }
 
-function pruneCache() {
-  if (SECTOR_CACHE.size <= 80) return;
-  const now = Date.now();
-  for (const [k, v] of SECTOR_CACHE.entries()) {
-    if (now - v.ts > CACHE_TTL_MS * 4) SECTOR_CACHE.delete(k);
-  }
-  if (SECTOR_CACHE.size > 80) {
-    const firstKey = SECTOR_CACHE.keys().next().value;
-    SECTOR_CACHE.delete(firstKey);
-  }
-}
-
-async function fetchWithTimeout(url, timeoutMs = 4500) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        'Accept': 'application/json',
-        'User-Agent': 'AEGIS-OSINT-Command/3.7'
-      }
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Cache-Control', 's-maxage=3, stale-while-revalidate=6');
-
-  const { lat, lon, zoom, hex } = req.query;
-
-  // 1. Richiesta traccia storica per singolo ICAO hex
-  if (hex) {
-    const cleanHex = String(hex).trim().toLowerCase().replace(/[^0-9a-f]/g, '');
-    if (!cleanHex) {
-      return res.status(400).json({ error: 'INVALID_HEX', trail: [] });
-    }
-
-    const traceUrls = [
-      `https://api.airplanes.live/v2/trace/${cleanHex}`,
-      `https://api.adsb.lol/v2/trace/${cleanHex}`
-    ];
-
-    for (const url of traceUrls) {
-      try {
-        const data = await fetchWithTimeout(url, 5000);
-        const rawTrace = Array.isArray(data.trace) ? data.trace : [];
-        if (rawTrace.length > 0) {
-          // Il formato trace v2 contiene [timestamp_offset, lat, lon, alt, gs, track, ...]
-          const trail = rawTrace
-            .map(pt => (Array.isArray(pt) && pt.length >= 3 ? [Number(pt[2]), Number(pt[1])] : null))
-            .filter(pt => pt && Number.isFinite(pt[0]) && Number.isFinite(pt[1]));
-
-          if (trail.length > 0) {
-            return res.status(200).json({ hex: cleanHex, trail });
-          }
-        }
-      } catch {}
-    }
-
-    return res.status(200).json({ hex: cleanHex, trail: [] });
-  }
-
-  // 2. Richiesta radar settore live con failover multi-provider
-  const latNum = Number(lat);
-  const lonNum = Number(lon);
-  const zoomNum = Number(zoom) || 6;
-
-  if (!Number.isFinite(latNum) || !Number.isFinite(lonNum)) {
-    return res.status(400).json({ error: 'INVALID_COORDS', ac: [] });
-  }
-
-  const dist = zoomNum <= 4.5 ? 250 : zoomNum <= 6.5 ? 200 : zoomNum <= 8.5 ? 120 : 75;
-  const cacheKey = getCacheKey(latNum, lonNum, dist);
-  const cached = SECTOR_CACHE.get(cacheKey);
-  if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
-    return res.status(200).json(cached.payload);
-  }
-
-  const providers = [
-    {
-      name: 'AIRPLANES.LIVE',
-      url: `https://api.airplanes.live/v2/point/${latNum.toFixed(3)}/${lonNum.toFixed(3)}/${dist}`
-    },
-    {
-      name: 'ADSB.LOL',
-      url: `https://api.adsb.lol/v2/point/${latNum.toFixed(3)}/${lonNum.toFixed(3)}/${dist}`
-    },
-    {
-      name: 'ADSB.FI',
-      url: `https://opendata.adsb.fi/api/v2/lat/${latNum.toFixed(3)}/lon/${lonNum.toFixed(3)}/dist/${dist}`
-    }
-  ];
-
-  let emptyFallback = null;
-
-  for (const provider of providers) {
+async function tryProviders(build) {
+  let empty = null;
+  let lastErr = null;
+  for (const p of PROVIDERS) {
+    const url = build(p);
+    if (!url) continue;
+    if ((cooldown.get(p.name) || 0) > Date.now()) continue;
     try {
-      const data = await fetchWithTimeout(provider.url, 4500);
-      const ac = Array.isArray(data.ac) ? data.ac : (Array.isArray(data.aircraft) ? data.aircraft : null);
-      if (!ac) continue;
+      const data = await fetchJson(url, { timeout: 4500 });
+      return { provider: p.name, data };
+    } catch (e) {
+      lastErr = e;
+      if (e instanceof HttpError && e.status === 429) cooldown.set(p.name, Date.now() + 30_000);
+    }
+  }
+  return { provider: null, data: empty, error: lastErr };
+}
 
-      const payload = {
-        provider: provider.name,
-        now: Date.now(),
-        ac
-      };
+export default async function handler(request) {
+  const url = new URL(request.url);
+  const hexParam = url.searchParams.get('hex');
 
-      if (ac.length > 0) {
-        SECTOR_CACHE.set(cacheKey, { ts: Date.now(), payload });
-        pruneCache();
-        return res.status(200).json(payload);
-      }
-
-      if (!emptyFallback) emptyFallback = payload;
-    } catch {}
+  if (hexParam !== null) {
+    const hex = hexParam.trim().toLowerCase().replace(/[^0-9a-f]/g, '').slice(0, 6);
+    if (!hex) return fail(400, 'INVALID_HEX');
+    const r = await tryProviders(p => p.trace?.(hex));
+    const raw = Array.isArray(r.data?.trace) ? r.data.trace : [];
+    // trace v2 point: [secondsOffset, lat, lon, alt, gs, track, ...]
+    const trail = raw
+      .map(pt => (Array.isArray(pt) && pt.length >= 3 ? [Number(pt[2]), Number(pt[1])] : null))
+      .filter(pt => pt && Number.isFinite(pt[0]) && Number.isFinite(pt[1]));
+    return ok({ hex, trail }, { source: r.provider || 'NONE', cache: 's-maxage=30, stale-while-revalidate=60' });
   }
 
-  if (emptyFallback) {
-    return res.status(200).json(emptyFallback);
-  }
+  const lat = Number(url.searchParams.get('lat'));
+  const lon = Number(url.searchParams.get('lon'));
+  const zoom = clampNum(url.searchParams.get('zoom'), 0, 22, 6);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 540) return fail(400, 'INVALID_COORDS');
 
-  return res.status(502).json({ error: 'ALL_ADSB_PROVIDERS_UNAVAILABLE', ac: [] });
+  const q = quantizeCenter(lat, lon, zoom);
+  const dist = distNmForZoom(zoom);
+  const key = `${q.lat}_${q.lon}_${dist}`;
+  const hit = sectorCache.get(key, CACHE_TTL_MS);
+  if (hit) return ok(hit, { source: hit.provider, cache: 's-maxage=3, stale-while-revalidate=6' });
+
+  const r = await tryProviders(p => p.point(q.lat.toFixed(2), q.lon.toFixed(2), dist));
+  const list = r.data && (Array.isArray(r.data.ac) ? r.data.ac : Array.isArray(r.data.aircraft) ? r.data.aircraft : null);
+  if (!list) {
+    const stale = sectorCache.getStale(key);
+    if (stale) return ok({ ...stale, stale: true }, { source: stale.provider, cache: 's-maxage=3' });
+    return fail(502, 'ALL_ADSB_PROVIDERS_UNAVAILABLE', 'Nessun provider ADS-B raggiungibile.');
+  }
+  const payload = { provider: r.provider, center: { lat: q.lat, lon: q.lon, distNm: dist }, ac: list.filter(a => Number.isFinite(Number(a.lat))).map(slim) };
+  sectorCache.set(key, payload);
+  return ok(payload, { source: r.provider, cache: 's-maxage=3, stale-while-revalidate=6' });
 }
