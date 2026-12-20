@@ -132,10 +132,26 @@ function passesFilter(p) {
 
 let moving = false;
 
-/** Viewport + 35 % margin; no culling when (nearly) the whole globe is visible. */
+/**
+ * On the globe, a flight on the far side projects onto the visible disk; un-projecting that point lands on
+ * the near side, far from the flight. Icons and labels ignore the depth buffer (so the globe never clips
+ * them), therefore far-side flights must be dropped here.
+ */
+function globeVisible(map) {
+  if (!store.get().globe || map.getZoom() >= 5) return null;
+  return (p) => {
+    const back = map.unproject(map.project([p.baseLon, p.baseLat]));
+    const dLon = Math.abs(((back.lng - p.baseLon + 540) % 360) - 180);
+    return Math.abs(back.lat - p.baseLat) < 1 && dLon < 1;
+  };
+}
+
+/** Viewport + 35 % margin; on the globe also the visible hemisphere. */
 function viewFilter() {
   const map = ctx.map;
-  if (!map || map.getZoom() < 4) return () => true;
+  if (!map) return () => true;
+  const onGlobe = globeVisible(map);
+  if (map.getZoom() < 4) return onGlobe || (() => true);
   const b = map.getBounds();
   const w = b.getWest();
   const e = b.getEast();
@@ -148,7 +164,8 @@ function viewFilter() {
     let lon = p.baseLon;
     while (lon < w - mx) lon += 360;
     while (lon > e + mx) lon -= 360;
-    return lon >= w - mx;
+    if (lon < w - mx) return false;
+    return !onGlobe || onGlobe(p);
   };
 }
 
@@ -293,6 +310,11 @@ export const aircraftTools = {
       return labelBox(pt.x, pt.y, w.properties.callsign, labelOpts.twoLine ? w.properties.altLabel : '', labelOpts);
     });
   },
+  /** Debug: screen point and id of every flight that carries a label (icon/label consistency checks). */
+  labelTargets() {
+    const map = ctx.map;
+    return labels.map((w) => ({ id: w.properties.trackId, ...map.project(position(w)) }));
+  },
   /** All aircraft within radiusKm of a point (used by WHAT-IF; real data, not just what is rendered). */
   within(lat, lon, radiusKm, haversine) {
     return raw.filter((p) => haversine(lat, lon, p.baseLat, p.baseLon) <= radiusKm);
@@ -343,6 +365,7 @@ export default {
     registerInteractive('air-deck', { click: (f) => openAir(f.properties, interpolate(f.properties, (Date.now() - lastTs) / 1000)) });
     store.subscribe((_s, patch) => {
       if (patch.anomaliesOnly !== undefined) rebuild('filter');
+      else if (patch.globe !== undefined && all.length) rebuild('view');
       else if (patch.tracked !== undefined) computeLabels();
     });
     // deck.gl rasterises its glyph atlas once: wait for the bundled font, never bake a fallback font
@@ -357,6 +380,16 @@ export default {
     map.on('movestart', () => {
       moving = true;
     });
+    // While the globe turns, flights cross the horizon: refresh the visible set ~8 times a second.
+    let lastCull = 0;
+    map.on('move', () => {
+      if (!all.length || !store.get().globe || map.getZoom() >= 5) return;
+      const t = performance.now();
+      if (t - lastCull < 120) return;
+      lastCull = t;
+      rebuild('view');
+    });
+    map.on('rotate', requestDeck); // icon angles follow the bearing
     map.on('moveend', () => {
       moving = false;
       if (all.length) rebuild('view'); // culling + labels for the new viewport

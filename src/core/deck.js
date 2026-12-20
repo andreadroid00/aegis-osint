@@ -51,7 +51,15 @@ export const requestDeck = () => {
 function frame(now) {
   const perf = store.get().perf;
   const still = perf || isReducedMotion();
-  return { t: still ? 0 : (now - t0) / 1000, perf, still, globe: store.get().globe, anomalies: store.get().anomaliesOnly, zoom: ctx.map?.getZoom() ?? 3 };
+  return {
+    t: still ? 0 : (now - t0) / 1000,
+    perf,
+    still,
+    globe: store.get().globe,
+    anomalies: store.get().anomaliesOnly,
+    zoom: ctx.map?.getZoom() ?? 3,
+    bearing: ctx.map?.getBearing() ?? 0
+  };
 }
 
 function tick(now) {

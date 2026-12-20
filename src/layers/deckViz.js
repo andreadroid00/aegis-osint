@@ -401,28 +401,31 @@ export function aircraftViz({ items, halo, labels = [], labelOpts = {}, posKey, 
         getRadius: lerp(z, 3, 9, 8, 15),
         getFillColor: [255, 74, 94, 70],
         stroked: false,
+        billboard: true,
         pickable: false,
-        parameters: { depthWriteEnabled: false }
+        parameters: { depthWriteEnabled: false, depthCompare: 'always' }
       })
     );
   }
-  out.push(
-    new IconLayer({
-      id: 'air-deck',
-      data: items,
-      getPosition: position,
-      updateTriggers: { getPosition: posKey },
-      iconAtlas: icons.atlas,
-      iconMapping: icons.mapping,
-      getIcon: (d) => (d.properties.mil === 1 ? 'plane-mil' : 'plane-civ'),
-      getAngle: (d) => -(d.properties.hdgNum || 0),
-      billboard: false,
-      sizeUnits: 'pixels',
-      getSize: iconSize(z),
-      pickable: true,
-      parameters: { depthWriteEnabled: false }
-    })
-  );
+  // Icons and labels share the same depth rules: neither is clipped by the globe surface, terrain or
+  // extrusions (far-side flights are culled on the CPU, see aircraft.js). Billboarded, so pitch does not
+  // squash them; the heading is turned into a screen angle with the map bearing.
+  const bearing = Math.round(f.bearing || 0);
+  const icon = new IconLayer({
+    id: 'air-deck',
+    data: items,
+    getPosition: position,
+    updateTriggers: { getPosition: posKey, getAngle: bearing },
+    iconAtlas: icons.atlas,
+    iconMapping: icons.mapping,
+    getIcon: (d) => (d.properties.mil === 1 ? 'plane-mil' : 'plane-civ'),
+    getAngle: (d) => bearing - (d.properties.hdgNum || 0),
+    billboard: true,
+    sizeUnits: 'pixels',
+    getSize: iconSize(z),
+    pickable: true,
+    parameters: { depthWriteEnabled: false, depthCompare: 'always' }
+  });
   if (labels.length) {
     const pal = AIR_LABEL[light ? 'light' : 'dark'];
     const civ = hex(pal.civ);
@@ -474,5 +477,6 @@ export function aircraftViz({ items, halo, labels = [], labelOpts = {}, posKey, 
       );
     }
   }
+  out.push(icon); // drawn last: a label's halo never hides an aircraft
   return out;
 }
