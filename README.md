@@ -49,6 +49,11 @@ npm run bench:api  # benchmark delle API con upstream simulati
 npm run build && npm run preview
 ```
 
+## Dove vederlo
+
+- **Preview del branch v5:** `https://aegis-osint-git-claude-gifted-meitner-mr8w3k-osint-50ae.vercel.app` (protetta da Vercel Authentication: serve il login al team `osint-50ae`).
+- **Produzione:** il dominio del progetto `aegis-osint` nel team `osint-50ae` (Vercel → Project → Domains), attivo dopo il merge su `main`. L'URL `aegis-osint-taupe.vercel.app` citato in passato non corrisponde a nessun deployment.
+
 ## Variabili d'ambiente (Vercel)
 
 Vanno impostate **per ogni ambiente che le usa**: Production *e* Preview (Vercel → Settings → Environment Variables). Senza una chiave la funzione corrispondente lo dice nella UI, non inventa dati.
