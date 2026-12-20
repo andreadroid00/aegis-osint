@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="it" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AEGIS // Styleguide (solo sviluppo)</title>
+  <style>
+    html, body { height: auto; overflow: auto; }
+    body { padding: 28px; overflow-y: auto; user-select: text; background: var(--bg-space); }
+    h1 { font-size: 20px; letter-spacing: .3em; margin-bottom: 4px; }
+    h2 { font-size: 11px; letter-spacing: .14em; color: var(--accent); margin: 28px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+    .sw { border: 1px solid var(--line); border-radius: 2px; overflow: hidden; background: var(--surface); }
+    .sw i { display: block; height: 46px; }
+    .sw span { display: block; padding: 6px 8px; font-family: var(--font-data); font-size: 10.5px; }
+    .sw small { display: block; padding: 0 8px 7px; color: var(--text-dim); font-family: var(--font-data); font-size: 10px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .stage { position: relative; padding: 18px; background: radial-gradient(circle at 30% 20%, #0f2a4a, #02050b 70%); border: 1px solid var(--line); }
+    .stage .glass, .stage .panel { position: relative !important; inset: auto !important; width: 340px; }
+    .icons { display: flex; flex-wrap: wrap; gap: 14px; }
+    .icons figure { text-align: center; font-family: var(--font-data); font-size: 10px; color: var(--text-dim); }
+    .icons svg { width: 40px; height: 40px; display: block; margin: 0 auto 4px; }
+    .contrast { font-family: var(--font-data); font-size: 11px; }
+    .ok { color: var(--ok); } .bad { color: var(--crit); }
+  </style>
+</head>
+<body>
+  <h1>AEGIS // STYLEGUIDE</h1>
+  <div class="row"><span class="mono" style="color:var(--text-dim)">Pagina interna: non è inclusa nella build di produzione.</span>
+    <button class="btn-tac" id="sg-theme">TEMA: SCURO / CHIARO</button></div>
+  <div id="sg-root"></div>
+  <script type="module" src="/src/styleguide.js"></script>
+</body>
+</html>

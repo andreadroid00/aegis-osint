@@ -1,0 +1,38 @@
+{
+  "name": "aegis-osint",
+  "version": "5.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AEGIS OSINT - geopolitical situational awareness on a 3D globe",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "check:edge": "node scripts/check-edge.mjs",
+    "bench:api": "node scripts/bench-api.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@deck.gl/core": "^9.4.2",
+    "@deck.gl/geo-layers": "^9.4.2",
+    "@deck.gl/layers": "^9.4.2",
+    "@deck.gl/mapbox": "^9.4.2",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/space-grotesk": "^5.3.1",
+    "h3-js": "^4.5.0",
+    "maplibre-gl": "^6.23.0",
+    "satellite.js": "^7.2.0"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

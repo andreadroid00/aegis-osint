@@ -1,0 +1,152 @@
+/* AEGIS v5 — design tokens ("Cinematic 3D").
+   Single source of truth for colour, type, spacing, elevation and motion.
+   Every pair used for text is checked for WCAG AA (>= 4.5:1) by tests/contrast.test.js. */
+:root,
+:root[data-theme='dark'] {
+  /* surfaces */
+  --bg: #04070d;
+  --bg-space: #02050b;
+  --glass: rgba(8, 15, 27, 0.66);
+  --glass-solid: #080f1b; /* what the glass looks like over the darkest map: used for contrast maths */
+  --glass-strong: rgba(8, 15, 27, 0.9);
+  --surface: rgba(120, 190, 255, 0.055);
+  --surface-hover: rgba(120, 190, 255, 0.11);
+  --surface-solid: #0d1726;
+  --edge-a: rgba(0, 229, 255, 0.55);
+  --edge-b: rgba(120, 160, 255, 0.12);
+  --line: rgba(140, 190, 235, 0.16);
+  --line-strong: rgba(140, 190, 235, 0.32);
+
+  /* text */
+  --text: #e6f1fa;
+  --text-strong: #ffffff;
+  --text-dim: #8ea5b8;
+
+  /* semantic accents */
+  --accent: #00e5ff;
+  --accent-ink: #001014; /* text on an accent fill */
+  --crit: #ff4a5e;
+  --warn: #ffb020;
+  --ok: #2bff88;
+  --info: #5aa9ff;
+  --violet: #b98cff;
+  --high: #ff8a1a; /* between warn and crit */
+  --idle: #5d7083;
+  --space-glow: #0a1730;
+  --scrim: rgba(0, 0, 0, 0.45);
+  --media-bg: #000000;
+  --handle-ring: #ffffff;
+  --scrollbar: rgba(140, 190, 235, 0.28);
+  --scrollbar-hover: rgba(140, 190, 235, 0.5);
+
+  /* data palette (Okabe-Ito based: stays distinguishable under deuteranopia / protanopia) */
+  --d-civ: #00e5ff;
+  --d-mil: #ff4a5e;
+  --d-tanker: #e69f00;
+  --d-cargo: #56b4e9;
+  --d-pass: #f0e442;
+  --d-fish: #cc79a7;
+  --d-pleasure: #a58bff;
+  --d-tug: #d55e00;
+  --d-other: #9aa8b6;
+  --d-fire: #ff6b1a;
+  --d-jam: #ff4a5e;
+  --d-conflict: #b98cff;
+  --d-quake: #ffb020;
+  --d-cable: #5aa9ff;
+
+  /* shadows */
+  --shadow-glass: 0 18px 50px rgba(0, 0, 0, 0.62), 0 2px 0 rgba(255, 255, 255, 0.025) inset;
+  --shadow-pop: 0 28px 70px rgba(0, 0, 0, 0.72);
+  --glow-accent: 0 0 18px rgba(0, 229, 255, 0.35);
+
+  /* legacy aliases (layers still reference these names in a few inline styles) */
+  --cyan: var(--accent);
+  --green: var(--ok);
+  --red: var(--crit);
+  --amber: var(--warn);
+  --magenta: var(--violet);
+  --blue: var(--info);
+}
+
+:root[data-theme='light'] {
+  --bg: #e7eef6;
+  --bg-space: #cfdae8;
+  --glass: rgba(250, 252, 255, 0.78);
+  --glass-solid: #f7fafd;
+  --glass-strong: rgba(250, 252, 255, 0.95);
+  --surface: rgba(20, 50, 90, 0.05);
+  --surface-hover: rgba(20, 90, 160, 0.1);
+  --surface-solid: #e9f0f8;
+  --edge-a: rgba(2, 110, 170, 0.5);
+  --edge-b: rgba(20, 50, 90, 0.1);
+  --line: rgba(20, 50, 90, 0.16);
+  --line-strong: rgba(20, 50, 90, 0.32);
+  --text: #0f1b2b;
+  --text-strong: #02060c;
+  --text-dim: #44566b;
+  --accent: #006d95;
+  --accent-ink: #ffffff;
+  --crit: #c4152b;
+  --warn: #9a5b00;
+  --ok: #0b7a3e;
+  --info: #1d5fb8;
+  --violet: #6b3fc0;
+  --high: #b04a00;
+  --idle: #6b7c8f;
+  --space-glow: #eef4fb;
+  --scrim: rgba(10, 25, 45, 0.35);
+  --scrollbar: rgba(20, 50, 90, 0.28);
+  --scrollbar-hover: rgba(20, 50, 90, 0.5);
+  --shadow-glass: 0 14px 38px rgba(15, 30, 55, 0.18);
+  --shadow-pop: 0 22px 54px rgba(15, 30, 55, 0.28);
+  --glow-accent: 0 0 0 rgba(0, 0, 0, 0);
+}
+
+:root {
+  /* type */
+  --font-ui: 'Space Grotesk', 'Inter Tight', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-data: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --fs-2xs: 9.5px; /* micro labels and badges; raised on mobile */
+  --fs-xs: 10.5px;
+  --fs-sm: 11.5px;
+  --fs-md: 13px;
+  --fs-lg: 15px;
+  --fs-xl: 20px;
+  --tracking-caps: 0.09em;
+
+  /* space / shape (angular, "netti") */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --r-0: 0;
+  --r-1: 2px;
+  --cut: 10px; /* chamfer size of panel corners */
+
+  /* layout */
+  --dock-w: 52px;
+  --topbar-h: 48px;
+  --statusbar-h: 30px;
+  --panel-w: 340px;
+  --intel-w: 420px;
+
+  /* motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+  --t-fast: 140ms;
+  --t-med: 260ms;
+  --t-slow: 520ms;
+}
+
+@media (max-width: 768px) {
+  :root {
+    --dock-w: 0px;
+    --topbar-h: 44px;
+    --statusbar-h: 0px;
+    --panel-w: 100vw;
+    --intel-w: 100vw;
+    --fs-2xs: 10.5px;
+  }
+}

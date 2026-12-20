@@ -1,35 +1,19 @@
-name: Update GPSJam EW Layer
+name: Update GPSJam EW layer (+ TLE, history)
 
 on:
   schedule:
-    - cron: '0 */6 * * *'   # Gira in automatico ogni 6 ore
-  workflow_dispatch:        # Permette l'avvio manuale con un clic
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: data-branch # shared with update-firms.yml: runs are serialised, never interleaved
+  cancel-in-progress: false
+
 jobs:
-  update-gpsjam:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install dependencies
-        run: pip install requests h3
-
-      - name: Fetch and convert GPSJam H3 to GeoJSON
-        run: python scripts/fetch_gpsjam.py
-
-      - name: Commit updated GeoJSON
-        run: |
-          git config user.name "AEGIS-Bot"
-          git config user.email "bot@aegis-osint.local"
-          git add data/gpsjam.geojson
-          git diff --staged --quiet || git commit -m "chore(ew): update GPSJam data"
-          git push
+  pipeline:
+    uses: ./.github/workflows/_data-pipeline.yml
+    with:
+      datasets: gpsjam tle history

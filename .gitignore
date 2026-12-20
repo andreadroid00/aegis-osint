@@ -1,0 +1,8 @@
+node_modules
+dist
+.vercel
+.env*
+*.log
+data/*.geojson
+data/*.txt
+coverage

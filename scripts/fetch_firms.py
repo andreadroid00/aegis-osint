@@ -5,7 +5,8 @@ import os
 import requests
 
 MAP_KEY = os.environ.get("FIRMS_MAP_KEY", "").strip()
-OUT_PATH = "data/firms.geojson"
+OUT_DIR = os.environ.get("OUT_DIR", "data")
+OUT_PATH = os.path.join(OUT_DIR, "firms.geojson")
 
 PUBLIC_CSV_URLS = [
     "https://firms.modaps.eosdis.nasa.gov/data/active_fire/modis-c6.1/csv/MODIS_C6_1_Global_24h.csv",
@@ -34,7 +35,7 @@ def discover_hdx_urls():
 
 
 def fetch_csv():
-    headers = {"User-Agent": "AEGIS-OSINT/3.4"}
+    headers = {"User-Agent": "AEGIS-OSINT/5.0 (+https://github.com/andreadroid00/aegis-osint)"}
 
     if MAP_KEY:
         try:
