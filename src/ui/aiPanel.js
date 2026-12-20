@@ -21,9 +21,6 @@ export function showAiMarkdown(text) {
   lastMarkdown = text;
   $('ai-output').innerHTML = formatAiMarkdown(text);
 }
-export function showAiHtml(trusted) {
-  $('ai-output').innerHTML = String(trusted);
-}
 export const getAiMarkdown = () => lastMarkdown || $('ai-output').innerText;
 
 async function call(url, opts, { label, color = 'var(--cyan)', badge }) {

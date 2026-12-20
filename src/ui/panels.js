@@ -6,7 +6,6 @@ export const isMobile = () => mobileMq.matches;
 
 const panels = new Map(); // id -> element
 let saved = {};
-const listeners = new Set();
 
 const read = () => {
   try {
@@ -24,12 +23,10 @@ const persist = () => {
 };
 
 export const isOpen = (id) => !!panels.get(id) && !panels.get(id).hidden;
-export const onPanelChange = (fn) => listeners.add(fn);
 
 function syncChrome() {
   document.querySelectorAll('[data-panel-toggle]').forEach((b) => b.classList.toggle('on', isOpen(b.dataset.panelToggle)));
   document.body.classList.toggle('has-intel', !isMobile() && isOpen('intel-panel'));
-  listeners.forEach((fn) => fn());
 }
 
 export function setOpen(id, open, { remember = true } = {}) {

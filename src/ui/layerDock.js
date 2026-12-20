@@ -67,7 +67,6 @@ export function closeLayers() {
   syncDock();
 }
 export const toggleLayers = () => (mode === 'all' && pinned ? closeLayers() : openLayers('all', { pin: true, from: $('dock-layers-all') }));
-export const layersOpen = () => mode !== null;
 
 function syncDock() {
   $('dock-layers-all').classList.toggle('on', mode === 'all');

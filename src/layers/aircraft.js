@@ -11,7 +11,7 @@ import * as tactical from '../core/tactical.js';
 import * as history from '../core/trackHistory.js';
 import { parseAircraft, interpolate, isEmergencySquawk, EMERGENCY_LABEL } from '../lib/aircraft.js';
 import { quantizeCenter } from '../../api/_lib/airGrid.js';
-import { trigger, every, cancel } from '../core/scheduler.js';
+import { every, cancel } from '../core/scheduler.js';
 import { shareView, askAi } from '../ui/targetActions.js';
 import { isVisible } from '../core/layerRegistry.js';
 
@@ -438,5 +438,3 @@ export default {
     abort?.abort();
   }
 };
-
-export const refreshAircraftNow = () => trigger('layer:aircraft');

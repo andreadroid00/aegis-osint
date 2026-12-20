@@ -5,7 +5,7 @@ import { ctx } from './ctx.js';
 import { setMapMoving } from './scheduler.js';
 import { store } from './store.js';
 import { installIcons } from './icons.js';
-import { buildAegisStyle, applyBasemapTheme, FONT_REGULAR } from './mapStyle.js';
+import { buildAegisStyle, applyBasemapTheme } from './mapStyle.js';
 
 // maplibre-gl is its own chunk, fetched in parallel with the icons/basemap probe (loadMapLib) rather
 // than parsed as part of the entry bundle. `maplibregl` is a live binding for dossier/whatif markers.
@@ -19,9 +19,7 @@ export const CARTO = {
   light: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json'
 };
 let basemap = 'aegis'; // 'aegis' (our OpenFreeMap style) | 'carto' (fallback)
-export const getBasemap = () => basemap;
 /** Glyph stack that exists on the active basemap's font server. */
-export const labelFont = () => (basemap === 'aegis' ? FONT_REGULAR : ['Open Sans Regular', 'Arial Unicode MS Regular']);
 const styleFor = (theme) => (basemap === 'aegis' ? buildAegisStyle(theme) : CARTO[theme] || CARTO.dark);
 
 // Sky + atmosphere: a thin blue halo around the globe in dark mode, soft haze in light mode.
@@ -161,5 +159,3 @@ export function setTheme(theme) {
     switching = false;
   }, 10000);
 }
-
-export const getMap = () => map;

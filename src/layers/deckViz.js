@@ -374,26 +374,6 @@ export function auroraViz(features, f) {
   ];
 }
 
-/** Dashed great-circle arcs used by what-if / area tools. */
-export function ringViz({ id, center, radiusKm, color = '#ffb020' }) {
-  const [r, g, b] = hex(color);
-  return [
-    new ScatterplotLayer({
-      id,
-      data: [{ c: center }],
-      getPosition: (d) => d.c,
-      radiusUnits: 'meters',
-      getRadius: radiusKm * 1000,
-      stroked: true,
-      filled: false,
-      lineWidthUnits: 'pixels',
-      getLineWidth: 2,
-      getLineColor: [r, g, b, 240],
-      pickable: false
-    })
-  ];
-}
-
 /**
  * Aircraft: icons + military/emergency halo + decluttered two-line labels (callsign bold / altitude).
  * `items` is rebuilt only when a NEW report arrives (or a filter/viewport change); dead reckoning runs on

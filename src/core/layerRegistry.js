@@ -1,6 +1,6 @@
 import { ctx } from './ctx.js';
 import { store, setLayerStatus } from './store.js';
-import { schedule, trigger, cancel } from './scheduler.js';
+import { schedule, trigger } from './scheduler.js';
 import { setVisibility } from './layerKit.js';
 
 const layers = new Map();
@@ -77,13 +77,6 @@ export function startPolling() {
       // only the aircraft feed is essential during a gesture (it refreshes on moveend anyway)
       { interval: l.refreshEvery, deferWhileMoving: !l.essential }
     );
-  }
-}
-
-export function destroyAll() {
-  for (const l of layers.values()) {
-    cancel(`layer:${l.id}`);
-    l.destroy?.(ctx);
   }
 }
 

@@ -90,7 +90,6 @@ export function setMapMoving(on) {
     loop(t);
   }
 }
-export const isMapMoving = () => moving;
 
 /** Debounce helper for recomputations driven by data changes (default 250 ms). */
 export function debounce(fn, ms = 250, { deferWhileMoving = false } = {}) {
@@ -109,7 +108,6 @@ export function debounce(fn, ms = 250, { deferWhileMoving = false } = {}) {
 }
 
 /** Test/diagnostic view: armed timers right now. */
-export const armedTasks = () => [...tasks.values()].filter((t) => !t.paused && t.timer).map((t) => t.id);
 
 document.addEventListener('visibilitychange', () => {
   if (hidden()) {

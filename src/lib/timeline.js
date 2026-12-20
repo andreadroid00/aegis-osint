@@ -36,9 +36,6 @@ export function snapshotAt(stamps, t) {
 
 export const timelineRange = (now, hours = WINDOW_H) => ({ min: Math.floor((now - hours * HOUR) / HOUR) * HOUR, max: now });
 
-/** Slider position (0..1) <-> instant. Position 1 is LIVE. */
-export const posToTime = (pos, { min, max }) => (pos >= 1 ? null : Math.round((min + (max - min) * Math.max(0, pos)) / HOUR) * HOUR);
-
 const two = (n) => String(n).padStart(2, '0');
 
 /** hist_firms snapshot { t, pts:[[lon,lat,frp]] } -> FeatureCollection with the properties the FIRMS layer and fusion read. */

@@ -36,5 +36,3 @@ export function html(strings, ...values) {
   });
   return new Raw(out);
 }
-
-export const toHtml = (r) => (r instanceof Raw ? r.s : escapeHtml(r));

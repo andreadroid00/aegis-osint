@@ -1,18 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  stampToMs,
-  msToStamp,
-  parseIndex,
-  snapshotAt,
-  timelineRange,
-  posToTime,
-  firmsFromSnapshot,
-  gpsFromSnapshot,
-  quakesAt,
-  tensionAt,
-  formatInstant,
-  HOUR
-} from '../src/lib/timeline.js';
+import { stampToMs, msToStamp, parseIndex, snapshotAt, timelineRange, firmsFromSnapshot, gpsFromSnapshot, quakesAt, tensionAt, formatInstant, HOUR } from '../src/lib/timeline.js';
 
 describe('timeline lib', () => {
   it('stamps round-trip and reject garbage', () => {
@@ -33,14 +20,11 @@ describe('timeline lib', () => {
     expect(snapshotAt(s, 30)).toBe(30);
     expect(snapshotAt(s, 9)).toBeNull();
   });
-  it('range covers 72 h and the last slider position is LIVE', () => {
+  it('range covers 72 h', () => {
     const now = Date.UTC(2026, 11, 20, 14, 30);
     const r = timelineRange(now);
     expect(now - r.min).toBeGreaterThanOrEqual(72 * HOUR);
     expect(now - r.min).toBeLessThan(73 * HOUR);
-    expect(posToTime(1, r)).toBeNull();
-    expect(posToTime(0, r)).toBe(r.min);
-    expect(posToTime(0.5, r) % HOUR).toBe(0);
   });
   it('builds FIRMS features with the properties the layer and fusion read', () => {
     const fc = firmsFromSnapshot({

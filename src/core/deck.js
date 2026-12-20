@@ -100,6 +100,3 @@ export function pickDeckAll(point, radius = 6) {
     return [];
   }
 }
-
-export const deckIds = () => new Set(entries.keys());
-export const deckPickLayers = new Set(); // ids of pickable deck layers (registered via registerInteractive)
