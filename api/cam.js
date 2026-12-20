@@ -1,5 +1,9 @@
 import { ok, fail, clampNum } from './_lib/respond.js';
 import { fetchJson } from './_lib/http.js';
+import { guarded } from './_lib/backoff.js';
+import { logger } from './_lib/log.js';
+
+const log = logger('cam');
 
 export const config = { runtime: 'edge' };
 
@@ -15,10 +19,11 @@ export default async function handler(request) {
   const radius = Math.round(clampNum(sp.get('radius'), 10, 250, 200));
 
   try {
-    const data = await fetchJson(`https://api.windy.com/webcams/api/v3/webcams?nearby=${lat},${lon},${radius}&limit=50&include=location,images,player`, {
-      timeout: 6000,
-      headers: { 'x-windy-api-key': apiKey }
-    });
+    const data = await guarded('windy', () =>
+      fetchJson(`https://api.windy.com/webcams/api/v3/webcams?nearby=${lat},${lon},${radius}&limit=50&include=location,images,player`, {
+        timeout: 6000,
+        headers: { 'x-windy-api-key': apiKey }
+      }), log);
     const webcams = (data.webcams || [])
       .filter(w => w.status === 'active' && w.location)
       .map(w => {

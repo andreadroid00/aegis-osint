@@ -337,7 +337,7 @@ export default {
     const z = ctx.map.getZoom();
     const q = quantizeCenter(c.lat, c.lng, z);
     try {
-      const res = await fetch(`/api/airspace?lat=${q.lat}&lon=${q.lon}&zoom=${z.toFixed(1)}`, { signal: ctrl.signal });
+      const res = await fetch(`/api/airspace?lat=${q.lat}&lon=${q.lon}&zoom=${q.zoomBucket}`, { signal: ctrl.signal });
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'ADS-B');
       bump('airPolls');

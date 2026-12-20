@@ -3,6 +3,10 @@ import { fetchText } from './_lib/http.js';
 import { createCache } from './_lib/cache.js';
 import { parseTleText, selectTargets } from './_lib/satTargets.js';
 import { fetchDataFile } from './_lib/dataBranch.js';
+import { guarded } from './_lib/backoff.js';
+import { logger } from './_lib/log.js';
+
+const log = logger('satellites');
 
 export const config = { runtime: 'edge' };
 
@@ -11,10 +15,12 @@ const TTL = 6 * 3600_000;
 const GROUPS = ['resource', 'stations', 'weather'];
 
 async function fromCelesTrak() {
-  const texts = await Promise.all(
-    GROUPS.map(g => fetchText(`https://celestrak.org/NORAD/elements/gp.php?GROUP=${g}&FORMAT=tle`, { timeout: 6000 }).catch(() => ''))
-  );
-  return texts.join('\n');
+  return guarded('celestrak', async () => {
+    const texts = await Promise.all(GROUPS.map(g => fetchText(`https://celestrak.org/NORAD/elements/gp.php?GROUP=${g}&FORMAT=tle`, { timeout: 6000 }).catch(() => '')));
+    const text = texts.join('\n');
+    if (!text.trim()) throw new Error('CELESTRAK_EMPTY');
+    return text;
+  }, log);
 }
 
 export default async function handler() {
@@ -38,5 +44,7 @@ export default async function handler() {
       /* try next */
     }
   }
+  const stale = cache.getStale('tle');
+  if (stale) return ok({ ...stale, stale: true }, { source: `${stale.source}_STALE`, cache: 's-maxage=300' });
   return fail(502, 'TLE_UNAVAILABLE', 'Elementi orbitali non disponibili (CelesTrak e pipeline dati irraggiungibili).');
 }

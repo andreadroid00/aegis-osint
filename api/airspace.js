@@ -1,13 +1,17 @@
 import { ok, fail, clampNum } from './_lib/respond.js';
-import { fetchJson, HttpError } from './_lib/http.js';
+import { fetchJson } from './_lib/http.js';
 import { createCache } from './_lib/cache.js';
 import { quantizeCenter, distNmForZoom } from './_lib/airGrid.js';
+import { guarded, canCall } from './_lib/backoff.js';
+import { logger } from './_lib/log.js';
 
 export const config = { runtime: 'edge' };
 
-const sectorCache = createCache(120);
-const CACHE_TTL_MS = 3000;
-const cooldown = new Map(); // provider -> timestamp until which it is skipped (429 backoff)
+const sectorCache = createCache(200);
+// Matches the client's 5 s poll: one upstream call per sector per 5 s however many users look at it.
+const CACHE_TTL_MS = 5000;
+const LIVE_CACHE = 's-maxage=5, stale-while-revalidate=10';
+const log = logger('airspace');
 
 const PROVIDERS = [
   { name: 'AIRPLANES.LIVE', point: (la, lo, d) => `https://api.airplanes.live/v2/point/${la}/${lo}/${d}`, trace: h => `https://api.airplanes.live/v2/trace/${h}` },
@@ -33,22 +37,20 @@ function slim(a) {
   };
 }
 
+// Providers in order; one in cooldown (429/5xx/timeout, exponential) is skipped without a request.
 async function tryProviders(build) {
-  let empty = null;
   let lastErr = null;
   for (const p of PROVIDERS) {
     const url = build(p);
-    if (!url) continue;
-    if ((cooldown.get(p.name) || 0) > Date.now()) continue;
+    if (!url || !canCall(p.name)) continue;
     try {
-      const data = await fetchJson(url, { timeout: 4500 });
+      const data = await guarded(p.name, () => fetchJson(url, { timeout: 4500 }), log);
       return { provider: p.name, data };
     } catch (e) {
       lastErr = e;
-      if (e instanceof HttpError && e.status === 429) cooldown.set(p.name, Date.now() + 30_000);
     }
   }
-  return { provider: null, data: empty, error: lastErr };
+  return { provider: null, data: null, error: lastErr };
 }
 
 export default async function handler(request) {
@@ -76,16 +78,17 @@ export default async function handler(request) {
   const dist = distNmForZoom(zoom);
   const key = `${q.lat}_${q.lon}_${dist}`;
   const hit = sectorCache.get(key, CACHE_TTL_MS);
-  if (hit) return ok(hit, { source: hit.provider, cache: 's-maxage=3, stale-while-revalidate=6' });
+  if (hit) return ok(hit, { source: hit.provider, cache: LIVE_CACHE });
 
   const r = await tryProviders(p => p.point(q.lat.toFixed(2), q.lon.toFixed(2), dist));
   const list = r.data && (Array.isArray(r.data.ac) ? r.data.ac : Array.isArray(r.data.aircraft) ? r.data.aircraft : null);
   if (!list) {
     const stale = sectorCache.getStale(key);
+    log('all_providers_failed', { sector: key, stale: !!stale });
     if (stale) return ok({ ...stale, stale: true }, { source: stale.provider, cache: 's-maxage=3' });
-    return fail(502, 'ALL_ADSB_PROVIDERS_UNAVAILABLE', 'Nessun provider ADS-B raggiungibile.');
+    return fail(502, 'ALL_ADSB_PROVIDERS_UNAVAILABLE', 'Nessun provider ADS-B raggiungibile.', { headers: { 'Retry-After': '10' } });
   }
   const payload = { provider: r.provider, center: { lat: q.lat, lon: q.lon, distNm: dist }, ac: list.filter(a => Number.isFinite(Number(a.lat))).map(slim) };
   sectorCache.set(key, payload);
-  return ok(payload, { source: r.provider, cache: 's-maxage=3, stale-while-revalidate=6' });
+  return ok(payload, { source: r.provider, cache: LIVE_CACHE });
 }

@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from './http.js';
+import { fetchWithTimeout, HttpError } from './http.js';
 
 const REPO = (typeof process !== 'undefined' && process.env?.DATA_REPO) || 'andreadroid00/aegis-osint';
 const BRANCH = 'data';
@@ -17,6 +17,7 @@ export function resolveDataName(name) {
 
 export async function fetchDataFile(file) {
   const res = await fetchWithTimeout(`https://raw.githubusercontent.com/${REPO}/${BRANCH}/${file}`, { timeout: 8000 });
-  if (!res.ok) throw new Error(`DATA_${res.status}`);
+  // 404 = dataset not generated yet (not the provider's fault, no backoff); other statuses count
+  if (!res.ok) throw res.status === 404 ? new Error('DATA_404') : new HttpError(res.status, `DATA_${res.status}`);
   return { text: await res.text(), contentType: file.endsWith('.json') || file.endsWith('.geojson') ? 'application/json' : 'text/plain' };
 }

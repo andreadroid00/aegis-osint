@@ -12,20 +12,26 @@ export async function fetchWithTimeout(url, { timeout = 5000, headers = {}, meth
 }
 
 export class HttpError extends Error {
-  constructor(status, message) {
+  constructor(status, message, retryAfter = null) {
     super(message || `HTTP ${status}`);
     this.status = status;
+    this.retryAfter = retryAfter; // seconds, from the Retry-After header (429/503)
   }
 }
 
+const retryAfterOf = res => {
+  const v = Number(res.headers?.get?.('retry-after'));
+  return Number.isFinite(v) ? v : null;
+};
+
 export async function fetchJson(url, opts = {}) {
   const res = await fetchWithTimeout(url, { ...opts, headers: { Accept: 'application/json', ...(opts.headers || {}) } });
-  if (!res.ok) throw new HttpError(res.status);
+  if (!res.ok) throw new HttpError(res.status, undefined, retryAfterOf(res));
   return res.json();
 }
 
 export async function fetchText(url, opts = {}) {
   const res = await fetchWithTimeout(url, opts);
-  if (!res.ok) throw new HttpError(res.status);
+  if (!res.ok) throw new HttpError(res.status, undefined, retryAfterOf(res));
   return res.text();
 }
