@@ -35,4 +35,4 @@ Fusion: `lib/fusion.js` (motore puro) + `core/fusionConfig.js` (regole/pesi) + `
 6. Registralo in `src/main.js` (`registry.register`). La card nella sidebar è generata automaticamente (`filters`, `legend`, `actions` opzionali).
 
 ## Pipeline dati
-`.github/workflows/update-data.yml` → force-push del branch orfano `data` (firms, gpsjam, tle, hist_*). Il client legge `/api/data/<nome>`. Non committare file dati su `main`.
+`.github/workflows/update-gpsjam.yml` (gpsjam, tle, storia) e `update-firms.yml` (firms, storia) chiamano `_data-pipeline.yml`: ripristina tutto il branch orfano `data`, rigenera i propri file, aggiorna `meta.json` e fa force-push di un solo commit (stesso gruppo di concurrency). Il client legge `/api/data/<nome>`. Non committare file dati su `main`.

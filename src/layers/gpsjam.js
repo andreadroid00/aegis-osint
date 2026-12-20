@@ -1,5 +1,6 @@
 import { defineGeoJsonLayer } from './_factory.js';
 import { lazyViz } from './deckLazy.js';
+import { loadDataset } from '../lib/dataset.js';
 
 export default defineGeoJsonLayer({
   id: 'gpsjam',
@@ -13,12 +14,10 @@ export default defineGeoJsonLayer({
   layers: [],
   deck: { build: lazyViz('gpsjamViz'), pickLayer: 'gpsjam-deck', area: true, anomalyPredicate: f => f.properties?.level === 'high' },
   async load() {
-    const res = await fetch('/api/data/gpsjam');
-    if (!res.ok) throw new Error(res.status === 404 ? 'PIPELINE DATI NON ANCORA ESEGUITA' : `HTTP ${res.status}`);
-    const data = await res.json();
+    const { data, updated } = await loadDataset('gpsjam');
     const feats = data.features || [];
     const high = feats.filter(f => f.properties?.level === 'high').length;
-    return { data, stats: { total: feats.length, high, date: data.metadata?.date }, text: `${feats.length} ZONE EW (${data.metadata?.date || 'LIVE'})` };
+    return { data, stats: { total: feats.length, high, date: data.metadata?.date }, text: `${feats.length} CELLE (${high} ALTE) · DATO ${data.metadata?.date || 'N/D'} · AGG. ${updated || 'N/D'}` };
   },
   popup: p => ({
     title: `EW // GPS JAMMING (${String(p.level).toUpperCase()})`,

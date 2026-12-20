@@ -1,0 +1,70 @@
+name: Data pipeline (reusable)
+
+# Shared by update-gpsjam.yml and update-firms.yml. Every run restores ALL files from the orphan `data`
+# branch, regenerates only the requested datasets, and force-pushes a SINGLE commit: history never grows,
+# `main` never receives bot commits (no Vercel redeploys), and the two workflows never erase each other's files.
+on:
+  workflow_call:
+    inputs:
+      datasets:
+        description: 'Space separated: gpsjam firms tle history'
+        required: true
+        type: string
+    secrets:
+      FIRMS_MAP_KEY:
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: code
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - run: pip install requests h3
+
+      - name: Restore the current data branch
+        run: |
+          mkdir out
+          if git clone --quiet --depth 1 --branch data "https://github.com/${{ github.repository }}.git" prev; then
+            rm -rf prev/.git && cp -a prev/. out/
+          else
+            echo "no data branch yet: starting empty"
+          fi
+
+      - name: Regenerate datasets (each step may fail on its own)
+        env:
+          OUT_DIR: ${{ github.workspace }}/out
+          FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
+          DATASETS: ${{ inputs.datasets }}
+        run: |
+          ok=""
+          for d in $DATASETS; do
+            case "$d" in
+              gpsjam)  python code/scripts/fetch_gpsjam.py && ok="$ok gpsjam" || echo "::warning::gpsjam failed" ;;
+              firms)   python code/scripts/fetch_firms.py && ok="$ok firms" || echo "::warning::firms failed" ;;
+              tle)     python code/scripts/fetch_tle.py && ok="$ok tle" || echo "::warning::tle failed" ;;
+              history) python code/scripts/build_history.py || echo "::warning::history failed" ;;
+            esac
+          done
+          OK="$ok" python code/scripts/write_meta.py
+          ls -la out
+
+      - name: Force-push single-commit `data` branch
+        working-directory: out
+        run: |
+          git init -q -b data
+          git config user.name "AEGIS-Bot"
+          git config user.email "bot@aegis-osint.local"
+          git add -A
+          git commit -q -m "data: ${{ inputs.datasets }} $(date -u +%FT%TZ) [skip ci]"
+          git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          git push --force origin data

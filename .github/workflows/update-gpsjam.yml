@@ -1,0 +1,19 @@
+name: Update GPSJam EW layer (+ TLE, history)
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-branch # shared with update-firms.yml: runs are serialised, never interleaved
+  cancel-in-progress: false
+
+jobs:
+  pipeline:
+    uses: ./.github/workflows/_data-pipeline.yml
+    with:
+      datasets: gpsjam tle history

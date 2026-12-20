@@ -15,7 +15,7 @@ export default async function handler(request) {
       status: 200,
       headers: {
         'Content-Type': `${contentType}; charset=utf-8`,
-        'Cache-Control': 's-maxage=900, stale-while-revalidate=21600',
+        'Cache-Control': 's-maxage=1800, stale-while-revalidate=3600',
         'X-Content-Type-Options': 'nosniff'
       }
     });

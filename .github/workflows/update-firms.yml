@@ -1,0 +1,21 @@
+name: Update NASA FIRMS thermal anomalies (+ history)
+
+on:
+  schedule:
+    - cron: '30 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-branch # shared with update-gpsjam.yml
+  cancel-in-progress: false
+
+jobs:
+  pipeline:
+    uses: ./.github/workflows/_data-pipeline.yml
+    with:
+      datasets: firms history
+    secrets:
+      FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}

@@ -1,5 +1,6 @@
 import { defineGeoJsonLayer } from './_factory.js';
 import { lazyViz } from './deckLazy.js';
+import { loadDataset } from '../lib/dataset.js';
 
 export default defineGeoJsonLayer({
   id: 'firms',
@@ -14,12 +15,10 @@ export default defineGeoJsonLayer({
   layers: [],
   deck: { build: lazyViz('firmsViz'), animated: true, pickLayer: 'firms-deck', anomalyPredicate: f => ['high', 'extreme'].includes(f.properties?.sev) },
   async load() {
-    const res = await fetch('/api/data/firms');
-    if (!res.ok) throw new Error(res.status === 404 ? 'PIPELINE DATI NON ANCORA ESEGUITA' : `HTTP ${res.status}`);
-    const data = await res.json();
+    const { data, updated } = await loadDataset('firms');
     const feats = data.features || [];
     const high = feats.filter(f => ['high', 'extreme'].includes(f.properties?.sev)).length;
-    return { data, stats: { total: feats.length, high }, text: `${feats.length} HOTSPOTS` };
+    return { data, stats: { total: feats.length, high }, text: `${feats.length} HOTSPOT (${high} FRP ALTO) · AGG. ${updated || 'N/D'}` };
   },
   popup: p => ({
     title: `THERMAL // ${p.sat || 'FIRMS'}`,
