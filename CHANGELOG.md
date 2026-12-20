@@ -2,6 +2,17 @@
 
 ## 5.0.0 — in corso
 
+### Ottimizzazione — prestazioni, grafica, backend
+Misure prima/dopo in `docs/perf/BASELINE.md` e `docs/perf/AFTER.md`.
+- **Client:** maplibre e satellite.js caricati in lazy (entry JS 328 → 53 kB gzip); font solo latin/latin-ext con i pesi usati (CSS 40 → 19,5 kB gzip); boot senza attesa di 3,5 s sulla basemap.
+- **Scheduler unico** (`core/scheduler.js`): pausa completa a scheda nascosta (corretto il bug di `trigger()` che si riarmava), aggiornamenti non essenziali sospesi durante pan/zoom, ricalcoli con debounce di 250 ms.
+- **Aerei:** culling sul viewport con margine, etichette deck.gl con alone spesso, callsign in grassetto e quota FL/GND, priorità per zoom (militari, emergenze, alta quota), nessuna sovrapposizione (anche sotto i pannelli); storia tracce limitata e potata dopo 10 min.
+- **UI incrementale:** pannello notizie e lista layer aggiornati per id/hash; miniature con dimensioni e `loading="lazy"`.
+- **Modalità prestazioni automatica** se il frame supera 40 ms per 3 s, con avviso discreto.
+- **Grafica:** colori nei token, scrollbar a tema, focus visibile su input e mappa, testi minimi più grandi su mobile, flyout layer non più fuori schermo su mobile.
+- **Backend:** circuit breaker con backoff esponenziale per fornitore, fallback `stale:true` ovunque, cache ADS-B per bucket di zoom (hit ratio 0,35 → 0,49), news con scadenza di 2 s (p95 a freddo 5,0 → 2,0 s), rate limit per IP su news, log JSON senza dati personali, `npm run check:edge`.
+- **Bug corretti:** picking FIRMS rotto in modalità prestazioni; posizione dei pannelli nascosti persa al ricaricamento.
+
 ### Fase 1 — fondamenta
 - Migrazione a Vite/ES modules; `app.js` monolitico sostituito da `src/` modulare con layer a interfaccia comune.
 - **Sicurezza:** XSS eliminato (escape centralizzato, `safeUrl`, API solo-dati); CSP; AI same-origin con rate limit, input validati, notizie recuperate dal server e delimitate come non attendibili; recap condiviso/cachato.

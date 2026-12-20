@@ -40,6 +40,7 @@ npm ci
 npm run dev        # http://localhost:5173 (le funzioni di api/ girano nel dev server)
 npm test           # Vitest
 npm run lint
+npm run check:edge # funzioni Edge senza moduli Node
 npm run build && npm run preview
 ```
 
@@ -58,6 +59,18 @@ npm run build && npm run preview
 1. Importa il repo su Vercel (Vite viene rilevato; output `dist/`, funzioni in `api/`).
 2. Imposta le variabili sopra.
 3. Lancia **una volta** a mano il workflow *Update data* (Actions → Run workflow): crea il branch orfano `data`. Poi gira ogni 6 ore e non genera deploy.
+
+## Limiti, cache e resilienza delle API
+
+| Endpoint | Rate limit per IP | Cache-Control (ok) | Fallback |
+|---|---|---|---|
+| `/api/intel-ai` | 6 richieste di burst, poi 1 ogni 20 s (per modalità) → `429` + `Retry-After` | `s-maxage=1800` (recap/infowar), `no-store` per domande e simulazioni | `400 MISSING_GEMINI_KEY` se manca la chiave |
+| `/api/news` | 20 di burst, poi 1 ogni 3 s → `429` + `Retry-After` | `s-maxage=120, stale-while-revalidate=600` | feed in cache con `stale:true` (`s-maxage=30`) |
+| `/api/airspace` | — | `s-maxage=5, stale-while-revalidate=10` | settore in cache con `stale:true`, altrimenti `502` + `Retry-After` |
+| `/api/data/<nome>` | — | `s-maxage=1800, stale-while-revalidate=3600` | ultima copia con header `X-Aegis-Stale: 1` |
+| altri (`conflicts`, `satellites`, `cables`, `outages`, `spaceweather`, `ships`, `cam`) | — | per endpoint (`s-maxage` 60 s…24 h) | copia in memoria con `stale:true` |
+
+Le richieste ADS-B sono quantizzate su una griglia che dipende dal bucket di zoom (4/6/8/10), così utenti vicini condividono la stessa chiave di cache CDN. Ogni fornitore esterno ha un circuit breaker con backoff esponenziale su `429`/`5xx`/timeout (`api/_lib/backoff.js`, rispetta `Retry-After`). I log sono righe JSON (`api/_lib/log.js`) senza IP né dati personali. `npm run check:edge` verifica che le funzioni Edge non importino moduli Node o pacchetti nativi. Le risposte non dipendono da header della richiesta, quindi non serve `Vary` oltre a quello che aggiunge Vercel (`Accept-Encoding`).
 
 ## Sicurezza
 

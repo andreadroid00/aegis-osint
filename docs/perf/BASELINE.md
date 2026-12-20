@@ -31,5 +31,7 @@ Commit `25880e0` (branch `claude/gifted-meitner-mr8w3k`), measured 2026-12-20.
 | Hidden tab, 60 s | 0 requests, 0 map renders. However, a job run through `trigger()` re-armed itself without checking for a hidden tab (a latent bug). |
 | JS heap (after GC) | 16.4 MB at 60 s → 17.3 MB at 5 min (**+5.5 %**) |
 | Aircraft counters, 5 min | 45 polls, 15 new reports, 30 repeated → 15 rebuilds, 0 GeoJSON `setData` |
-| `/api/airspace` | p50 **260 ms**, p95 **350 ms**, hit ratio **0.30** (CDN 21, memory 9, upstream 70 of 100) |
-| `/api/news` | p50 20 ms (CDN), p95 **5,040 ms** (every cold miss waits for the slowest feed's 5 s timeout), hit ratio 0.92 |
+| `/api/airspace` | with simulated CDN: p50 **240 ms**, p95 **324 ms**, hit ratio **0.35**; origin only: p50 250 ms, p95 328 ms, hit ratio 0.28 |
+| `/api/news` | with CDN: p95 20 ms, hit ratio 0.98; origin (cold miss): p95 **5,026 ms**, because every miss waits for the slowest feed's 5 s timeout |
+
+> The API rows were re-measured with the final `scripts/bench-api.mjs` (real-time clock, CDN with stale-while-revalidate) by running it against the `api/` of this commit. An earlier version of the bench ran at 10× speed and did not apply that speed to the handlers' own timers.
