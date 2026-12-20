@@ -26,7 +26,7 @@ function render() {
       targets.length
         ? html`<div class="search-group-hdr">LIVE RADAR, ORBIT & AIS TARGETS (${targets.length})</div>${targets.map(
             (t, i) => html`
-      <div class="search-item" data-target="${i}"><div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><strong style="color:var(--text-strong);">${t.title}</strong><div style="font-size:9.5px;color:var(--text-dim);">${t.sub}</div></div><span class="search-badge" style="color:${t.badgeColor};">${t.badge}</span></div>`
+      <div class="search-item" data-target="${i}"><div class="search-main"><strong class="search-title">${t.title}</strong><div class="search-sub">${t.sub}</div></div><span class="search-badge" style="color:${t.badgeColor};">${t.badge}</span></div>`
           )}`
         : ''
     }
