@@ -30,6 +30,14 @@
   --ok: #2bff88;
   --info: #5aa9ff;
   --violet: #b98cff;
+  --high: #ff8a1a; /* between warn and crit */
+  --idle: #5d7083;
+  --space-glow: #0a1730;
+  --scrim: rgba(0, 0, 0, 0.45);
+  --media-bg: #000000;
+  --handle-ring: #ffffff;
+  --scrollbar: rgba(140, 190, 235, 0.28);
+  --scrollbar-hover: rgba(140, 190, 235, 0.5);
 
   /* data palette (Okabe-Ito based: stays distinguishable under deuteranopia / protanopia) */
   --d-civ: #00e5ff;
@@ -84,6 +92,12 @@
   --ok: #0b7a3e;
   --info: #1d5fb8;
   --violet: #6b3fc0;
+  --high: #b04a00;
+  --idle: #6b7c8f;
+  --space-glow: #eef4fb;
+  --scrim: rgba(10, 25, 45, 0.35);
+  --scrollbar: rgba(20, 50, 90, 0.28);
+  --scrollbar-hover: rgba(20, 50, 90, 0.5);
   --shadow-glass: 0 14px 38px rgba(15, 30, 55, 0.18);
   --shadow-pop: 0 22px 54px rgba(15, 30, 55, 0.28);
   --glow-accent: 0 0 0 rgba(0, 0, 0, 0);
@@ -93,6 +107,7 @@
   /* type */
   --font-ui: 'Space Grotesk', 'Inter Tight', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-data: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --fs-2xs: 9.5px; /* micro labels and badges; raised on mobile */
   --fs-xs: 10.5px;
   --fs-sm: 11.5px;
   --fs-md: 13px;
@@ -132,5 +147,6 @@
     --statusbar-h: 0px;
     --panel-w: 100vw;
     --intel-w: 100vw;
+    --fs-2xs: 10.5px;
   }
 }
