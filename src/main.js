@@ -30,7 +30,7 @@ import { initChrome } from './ui/chrome.js';
 import { initCctv } from './ui/cctv.js';
 import { initPanels } from './ui/panels.js';
 import { initDossier } from './ui/dossier.js';
-import { initDeck, pickDeck } from './core/deck.js';
+import { initDeck, pickDeck, pickDeckAll } from './core/deck.js';
 import { perfCounters } from './core/perfCounters.js';
 import { every } from './core/scheduler.js';
 import { probeBasemap } from './core/mapStyle.js';
@@ -66,6 +66,7 @@ import fusion from './layers/fusion.js';
 import { exportMapPng } from './core/exportMap.js';
 import { initTimeline, timelineTools } from './core/timeline.js';
 import { sharedViewAtBoot, applySharedLayers, applySharedScene, initUrlSync } from './core/urlState.js';
+import { initOffline } from './core/offline.js';
 
 const read = (k, fallback) => {
   try {
@@ -124,6 +125,7 @@ async function boot(basemap) {
   initNewsPanel();
   initAiPanel();
   initTimeline();
+  initOffline();
   document.getElementById('btn-export').addEventListener('click', () => exportMapPng());
 
   store.subscribe((s, patch) => {
@@ -195,7 +197,7 @@ async function boot(basemap) {
     }
   });
   const debug = import.meta.env.DEV || location.search.includes('debug');
-  window.__aegis = debug ? { ctx, store, registry, setTheme, pickDeck, perfCounters, aircraftTools, timelineTools } : undefined;
+  window.__aegis = debug ? { ctx, store, registry, setTheme, pickDeck, pickDeckAll, perfCounters, aircraftTools, timelineTools } : undefined;
   if (debug) {
     // dev counter for the performance criteria: aircraft rebuilds must track NEW reports, not polls
     every(
@@ -220,5 +222,13 @@ const quickProbe = Promise.race([probe, new Promise((r) => setTimeout(() => r('a
 Promise.all([preloadIcons(), quickProbe, loadMapLib()]).then(([, basemap]) => boot(basemap));
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    // First visit: the worker was not in control yet, so hand it the chunks and fonts already loaded (offline boot).
+    const sendAssets = () =>
+      navigator.serviceWorker.ready
+        .then((reg) => reg.active?.postMessage({ type: 'aegis-precache', urls: performance.getEntriesByType('resource').map((r) => r.name) }))
+        .catch(() => {});
+    setTimeout(sendAssets, 15000); // after the lazy map/deck chunks
+  });
 }

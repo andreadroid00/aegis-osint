@@ -29,14 +29,27 @@ export const store = createStore({
   layerVisible: {},
   news: { items: [], fetchedAt: 0 },
   stats: {}, // layerId -> stats object (for tension score / correlation)
-  timeline: { t: null } // null = LIVE; otherwise the replayed instant (epoch ms, UTC)
+  timeline: { t: null }, // null = LIVE; otherwise the replayed instant (epoch ms, UTC)
+  offline: null // null = online; { since, cachedAt } while the service worker answers from its cache
 });
 
 // Both setters are no-ops when nothing changed: no patch → no subscriber work (tension, fusion, panels).
+// What each layer last reported, before the offline overlay: restored when the network comes back.
+const reported = new Map();
+const OFFLINE_PREFIX = 'OFFLINE · DATI IN CACHE';
+
 export function setLayerStatus(id, state, text) {
+  reported.set(id, [state, text]);
+  // Offline, "live" would be a lie: the service worker served the cached copy.
+  if (state === 'live' && store.get().offline) [state, text] = ['stale', text ? `${OFFLINE_PREFIX} · ${text}` : OFFLINE_PREFIX];
   const cur = store.get().layerStatus[id];
   if (cur && cur.state === state && cur.text === text) return;
   store.set((s) => ({ layerStatus: { ...s.layerStatus, [id]: { state, text, ts: Date.now() } } }));
+}
+
+/** Re-applies every layer's last reported status, e.g. after going offline or back online. */
+export function reapplyLayerStatuses() {
+  for (const [id, [state, text]] of reported) setLayerStatus(id, state, text);
 }
 
 const sameShallow = (a, b) => {

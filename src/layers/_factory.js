@@ -5,6 +5,7 @@ import { addLayer, upsertGeoJson, setVisibility, EMPTY_FC } from '../core/layerK
 import { registerInteractive } from '../core/events.js';
 import { openDossier } from '../ui/dossier.js';
 import { registerDeck, setDeckVisible, requestDeck } from '../core/deck.js';
+import { staleText } from '../lib/format.js';
 
 /**
  * @param o.load      async () => ({ data: FeatureCollection, stats?, text })  (throw on failure)
@@ -21,6 +22,7 @@ export function defineGeoJsonLayer(o) {
   let liveStatus = null;
   let replaying = false;
   let loaded = false;
+  let lastOkAt = 0; // last successful load: stale statuses show how old the screen is
   let inited = false;
   const ids = o.layers.map((l) => l.spec.id);
   const deck = o.deck;
@@ -85,6 +87,7 @@ export function defineGeoJsonLayer(o) {
       try {
         const { data, stats, text, state } = await o.load();
         liveData = data;
+        lastOkAt = Date.now();
         liveStatus = [state || 'live', text];
         loaded = true;
         if (stats) setStats(o.id, stats);
@@ -95,7 +98,7 @@ export function defineGeoJsonLayer(o) {
         setLayerStatus(o.id, ...liveStatus);
         applyAnomaly();
       } catch (e) {
-        setLayerStatus(o.id, loaded ? 'stale' : 'error', loaded ? `DATI VECCHI · ${e.message}` : e.message || 'ERRORE');
+        setLayerStatus(o.id, loaded ? 'stale' : 'error', loaded ? staleText(lastOkAt, e.message) : e.message || 'ERRORE');
         throw e;
       }
     },

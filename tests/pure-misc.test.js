@@ -129,7 +129,7 @@ describe('http helpers', () => {
     await expect(fetchText('https://x.test/down')).rejects.toBeInstanceOf(HttpError);
     await expect(fetchText('https://x.test/down')).rejects.toMatchObject({ status: 503 });
     // BACKLOG BL-001: a missing Retry-After header currently yields 0 instead of null; the breaker ignores 0, so it is harmless
-    await expect(fetchText('https://x.test/down')).rejects.toSatisfy((e) => !e.retryAfter);
+    await expect(fetchText('https://x.test/down')).rejects.toMatchObject({ retryAfter: null }); // BL-001: missing header → null, not 0;
   });
 });
 
@@ -188,5 +188,22 @@ describe('satellite targets', () => {
     expect(selectTargets(parseTleText(tle('ISS (ZARYA)'))).map((t) => t.id)).toEqual([25544]);
     expect(selectTargets(parseTleText(tle('SOMETHING ELSE')))).toEqual([]);
     expect(new Set(SAT_TARGETS.map((t) => t.id)).size).toBe(SAT_TARGETS.length);
+  });
+});
+
+import { ageLabel, staleText } from '../src/lib/format.js';
+describe('ageLabel / staleText (BL-002)', () => {
+  it('formats ages by unit', () => {
+    expect(ageLabel(40_000)).toBe('40 S');
+    expect(ageLabel(12 * 60_000)).toBe('12 MIN');
+    expect(ageLabel(3 * 3600_000)).toBe('3 H');
+    expect(ageLabel(5 * 86400_000)).toBe('5 G');
+    expect(ageLabel(-1)).toBeNull();
+    expect(ageLabel(NaN)).toBeNull();
+  });
+  it('stale status carries the age of the last good data', () => {
+    const now = 1_000_000_000;
+    expect(staleText(now - 7 * 60_000, 'Failed to fetch', now)).toBe('DATI VECCHI · 7 MIN FA · Failed to fetch');
+    expect(staleText(0, 'x', now)).toBe('DATI VECCHI · x');
   });
 });

@@ -19,9 +19,12 @@ export class HttpError extends Error {
   }
 }
 
+// Missing or non-numeric header → null (Number(null) would be 0, i.e. "retry now"). HTTP-dates are ignored.
 const retryAfterOf = (res) => {
-  const v = Number(res.headers?.get?.('retry-after'));
-  return Number.isFinite(v) ? v : null;
+  const h = res.headers?.get?.('retry-after');
+  if (h == null || String(h).trim() === '') return null;
+  const v = Number(h);
+  return Number.isFinite(v) && v >= 0 ? v : null;
 };
 
 export async function fetchJson(url, opts = {}) {
