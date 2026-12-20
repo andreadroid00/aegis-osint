@@ -9,7 +9,7 @@ export function register(def) {
   layers.set(def.id, def);
   return def;
 }
-export const get = id => layers.get(id);
+export const get = (id) => layers.get(id);
 export const all = () => [...layers.values()];
 
 export function isVisible(id) {
@@ -20,7 +20,7 @@ export function isVisible(id) {
 export async function initAll() {
   for (const l of layers.values()) {
     try {
-      store.set(s => ({ layerVisible: { ...s.layerVisible, [l.id]: s.layerVisible[l.id] ?? l.defaultVisible !== false } }));
+      store.set((s) => ({ layerVisible: { ...s.layerVisible, [l.id]: s.layerVisible[l.id] ?? l.defaultVisible !== false } }));
       await l.init?.(ctx);
       l.setVisible?.(ctx, isVisible(l.id));
     } catch (e) {
@@ -60,7 +60,7 @@ export function perfChanged(perf) {
 export function setLayerVisible(id, visible) {
   const l = layers.get(id);
   if (!l) return;
-  store.set(s => ({ layerVisible: { ...s.layerVisible, [id]: visible } }));
+  store.set((s) => ({ layerVisible: { ...s.layerVisible, [id]: visible } }));
   l.setVisible?.(ctx, visible);
   if (visible && l.refreshEvery) trigger(`layer:${id}`);
 }

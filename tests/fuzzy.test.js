@@ -7,7 +7,7 @@ describe('palette matcher', () => {
     expect(matchScore('citta', 'Vai a Città del Messico')).not.toBeNull();
   });
   it('ranks exact < prefix < substring < multi-token', () => {
-    const s = t => matchScore('gps', t);
+    const s = (t) => matchScore('gps', t);
     expect(matchScore('gps', 'GPS')).toBe(0);
     expect(s('GPS jamming')).toBeLessThan(s('Attiva GPS jamming'));
     expect(matchScore('gps jamming', 'jamming del GPS')).toBe(4);

@@ -26,7 +26,7 @@ export default {
     if (inited) return;
     inited = true;
     registerInteractive('cams-layer', {
-      click: f => {
+      click: (f) => {
         const cam = findCam(f.properties.id);
         if (cam) openCctv(cam);
       }
@@ -56,7 +56,7 @@ export default {
       if (!json.ok) throw new Error(json.message || json.error);
       const cams = json.data.webcams;
       setCams(cams);
-      last = { type: 'FeatureCollection', features: cams.map(w => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [w.lon, w.lat] }, properties: { id: w.id } })) };
+      last = { type: 'FeatureCollection', features: cams.map((w) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [w.lon, w.lat] }, properties: { id: w.id } })) };
       ctx.map.getSource('webcams')?.setData(last);
       setLayerStatus('webcams', 'live', `${cams.length} CAM ATTIVE NEL SETTORE`);
     } catch (e) {

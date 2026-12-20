@@ -8,7 +8,13 @@ describe('export helpers', () => {
     expect(exportFilename('md', d, '../Briefing AI!')).toBe('aegis-briefing-ai-20260105-0907Z.md');
   });
   it('briefing markdown keeps the model text verbatim under a provenance header', () => {
-    const md = buildBriefingMarkdown({ markdown: '### 1. QUADRO\n- punto', mode: 'recap', model: 'gemini', generatedAt: Date.UTC(2026, 0, 5, 9), instant: Date.UTC(2026, 0, 5, 10) });
+    const md = buildBriefingMarkdown({
+      markdown: '### 1. QUADRO\n- punto',
+      mode: 'recap',
+      model: 'gemini',
+      generatedAt: Date.UTC(2026, 0, 5, 9),
+      instant: Date.UTC(2026, 0, 5, 10)
+    });
     expect(md.startsWith('# AEGIS OSINT — briefing AI')).toBe(true);
     expect(md).toContain('**Tipo:** Recap notizie');
     expect(md).toContain('2026-01-05T09:00:00Z');
@@ -19,7 +25,11 @@ describe('export helpers', () => {
     expect(buildBriefingMarkdown({ markdown: 'x' })).toContain('**Tipo:** Briefing');
   });
   it('legend only lists visible layers that have one', () => {
-    const layers = [{ id: 'a', label: 'A', legend: [['#fff', 'x']] }, { id: 'b', label: 'B', legend: [['#000', 'y']] }, { id: 'c', label: 'C' }];
-    expect(legendRows(layers, id => id !== 'b')).toEqual([{ title: 'A', items: [['#fff', 'x']] }]);
+    const layers = [
+      { id: 'a', label: 'A', legend: [['#fff', 'x']] },
+      { id: 'b', label: 'B', legend: [['#000', 'y']] },
+      { id: 'c', label: 'C' }
+    ];
+    expect(legendRows(layers, (id) => id !== 'b')).toEqual([{ title: 'A', items: [['#fff', 'x']] }]);
   });
 });

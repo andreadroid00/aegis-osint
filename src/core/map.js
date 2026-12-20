@@ -11,7 +11,7 @@ import { buildAegisStyle, applyBasemapTheme, FONT_REGULAR } from './mapStyle.js'
 // than parsed as part of the entry bundle. `maplibregl` is a live binding for dossier/whatif markers.
 export let maplibregl = null;
 let libLoading = null;
-export const loadMapLib = () => (libLoading ||= import('maplibre-gl').then(m => (maplibregl = m)));
+export const loadMapLib = () => (libLoading ||= import('maplibre-gl').then((m) => (maplibregl = m)));
 
 // Fallback basemap (used only if OpenFreeMap tiles are unreachable).
 export const CARTO = {
@@ -22,12 +22,28 @@ let basemap = 'aegis'; // 'aegis' (our OpenFreeMap style) | 'carto' (fallback)
 export const getBasemap = () => basemap;
 /** Glyph stack that exists on the active basemap's font server. */
 export const labelFont = () => (basemap === 'aegis' ? FONT_REGULAR : ['Open Sans Regular', 'Arial Unicode MS Regular']);
-const styleFor = theme => (basemap === 'aegis' ? buildAegisStyle(theme) : CARTO[theme] || CARTO.dark);
+const styleFor = (theme) => (basemap === 'aegis' ? buildAegisStyle(theme) : CARTO[theme] || CARTO.dark);
 
 // Sky + atmosphere: a thin blue halo around the globe in dark mode, soft haze in light mode.
 const SKY = {
-  dark: { 'sky-color': '#030a16', 'horizon-color': '#0f3a66', 'fog-color': '#050d1b', 'sky-horizon-blend': 0.55, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.4, 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0] },
-  light: { 'sky-color': '#bcd0e4', 'horizon-color': '#e4edf6', 'fog-color': '#cfdbe8', 'sky-horizon-blend': 0.5, 'horizon-fog-blend': 0.5, 'fog-ground-blend': 0.3, 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.6, 5, 0.6, 7, 0] }
+  dark: {
+    'sky-color': '#030a16',
+    'horizon-color': '#0f3a66',
+    'fog-color': '#050d1b',
+    'sky-horizon-blend': 0.55,
+    'horizon-fog-blend': 0.6,
+    'fog-ground-blend': 0.4,
+    'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0]
+  },
+  light: {
+    'sky-color': '#bcd0e4',
+    'horizon-color': '#e4edf6',
+    'fog-color': '#cfdbe8',
+    'sky-horizon-blend': 0.5,
+    'horizon-fog-blend': 0.5,
+    'fog-ground-blend': 0.3,
+    'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.6, 5, 0.6, 7, 0]
+  }
 };
 
 let map;
@@ -72,8 +88,8 @@ export async function createMap(container, { theme, view, basemap: kind = 'aegis
   // Basemap safety net: if our vector tiles keep failing before anything loaded, fall back to Carto once.
   let tileErrors = 0;
   let tileOk = false;
-  map.on('data', e => e.sourceId === 'openmaptiles' && e.isSourceLoaded && (tileOk = true));
-  map.on('error', e => {
+  map.on('data', (e) => e.sourceId === 'openmaptiles' && e.isSourceLoaded && (tileOk = true));
+  map.on('error', (e) => {
     if (basemap !== 'aegis' || tileOk || e?.sourceId !== 'openmaptiles') return;
     if (++tileErrors >= 5) {
       ctx.log?.('BASEMAP OPENFREEMAP NON RAGGIUNGIBILE: USO CARTO', 'warn');

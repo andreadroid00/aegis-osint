@@ -9,7 +9,7 @@ import { every, cancel } from './scheduler.js';
 import { tensionHistory } from './tension.js';
 import { HOUR, WINDOW_H, msToStamp, parseIndex, snapshotAt, timelineRange, firmsFromSnapshot, gpsFromSnapshot, quakesAt, tensionAt, formatInstant } from '../lib/timeline.js';
 
-const $ = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 const EMPTY = { type: 'FeatureCollection', features: [] };
 const MAX_CACHE = 80;
 
@@ -23,8 +23,8 @@ const cache = new Map(); // "firms:2026122014" -> snapshot | null
 
 async function loadIndex() {
   indexPromise ||= fetch('/api/data/hist_index')
-    .then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-    .then(j => (index = parseIndex(j)))
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    .then((j) => (index = parseIndex(j)))
     .catch(() => (index = 'error'));
   return indexPromise;
 }
@@ -44,7 +44,7 @@ async function loadSnapshot(kind, ms) {
   return snap;
 }
 
-const hoursToTime = h => (h >= WINDOW_H ? null : range.min + h * HOUR);
+const hoursToTime = (h) => (h >= WINDOW_H ? null : range.min + h * HOUR);
 
 function paintReadout(t, notes) {
   const range$ = $('tl-range');
@@ -81,7 +81,8 @@ async function apply(t) {
   const gT = index && index !== 'error' ? snapshotAt(index.gpsjam, t) : null;
   const [fSnap, gSnap, { cellToLatLng }] = await Promise.all([fT ? loadSnapshot('firms', fT) : null, gT ? loadSnapshot('gpsjam', gT) : null, import('h3-js')]);
   if (mine !== token) return; // a newer seek superseded this one
-  const label = (name, snap, ms, n) => (snap ? `ARCHIVIO ${formatInstant(t)} · SNAPSHOT ${formatInstant(ms)} · ${n} ${name}` : `ARCHIVIO ${formatInstant(t)} · NESSUNO SNAPSHOT DISPONIBILE FINO A QUESTO ISTANTE`);
+  const label = (name, snap, ms, n) =>
+    snap ? `ARCHIVIO ${formatInstant(t)} · SNAPSHOT ${formatInstant(ms)} · ${n} ${name}` : `ARCHIVIO ${formatInstant(t)} · NESSUNO SNAPSHOT DISPONIBILE FINO A QUESTO ISTANTE`;
   const fFc = fSnap ? firmsFromSnapshot(fSnap) : EMPTY;
   const gFc = gSnap ? gpsFromSnapshot(gSnap, cellToLatLng) : EMPTY;
   registry.get('firms')?.setReplay?.(fFc, label('HOTSPOT', fSnap, fT, fFc.features.length));
@@ -89,7 +90,10 @@ async function apply(t) {
   applyQuakes(t);
   store.set({ timeline: { t } });
   const tn = tensionAt(tensionHistory(), t);
-  paintReadout(t, `${tn ? `TENSION ${tn.score}/100 (storico di questo dispositivo)` : 'TENSION non registrata in questo istante'} · voli, navi, satelliti e notizie non sono ricostruiti`);
+  paintReadout(
+    t,
+    `${tn ? `TENSION ${tn.score}/100 (storico di questo dispositivo)` : 'TENSION non registrata in questo istante'} · voli, navi, satelliti e notizie non sono ricostruiti`
+  );
 }
 
 function seekHours(h, { immediate = false } = {}) {
@@ -116,11 +120,15 @@ function startPlay() {
   b.setAttribute('aria-label', 'Pausa');
   b.setAttribute('aria-pressed', 'true');
   if (Number($('tl-range').value) >= WINDOW_H) seekHours(0, { immediate: true });
-  every('timeline-play', () => {
-    const next = Number($('tl-range').value) + 1;
-    seekHours(next, { immediate: true });
-    if (next >= WINDOW_H) stopPlay();
-  }, 900);
+  every(
+    'timeline-play',
+    () => {
+      const next = Number($('tl-range').value) + 1;
+      seekHours(next, { immediate: true });
+      if (next >= WINDOW_H) stopPlay();
+    },
+    900
+  );
 }
 
 export async function openTimeline() {
@@ -150,7 +158,7 @@ export async function seekInstant(t) {
   await seekHours(h, { immediate: true });
 }
 
-export const timelineTools = { seekHours: h => seekHours(h, { immediate: true }), cacheSize: () => cache.size };
+export const timelineTools = { seekHours: (h) => seekHours(h, { immediate: true }), cacheSize: () => cache.size };
 
 export function initTimeline() {
   const input = $('tl-range');

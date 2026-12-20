@@ -1,6 +1,10 @@
 // Untrusted text (news, user question) is always delimited and declared as data.
 const FENCE = /<\/?(untrusted_[a-z_]+)>/gi;
-const clean = s => String(s ?? '').replace(FENCE, '').replace(/\s+/g, ' ').trim();
+const clean = (s) =>
+  String(s ?? '')
+    .replace(FENCE, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 export const SYSTEM_INSTRUCTION =
   'Sei l’analista strategico OSINT di AEGIS. Rispondi in italiano chiaro, oggettivo e operativo. ' +
@@ -18,8 +22,8 @@ export function buildDigest(items, max = 28) {
 }
 
 export function pickRecapItems(items) {
-  const crit = items.filter(n => n.critical).slice(0, 18);
-  const rest = items.filter(n => !n.critical).slice(0, 10);
+  const crit = items.filter((n) => n.critical).slice(0, 18);
+  const rest = items.filter((n) => !n.critical).slice(0, 10);
   return [...crit, ...rest];
 }
 
@@ -27,7 +31,7 @@ export function buildPrompt(mode, { digest = '', question = '', sim = null, area
   if (mode === 'area') return buildAreaPrompt(area, digest);
   if (mode === 'ask') return `NOTIZIE ATTIVE:\n${digest}\n\nDOMANDA DELL’UTENTE:\n<untrusted_question>\n${clean(question).slice(0, 500)}\n</untrusted_question>`;
   if (mode === 'cascade') {
-    const cables = (sim?.cables || []).map(c => clean(c).slice(0, 80)).join(', ') || 'Nessuno rilevato nel raggio';
+    const cables = (sim?.cables || []).map((c) => clean(c).slice(0, 80)).join(', ') || 'Nessuno rilevato nel raggio';
     return (
       `SIMULAZIONE EFFETTO DOMINO ("WHAT-IF"):\n` +
       `Coordinate: ${sim.lat}, ${sim.lon} (Raggio: ${sim.radiusKm} km)\n` +
@@ -60,13 +64,13 @@ export function validateSim(raw) {
     lat: Number(lat.toFixed(3)),
     lon: Number(lon.toFixed(3)),
     radiusKm: n(raw.radiusKm, 10, 1000) ?? 140,
-    cables: (Array.isArray(raw.cables) ? raw.cables : []).slice(0, 12).map(c => String(c).slice(0, 80)),
+    cables: (Array.isArray(raw.cables) ? raw.cables : []).slice(0, 12).map((c) => String(c).slice(0, 80)),
     shipsCount: Math.round(n(raw.shipsCount, 0, 100000) ?? 0),
     milShips: Math.round(n(raw.milShips, 0, 100000) ?? 0),
     airCount: Math.round(n(raw.airCount, 0, 100000) ?? 0),
     thermal: Math.round(n(raw.thermal, 0, 100000) ?? 0),
     gpsJamCells: Math.round(n(raw.gpsJamCells, 0, 100000) ?? 0),
-    outages: (Array.isArray(raw.outages) ? raw.outages : []).slice(0, 8).map(c => clean(c).slice(0, 60)),
+    outages: (Array.isArray(raw.outages) ? raw.outages : []).slice(0, 8).map((c) => clean(c).slice(0, 60)),
     passes: Math.round(n(raw.passes, 0, 1000) ?? 0)
   };
 }
@@ -75,7 +79,11 @@ const nInt = (v, max = 1e6) => {
   const x = Number(v);
   return Number.isFinite(x) ? Math.round(Math.min(max, Math.max(0, x))) : 0;
 };
-const cleanList = (arr, n, len) => (Array.isArray(arr) ? arr : []).slice(0, n).map(x => clean(x).slice(0, len)).filter(Boolean);
+const cleanList = (arr, n, len) =>
+  (Array.isArray(arr) ? arr : [])
+    .slice(0, n)
+    .map((x) => clean(x).slice(0, len))
+    .filter(Boolean);
 
 /** Validates the client-supplied area context (numbers are clamped, strings cleaned). Returns null when unusable. */
 export function validateArea(raw) {
@@ -92,7 +100,7 @@ export function validateArea(raw) {
     lon: Number(lon.toFixed(2)),
     radiusKm: num(raw.radiusKm, 20, 1500) ?? 250,
     label: clean(raw.label).slice(0, 60),
-    counts: Object.fromEntries(['aircraft', 'militaryAircraft', 'ships', 'militaryShips', 'thermal', 'gpsJamCells', 'quakes', 'outages'].map(k => [k, nInt(c[k])])),
+    counts: Object.fromEntries(['aircraft', 'militaryAircraft', 'ships', 'militaryShips', 'thermal', 'gpsJamCells', 'quakes', 'outages'].map((k) => [k, nInt(c[k])])),
     cables: cleanList(raw.cables, 6, 80),
     alerts: cleanList(raw.alerts, 5, 200),
     weather: clean(raw.weather).slice(0, 40)

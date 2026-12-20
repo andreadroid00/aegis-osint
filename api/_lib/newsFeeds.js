@@ -16,4 +16,5 @@ export const NEWS_FEEDS = [
   { cat: 'italia', name: 'SOLE 24 ORE', url: 'https://www.ilsole24ore.com/rss/mondo.xml' }
 ];
 
-export const CRITICAL_RX = /\b(war|attack|missile|airstrike|strike|invasion|nuclear|explosion|earthquake|tsunami|cyberattack|ransomware|zero-day|breach|blackout|sanctions|emergency|alert|hostage|military|guerra|attacco|missil[ei]|raid|invasione|nucleare|esplosione|terremoto|emergenza|allerta|ostaggi|militare|crisi|abbattuto|drone)\b/i;
+export const CRITICAL_RX =
+  /\b(war|attack|missile|airstrike|strike|invasion|nuclear|explosion|earthquake|tsunami|cyberattack|ransomware|zero-day|breach|blackout|sanctions|emergency|alert|hostage|military|guerra|attacco|missil[ei]|raid|invasione|nucleare|esplosione|terremoto|emergenza|allerta|ostaggi|militare|crisi|abbattuto|drone)\b/i;

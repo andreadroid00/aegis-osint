@@ -19,7 +19,7 @@ export class HttpError extends Error {
   }
 }
 
-const retryAfterOf = res => {
+const retryAfterOf = (res) => {
   const v = Number(res.headers?.get?.('retry-after'));
   return Number.isFinite(v) ? v : null;
 };

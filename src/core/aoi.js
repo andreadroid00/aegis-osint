@@ -15,7 +15,7 @@ const SEEN_TTL = 24 * 3600_000;
 let list = [];
 let draft = null; // { mode:'circle'|'polygon', pts:[[lon,lat]...] }
 const listeners = new Set();
-export const onAoiChange = fn => listeners.add(fn);
+export const onAoiChange = (fn) => listeners.add(fn);
 export const getAois = () => list;
 
 const save = () => {
@@ -25,7 +25,7 @@ const save = () => {
     /* quota */
   }
   paint();
-  listeners.forEach(fn => fn(list));
+  listeners.forEach((fn) => fn(list));
 };
 
 function load() {
@@ -36,7 +36,10 @@ function load() {
   }
 }
 
-const toFeature = a => (a.shape.type === 'circle' ? circleFeature(a.shape.lon, a.shape.lat, a.shape.radiusKm, { id: a.id, enabled: a.enabled }, 72) : { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[...a.shape.ring, a.shape.ring[0]]] }, properties: { id: a.id, enabled: a.enabled } });
+const toFeature = (a) =>
+  a.shape.type === 'circle'
+    ? circleFeature(a.shape.lon, a.shape.lat, a.shape.radiusKm, { id: a.id, enabled: a.enabled }, 72)
+    : { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[...a.shape.ring, a.shape.ring[0]]] }, properties: { id: a.id, enabled: a.enabled } };
 
 function paint() {
   const map = ctx.map;
@@ -51,7 +54,12 @@ function draftFeatures() {
   const pts = draft.pts;
   const f = [];
   if (draft.mode === 'circle' && pts.length === 2) f.push(circleFeature(pts[0][0], pts[0][1], Math.max(1, haversineKm(pts[0][1], pts[0][0], pts[1][1], pts[1][0])), {}, 72));
-  if (draft.mode === 'polygon') f.push(pts.length >= 3 ? { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[...pts, pts[0]]] }, properties: {} } : { type: 'Feature', geometry: { type: 'LineString', coordinates: pts }, properties: {} });
+  if (draft.mode === 'polygon')
+    f.push(
+      pts.length >= 3
+        ? { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[...pts, pts[0]]] }, properties: {} }
+        : { type: 'Feature', geometry: { type: 'LineString', coordinates: pts }, properties: {} }
+    );
   for (const p of pts) f.push({ type: 'Feature', geometry: { type: 'Point', coordinates: p }, properties: {} });
   return f;
 }
@@ -64,7 +72,7 @@ export function addAoi(shape, name) {
   return a;
 }
 export function updateAoi(id, patch) {
-  const a = list.find(x => x.id === id);
+  const a = list.find((x) => x.id === id);
   if (!a) return;
   Object.assign(a, patch);
   if (patch.conditions) a.conditions = { ...a.conditions, ...patch.conditions };
@@ -72,7 +80,7 @@ export function updateAoi(id, patch) {
   check();
 }
 export function removeAoi(id) {
-  list = list.filter(a => a.id !== id);
+  list = list.filter((a) => a.id !== id);
   save();
 }
 
@@ -95,7 +103,8 @@ function finishDraw() {
   if (!draft) return;
   const { mode, pts, done } = draft;
   let shape = null;
-  if (mode === 'circle' && pts.length === 2) shape = { type: 'circle', lon: pts[0][0], lat: pts[0][1], radiusKm: Math.max(1, Math.round(haversineKm(pts[0][1], pts[0][0], pts[1][1], pts[1][0]))) };
+  if (mode === 'circle' && pts.length === 2)
+    shape = { type: 'circle', lon: pts[0][0], lat: pts[0][1], radiusKm: Math.max(1, Math.round(haversineKm(pts[0][1], pts[0][0], pts[1][1], pts[1][0]))) };
   if (mode === 'polygon' && pts.length >= 3) shape = { type: 'polygon', ring: pts };
   cancelDraw();
   if (!shape) return ctx.toast?.('AOI non valida: forma incompleta');
@@ -113,7 +122,8 @@ const readSeen = () => {
   }
 };
 export const notificationSupport = () => ('Notification' in window ? Notification.permission : 'unsupported');
-export const askNotificationPermission = () => ('Notification' in window && Notification.permission === 'default' ? Notification.requestPermission() : Promise.resolve(notificationSupport()));
+export const askNotificationPermission = () =>
+  'Notification' in window && Notification.permission === 'default' ? Notification.requestPermission() : Promise.resolve(notificationSupport());
 
 let primed = false;
 export function check() {
@@ -156,20 +166,20 @@ export function check() {
 
 export function initAoi() {
   load();
-  registerTool('aoi', e => {
+  registerTool('aoi', (e) => {
     if (!draft) return;
     draft.pts.push([e.lngLat.lng, e.lngLat.lat]);
     paint();
     if (draft.mode === 'circle' && draft.pts.length === 2) finishDraw();
   });
-  ctx.map.on('dblclick', e => {
+  ctx.map.on('dblclick', (e) => {
     if (draft?.mode === 'polygon') {
       e.preventDefault();
       draft.pts.pop(); // the dblclick's second click added a duplicate vertex
       finishDraw();
     }
   });
-  document.addEventListener('keydown', e => {
+  document.addEventListener('keydown', (e) => {
     if (!draft) return;
     if (e.key === 'Escape') cancelDraw();
     if (e.key === 'Enter' && draft.mode === 'polygon') finishDraw();
@@ -180,10 +190,37 @@ export function initAoi() {
     upsertGeoJson(ctx.map, 'aoi', EMPTY_FC);
     upsertGeoJson(ctx.map, 'aoi-draft', EMPTY_FC);
     addLayer(ctx.map, { id: 'aoi-fill', type: 'fill', source: 'aoi', paint: { 'fill-color': '#00e5ff', 'fill-opacity': ['case', ['get', 'enabled'], 0.07, 0.02] } }, 'tools');
-    addLayer(ctx.map, { id: 'aoi-line', type: 'line', source: 'aoi', paint: { 'line-color': '#00e5ff', 'line-width': 1.6, 'line-dasharray': [4, 3], 'line-opacity': ['case', ['get', 'enabled'], 0.9, 0.35] } }, 'tools');
-    addLayer(ctx.map, { id: 'aoi-draft-fill', type: 'fill', source: 'aoi-draft', filter: ['==', '$type', 'Polygon'], paint: { 'fill-color': '#ffb020', 'fill-opacity': 0.12 } }, 'tools');
-    addLayer(ctx.map, { id: 'aoi-draft-line', type: 'line', source: 'aoi-draft', filter: ['!=', '$type', 'Point'], paint: { 'line-color': '#ffb020', 'line-width': 2, 'line-dasharray': [2, 2] } }, 'tools');
-    addLayer(ctx.map, { id: 'aoi-draft-pts', type: 'circle', source: 'aoi-draft', filter: ['==', '$type', 'Point'], paint: { 'circle-radius': 4, 'circle-color': '#ffb020', 'circle-stroke-width': 1.5, 'circle-stroke-color': '#fff' } }, 'tools');
+    addLayer(
+      ctx.map,
+      {
+        id: 'aoi-line',
+        type: 'line',
+        source: 'aoi',
+        paint: { 'line-color': '#00e5ff', 'line-width': 1.6, 'line-dasharray': [4, 3], 'line-opacity': ['case', ['get', 'enabled'], 0.9, 0.35] }
+      },
+      'tools'
+    );
+    addLayer(
+      ctx.map,
+      { id: 'aoi-draft-fill', type: 'fill', source: 'aoi-draft', filter: ['==', '$type', 'Polygon'], paint: { 'fill-color': '#ffb020', 'fill-opacity': 0.12 } },
+      'tools'
+    );
+    addLayer(
+      ctx.map,
+      { id: 'aoi-draft-line', type: 'line', source: 'aoi-draft', filter: ['!=', '$type', 'Point'], paint: { 'line-color': '#ffb020', 'line-width': 2, 'line-dasharray': [2, 2] } },
+      'tools'
+    );
+    addLayer(
+      ctx.map,
+      {
+        id: 'aoi-draft-pts',
+        type: 'circle',
+        source: 'aoi-draft',
+        filter: ['==', '$type', 'Point'],
+        paint: { 'circle-radius': 4, 'circle-color': '#ffb020', 'circle-stroke-width': 1.5, 'circle-stroke-color': '#fff' }
+      },
+      'tools'
+    );
     paint();
   };
   mount();

@@ -1,7 +1,7 @@
 import { twoline2satrec, propagate, gstime, eciToGeodetic, eciToEcf, ecfToLookAngles, degreesLong, degreesLat } from './satellite-core.js';
 import { haversineKm, splitLineAtAntimeridian } from './geo.js';
 
-export const makeSatrec = sat => twoline2satrec(sat.line1, sat.line2);
+export const makeSatrec = (sat) => twoline2satrec(sat.line1, sat.line2);
 
 /** Sub-satellite point at `date`, or null when SGP4 fails / the orbit has decayed. */
 export function positionAt(satrec, date) {
@@ -39,7 +39,7 @@ function elevationDeg(pos, observer, date) {
 export function predictPasses(satrec, swathKm, observer, from = new Date(), hours = 24) {
   const half = swathKm / 2;
   const endMs = from.getTime() + hours * 3600_000;
-  const dist = ms => {
+  const dist = (ms) => {
     const p = positionAt(satrec, new Date(ms));
     return p ? haversineKm(observer.lat, observer.lon, p.lat, p.lon) : Infinity;
   };

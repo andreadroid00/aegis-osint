@@ -1,8 +1,8 @@
 // NOAA SWPC -> compact space-weather summary. Pure parsing, tested.
-export const kpScale = kp => (kp >= 9 ? 5 : kp >= 8 ? 4 : kp >= 7 ? 3 : kp >= 6 ? 2 : kp >= 5 ? 1 : 0); // NOAA G-scale
+export const kpScale = (kp) => (kp >= 9 ? 5 : kp >= 8 ? 4 : kp >= 7 ? 3 : kp >= 6 ? 2 : kp >= 5 ? 1 : 0); // NOAA G-scale
 
 export function parseKp(rows) {
-  const list = (rows || []).filter(r => r && Number.isFinite(Number(r.Kp))).map(r => ({ t: Date.parse(`${r.time_tag}Z`), kp: Number(r.Kp) }));
+  const list = (rows || []).filter((r) => r && Number.isFinite(Number(r.Kp))).map((r) => ({ t: Date.parse(`${r.time_tag}Z`), kp: Number(r.Kp) }));
   list.sort((a, b) => a.t - b.t);
   const last = list[list.length - 1];
   return { current: last?.kp ?? null, at: last?.t ?? null, series: list.slice(-24) };

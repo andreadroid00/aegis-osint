@@ -1,5 +1,5 @@
 // Datasets produced by the GitHub Actions pipeline (orphan `data` branch), served by /api/data/<name>.
-const fmt = iso => {
+const fmt = (iso) => {
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return null;
   const d = new Date(t);

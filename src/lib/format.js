@@ -9,5 +9,5 @@ export function formatRelativeTime(ts, now = Date.now()) {
 }
 
 export const utcClock = (d = new Date()) => d.toISOString().slice(11, 19) + ' Z';
-export const hhmm = d => new Date(d).toISOString().slice(11, 16) + 'Z';
+export const hhmm = (d) => new Date(d).toISOString().slice(11, 16) + 'Z';
 export const fmtCoord = (lat, lon) => `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? 'E' : 'W'}`;

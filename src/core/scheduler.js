@@ -95,7 +95,7 @@ export const isMapMoving = () => moving;
 /** Debounce helper for recomputations driven by data changes (default 250 ms). */
 export function debounce(fn, ms = 250, { deferWhileMoving = false } = {}) {
   let timer = null;
-  const fire = args => {
+  const fire = (args) => {
     if (deferWhileMoving && moving) {
       timer = setTimeout(() => fire(args), ms); // try again after the gesture
       return;
@@ -109,7 +109,7 @@ export function debounce(fn, ms = 250, { deferWhileMoving = false } = {}) {
 }
 
 /** Test/diagnostic view: armed timers right now. */
-export const armedTasks = () => [...tasks.values()].filter(t => !t.paused && t.timer).map(t => t.id);
+export const armedTasks = () => [...tasks.values()].filter((t) => !t.paused && t.timer).map((t) => t.id);
 
 document.addEventListener('visibilitychange', () => {
   if (hidden()) {

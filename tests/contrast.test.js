@@ -14,11 +14,11 @@ function block(selectorRx) {
 const base = block(/:root,\s*:root\[data-theme='dark'\]\s*\{([\s\S]*?)\n\}/);
 const light = { ...base, ...block(/:root\[data-theme='light'\]\s*\{([\s\S]*?)\n\}/) };
 
-const lin = c => {
+const lin = (c) => {
   c /= 255;
   return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 };
-const lum = hex => {
+const lum = (hex) => {
   const n = parseInt(hex.slice(1), 16);
   return 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
 };
@@ -30,7 +30,10 @@ const ratio = (a, b) => {
 const TEXT = ['--text', '--text-strong', '--text-dim', '--accent', '--crit', '--warn', '--ok', '--info', '--violet'];
 
 describe('design tokens: text contrast (WCAG AA 4.5:1)', () => {
-  for (const [name, vars] of [['dark', base], ['light', light]]) {
+  for (const [name, vars] of [
+    ['dark', base],
+    ['light', light]
+  ]) {
     for (const t of TEXT) {
       it(`${name}: ${t} on the glass surface`, () => {
         expect(vars[t], `${t} missing`).toMatch(/^#[0-9a-f]{6}$/i);

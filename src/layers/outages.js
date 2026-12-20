@@ -18,7 +18,7 @@ export function cablesNear(lat, lon, fc = cableTools.data()) {
   return out.sort((a, b) => a.d - b.d).slice(0, 3);
 }
 
-const lines = g => (g.type === 'MultiLineString' ? g.coordinates : g.type === 'LineString' ? [g.coordinates] : []);
+const lines = (g) => (g.type === 'MultiLineString' ? g.coordinates : g.type === 'LineString' ? [g.coordinates] : []);
 
 function nearForAll(feats) {
   const fc = cableTools.data();
@@ -28,14 +28,17 @@ function nearForAll(feats) {
   for (const f of feats) {
     const [lon, lat] = f.geometry.coordinates;
     const near = cablesNear(lat, lon, fc);
-    byOutage.set(f.properties.code, near.map(n => n.name));
+    byOutage.set(
+      f.properties.code,
+      near.map((n) => n.name)
+    );
     for (const n of near) for (const l of lines(n.geometry)) paths.push({ path: l });
   }
   memo = { feats, cables: fc, value: { byOutage, paths } };
   return memo.value;
 }
 
-export const outageNames = code => memo.value?.byOutage.get(code) || [];
+export const outageNames = (code) => memo.value?.byOutage.get(code) || [];
 
 export default defineGeoJsonLayer({
   id: 'outages',
@@ -45,7 +48,10 @@ export default defineGeoJsonLayer({
   group: 'infra',
   refreshEvery: 10 * 60_000,
   sourceId: 'outages',
-  legend: [['#ff4a5e', 'GRAVE'], ['#ffb020', 'PARZIALE']],
+  legend: [
+    ['#ff4a5e', 'GRAVE'],
+    ['#ffb020', 'PARZIALE']
+  ],
   layers: [],
   deck: {
     build: (feats, frame) => lazyViz('outagesViz')({ features: feats, cables: nearForAll(feats).paths }, frame),
@@ -56,12 +62,16 @@ export default defineGeoJsonLayer({
     const list = json.data.outages || [];
     const data = {
       type: 'FeatureCollection',
-      features: list.map(o => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [o.lon, o.lat] }, properties: { code: o.code, name: o.name, severity: o.severity, sources: o.sources.join(', '), since: o.since, score: o.score } }))
+      features: list.map((o) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [o.lon, o.lat] },
+        properties: { code: o.code, name: o.name, severity: o.severity, sources: o.sources.join(', '), since: o.since, score: o.score }
+      }))
     };
-    const major = list.filter(o => o.severity >= 0.7).length;
+    const major = list.filter((o) => o.severity >= 0.7).length;
     return { data, stats: { total: list.length, major }, text: list.length ? `${list.length} PAESI CON CALI (${major} GRAVI)` : 'NESSUN OUTAGE IN CORSO' };
   },
-  popup: p => ({
+  popup: (p) => ({
     title: `OUTAGE // ${String(p.name).toUpperCase()}`,
     rows: [
       ['SEVERITÀ (LOG)', `${Math.round(p.severity * 100)}%`, p.severity >= 0.7 ? '#ff4a5e' : '#ffb020'],
@@ -69,7 +79,9 @@ export default defineGeoJsonLayer({
       ['DA', p.since ? formatRelativeTime(Number(p.since)) : 'N/D'],
       ['CAVI VICINI', outageNames(p.code).join(', ') || `nessuno entro ${NEAR_KM} km`]
     ],
-    links: safeUrl(`https://ioda.inetintel.cc.gatech.edu/country/${p.code}`) ? [{ href: `https://ioda.inetintel.cc.gatech.edu/country/${encodeURIComponent(p.code)}`, label: 'IODA' }] : [],
+    links: safeUrl(`https://ioda.inetintel.cc.gatech.edu/country/${p.code}`)
+      ? [{ href: `https://ioda.inetintel.cc.gatech.edu/country/${encodeURIComponent(p.code)}`, label: 'IODA' }]
+      : [],
     extra: [['POSIZIONE', 'centro del paese (dato a livello nazionale)']]
   })
 });

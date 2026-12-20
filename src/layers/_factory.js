@@ -22,7 +22,7 @@ export function defineGeoJsonLayer(o) {
   let replaying = false;
   let loaded = false;
   let inited = false;
-  const ids = o.layers.map(l => l.spec.id);
+  const ids = o.layers.map((l) => l.spec.id);
   const deck = o.deck;
   const shownFeatures = () => {
     const feats = lastData.features || [];
@@ -50,9 +50,19 @@ export function defineGeoJsonLayer(o) {
       this.onStyleReload();
       if (inited) return;
       inited = true;
-      if (deck) registerDeck(o.id, { animated: !!deck.animated, visible: false, build: f => (deck.source === 'collection' ? deck.build(lastData, f) : deck.build(shownFeatures(), f)) });
+      if (deck)
+        registerDeck(o.id, { animated: !!deck.animated, visible: false, build: (f) => (deck.source === 'collection' ? deck.build(lastData, f) : deck.build(shownFeatures(), f)) });
       if (o.popup) {
-        const handler = { area: !!deck?.area, click: (f, e) => openDossier({ id: o.id, coords: f.geometry.type === 'Point' ? f.geometry.coordinates.slice() : [e.lngLat.lng, e.lngLat.lat], build: () => o.popup(f.properties, f), onAction: () => {} }) };
+        const handler = {
+          area: !!deck?.area,
+          click: (f, e) =>
+            openDossier({
+              id: o.id,
+              coords: f.geometry.type === 'Point' ? f.geometry.coordinates.slice() : [e.lngLat.lng, e.lngLat.lat],
+              build: () => o.popup(f.properties, f),
+              onAction: () => {}
+            })
+        };
         // pickLayer may list several ids (e.g. a different layer class in performance mode)
         for (const id of [].concat(o.popupLayer || deck?.pickLayer || ids[0])) registerInteractive(id, handler);
       }

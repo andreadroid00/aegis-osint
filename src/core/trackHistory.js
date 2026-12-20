@@ -44,7 +44,7 @@ export function prune(seenIds, now = Date.now(), keepId = null) {
 
 export const stats = () => ({ aircraft: history.size, points: totalPoints, metrics: metrics.size });
 
-export const get = id => history.get(id) || [];
+export const get = (id) => history.get(id) || [];
 
 // Altitude / speed samples per aircraft (last ~60 reports) for the dossier mini-charts.
 const metrics = new Map();
@@ -58,17 +58,19 @@ export function recordMetric(id, alt, spd) {
   if (m.spd.length > 60) m.spd.shift();
   if (metrics.size > 1500) metrics.delete(metrics.keys().next().value);
 }
-export const getMetrics = id => metrics.get(id) || { alt: [], spd: [] };
+export const getMetrics = (id) => metrics.get(id) || { alt: [], spd: [] };
 
 export function prepend(id, coords) {
   const existing = history.get(id) || [];
-  const next = [...coords.map(c => [c[0], c[1], 0]), ...existing].slice(-LIMITS.perAircraft);
+  const next = [...coords.map((c) => [c[0], c[1], 0]), ...existing].slice(-LIMITS.perAircraft);
   totalPoints += next.length - existing.length;
   history.set(id, next);
 }
 
 export async function fetchTrace(hex, id) {
-  const clean = String(hex || '').trim().toLowerCase();
+  const clean = String(hex || '')
+    .trim()
+    .toLowerCase();
   if (!clean || fetched.has(clean)) return false;
   fetched.add(clean);
   try {

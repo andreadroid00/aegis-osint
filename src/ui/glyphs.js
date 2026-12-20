@@ -1,5 +1,6 @@
 // One coherent SVG glyph set (24px grid, 1.6 stroke, round caps) for the layer cards and the dock.
-const g = d => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const g = (d) =>
+  `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
 export const GLYPHS = {
   aircraft: g('<path d="M21 15.5v-1.7l-7.5-4.6V4.3a1.5 1.5 0 0 0-3 0v4.9L3 13.8v1.7l7.5-2.2v4.2L8.8 19v1.5l3.2-.9 3.2.9V19l-1.7-1.5v-4.2l7.5 2.2Z"/>'),
@@ -22,4 +23,4 @@ export const GLYPHS = {
   whatif: g('<path d="M9.5 3.5h5M10.5 3.5v6.2L5.2 18.2A1.8 1.8 0 0 0 6.8 21h10.4a1.8 1.8 0 0 0 1.6-2.8l-5.3-8.5V3.5"/><path d="M8.2 15h7.6" opacity=".6"/>')
 };
 
-export const glyph = id => GLYPHS[id] || '';
+export const glyph = (id) => GLYPHS[id] || '';

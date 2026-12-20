@@ -7,12 +7,20 @@ const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const num = (v, lo, hi, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? clamp(Number(v), lo, hi) : d);
 const r = (n, k) => Number(n.toFixed(k));
 
-const b64 = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const unb64 = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
+const b64 = (s) =>
+  btoa(unescape(encodeURIComponent(s)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+const unb64 = (s) => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
 
 /** @param v { center:[lon,lat], zoom, bearing, pitch, layers:string[], globe:boolean, target?:{id, coords}, t?:number|null } */
 export function encodeView(v) {
-  const o = { c: [r(v.center[0], 4), r(v.center[1], 4), r(v.zoom, 2), r(v.bearing || 0, 1), r(v.pitch || 0, 1)], l: (v.layers || []).filter(x => ID.test(x)), g: v.globe ? 1 : 0 };
+  const o = {
+    c: [r(v.center[0], 4), r(v.center[1], 4), r(v.zoom, 2), r(v.bearing || 0, 1), r(v.pitch || 0, 1)],
+    l: (v.layers || []).filter((x) => ID.test(x)),
+    g: v.globe ? 1 : 0
+  };
   if (v.target && TARGET_ID.test(String(v.target.id)) && Array.isArray(v.target.coords)) o.s = { i: String(v.target.id), c: [r(v.target.coords[0], 4), r(v.target.coords[1], 4)] };
   if (Number.isFinite(v.t)) o.t = Math.round(v.t);
   return b64(JSON.stringify(o));
@@ -37,7 +45,7 @@ export function decodeView(str, { now = Date.now() } = {}) {
     bearing: num(o.c[3], -360, 360, 0),
     pitch: num(o.c[4], 0, 85, 0),
     globe: o.g === 0 || o.g === false ? false : true,
-    layers: Array.isArray(o.l) ? [...new Set(o.l.filter(x => typeof x === 'string' && ID.test(x)))].slice(0, 40) : null,
+    layers: Array.isArray(o.l) ? [...new Set(o.l.filter((x) => typeof x === 'string' && ID.test(x)))].slice(0, 40) : null,
     target: null,
     t: null
   };
@@ -50,7 +58,7 @@ export function decodeView(str, { now = Date.now() } = {}) {
   return out;
 }
 
-export const viewFromLocation = loc => decodeView(new URLSearchParams(loc.search).get('v'));
+export const viewFromLocation = (loc) => decodeView(new URLSearchParams(loc.search).get('v'));
 
 export function viewUrl(loc, view) {
   const u = new URL(loc.href);

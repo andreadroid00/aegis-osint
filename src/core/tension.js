@@ -27,14 +27,21 @@ const save = () => {
 export const tensionHistory = () => history;
 
 function cardHtml(t) {
-  const spark = sparkline(history.map(h => h.score), { color: 'var(--warn)', height: 40 });
+  const spark = sparkline(
+    history.map((h) => h.score),
+    { color: 'var(--warn)', height: 40 }
+  );
   const span = history.length > 1 ? Math.round((history[history.length - 1].t - history[0].t) / 3600_000) : 0;
   return html`
     <div class="tension-card-hdr"><b>TENSION ${t.score}/100</b><span>INDICE EURISTICO</span></div>
-    ${t.parts.map(p => html`<div class="tension-row"><span>${p.label}</span><i style="--w:${Math.round((p.points / p.cap) * 100)}%"></i><b>${p.raw === null ? 'N/D' : `+${p.points.toFixed(1)}`}<small>/${p.cap}</small></b></div>
-      <div class="tension-src">${p.raw === null ? 'dato non ancora disponibile' : `${p.raw} ${p.unit}`}</div>`)}
+    ${t.parts.map(
+      (
+        p
+      ) => html`<div class="tension-row"><span>${p.label}</span><i style="--w:${Math.round((p.points / p.cap) * 100)}%"></i><b>${p.raw === null ? 'N/D' : `+${p.points.toFixed(1)}`}<small>/${p.cap}</small></b></div>
+      <div class="tension-src">${p.raw === null ? 'dato non ancora disponibile' : `${p.raw} ${p.unit}`}</div>`
+    )}
     <div class="tension-hist"><span>ULTIME ${span || 0}H (max 72H, accumulate su questo dispositivo)</span>${spark ? raw(spark) : html`<em>storico in accumulo…</em>`}</div>
-    <p class="tension-note">Indice euristico, non una previsione: somma di contributi con soglie fisse, calcolata solo su dati globali. I voli sono esclusi perché il feed ADS-B copre solo l'area visibile.${t.complete ? '' : ` Fonti mancanti: ${t.parts.filter(p => p.raw === null).length}.`}</p>`;
+    <p class="tension-note">Indice euristico, non una previsione: somma di contributi con soglie fisse, calcolata solo su dati globali. I voli sono esclusi perché il feed ADS-B copre solo l'area visibile.${t.complete ? '' : ` Fonti mancanti: ${t.parts.filter((p) => p.raw === null).length}.`}</p>`;
 }
 
 export function initTension() {
@@ -56,17 +63,21 @@ export function initTension() {
   pill.addEventListener('click', () => (card.hidden ? show() : hide()));
 
   // Recompute only when statistics changed, debounced (several layers often report in the same second).
-  const recompute = debounce(() => {
-    const s = store.get();
-    current = computeTension(s.stats);
-    if (!current.known) return;
-    if (!card.hidden) card.innerHTML = String(cardHtml(current));
-    if (current.score === last) return;
-    last = current.score;
-    history = pushHistory(history, { t: Date.now(), score: current.score });
-    save();
-    tweenNumber(el, current.score, { format: n => `${Math.round(n)}/100` });
-    pill.classList.toggle('high', current.score >= 70);
-  }, 250, { deferWhileMoving: true });
+  const recompute = debounce(
+    () => {
+      const s = store.get();
+      current = computeTension(s.stats);
+      if (!current.known) return;
+      if (!card.hidden) card.innerHTML = String(cardHtml(current));
+      if (current.score === last) return;
+      last = current.score;
+      history = pushHistory(history, { t: Date.now(), score: current.score });
+      save();
+      tweenNumber(el, current.score, { format: (n) => `${Math.round(n)}/100` });
+      pill.classList.toggle('high', current.score >= 70);
+    },
+    250,
+    { deferWhileMoving: true }
+  );
   store.subscribe((_s, patch) => patch.stats && recompute());
 }

@@ -6,9 +6,9 @@ import { formatRelativeTime } from '../lib/format.js';
 
 const ui = { channel: 'critical', query: '', expanded: new Set() };
 const BREAKING_MS = 2 * 3600_000;
-const $ = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 
-const isBreaking = n => Date.now() - n.ts <= BREAKING_MS;
+const isBreaking = (n) => Date.now() - n.ts <= BREAKING_MS;
 
 // Cards are keyed by id + a signature of what they show: an update touches only cards that changed,
 // existing nodes are moved (not rebuilt), so thumbnails are not re-requested.
@@ -44,10 +44,10 @@ function render() {
   const list = $('news-list');
   const q = ui.query.trim().toLowerCase();
   let items = store.get().news.items;
-  if (ui.channel === 'critical') items = items.filter(n => n.critical);
+  if (ui.channel === 'critical') items = items.filter((n) => n.critical);
   else if (ui.channel === 'breaking') items = items.filter(isBreaking);
-  else items = items.filter(n => n.category === ui.channel);
-  if (q) items = items.filter(n => `${n.title} ${n.desc} ${n.src}`.toLowerCase().includes(q));
+  else items = items.filter((n) => n.category === ui.channel);
+  if (q) items = items.filter((n) => `${n.title} ${n.desc} ${n.src}`.toLowerCase().includes(q));
 
   if (!items.length) {
     cards.clear();
@@ -56,7 +56,7 @@ function render() {
   }
   const tpl = document.createElement('template');
   const seen = new Set();
-  const nodes = items.slice(0, 45).map(a => {
+  const nodes = items.slice(0, 45).map((a) => {
     const exp = ui.expanded.has(a.id);
     const brk = isBreaking(a);
     const rel = formatRelativeTime(a.ts);
@@ -81,7 +81,7 @@ async function load() {
   const json = await res.json();
   if (!json.ok) throw new Error(json.message || json.error);
   store.set({ news: { items: json.data.items, fetchedAt: json.data.fetchedAt, feeds: json.data.feeds } });
-  const crit = json.data.items.filter(n => n.critical).length;
+  const crit = json.data.items.filter((n) => n.critical).length;
   const brk = json.data.items.filter(isBreaking).length;
   $('crit-badge').textContent = crit;
   $('brk-badge').textContent = brk;
@@ -90,7 +90,7 @@ async function load() {
 }
 
 export function initNewsPanel() {
-  $('news-list').addEventListener('click', e => {
+  $('news-list').addEventListener('click', (e) => {
     const fly = e.target.closest('[data-fly]');
     if (fly) {
       e.stopPropagation();
@@ -105,26 +105,30 @@ export function initNewsPanel() {
       render();
     }
   });
-  document.querySelector('.news-tabs-grid').addEventListener('click', e => {
+  document.querySelector('.news-tabs-grid').addEventListener('click', (e) => {
     const b = e.target.closest('[data-channel]');
     if (!b) return;
     ui.channel = b.dataset.channel;
-    document.querySelectorAll('.news-tabs-grid .btn-tac').forEach(x => x.classList.toggle('active', x === b));
+    document.querySelectorAll('.news-tabs-grid .btn-tac').forEach((x) => x.classList.toggle('active', x === b));
     render();
   });
-  $('news-search-input').addEventListener('input', e => {
+  $('news-search-input').addEventListener('input', (e) => {
     ui.query = e.target.value;
     render();
   });
   $('btn-news-sync').addEventListener('click', () => trigger('news').then(() => ctx.log('WIRE SYNCED')));
-  schedule('news', async () => {
-    try {
-      await load();
-    } catch (e) {
-      ctx.log(`WIRE ERROR: ${e.message}`, 'err');
-      $('news-list').dataset.err = '1';
-      throw e;
-    }
-  }, { interval: 120_000 });
+  schedule(
+    'news',
+    async () => {
+      try {
+        await load();
+      } catch (e) {
+        ctx.log(`WIRE ERROR: ${e.message}`, 'err');
+        $('news-list').dataset.err = '1';
+        throw e;
+      }
+    },
+    { interval: 120_000 }
+  );
   every('news-relative-time', render, 60_000); // refresh relative times (only changed cards are touched)
 }

@@ -6,14 +6,20 @@ import { builtinModules } from 'node:module';
 import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const BUILTINS = new Set(builtinModules.filter(m => !m.startsWith('_')));
+const BUILTINS = new Set(builtinModules.filter((m) => !m.startsWith('_')));
 const IMPORT_RX = /(?:import\s[^'"]*?from\s*|import\s*\(\s*|export\s[^'"]*?from\s*|require\s*\(\s*|^\s*import\s*)['"]([^'"]+)['"]/gm;
 // in a package's shipped code: require('fs') / from "path" / import("node:crypto") …
 const PKG_NODE_RX = /(?:require\s*\(\s*|from\s*|import\s*\(\s*)['"](node:[\w/]+|fs|path|os|child_process|net|tls|worker_threads|crypto|zlib|stream|http|https)['"]/;
 
-export const importsOf = src => [...src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').matchAll(IMPORT_RX)].map(m => m[1]);
+export const importsOf = (src) =>
+  [
+    ...src
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '')
+      .matchAll(IMPORT_RX)
+  ].map((m) => m[1]);
 
-const isBuiltin = spec => spec.startsWith('node:') || BUILTINS.has(spec.split('/')[0]);
+const isBuiltin = (spec) => spec.startsWith('node:') || BUILTINS.has(spec.split('/')[0]);
 
 function resolveRelative(from, spec) {
   const base = resolve(dirname(from), spec);
@@ -35,7 +41,7 @@ export function packageProblem(root, name) {
   if (pkg.gypfile || existsSync(join(dir, 'binding.gyp'))) return `package "${name}" has a native addon (binding.gyp)`;
   const entries = new Set();
   const exp = pkg.exports?.['.'] ?? pkg.exports;
-  const pick = e => (typeof e === 'string' ? e : e && (e.worker || e.browser || e.import || e.default || e.require));
+  const pick = (e) => (typeof e === 'string' ? e : e && (e.worker || e.browser || e.import || e.default || e.require));
   for (const e of [pick(exp), pick(pick(exp)), pkg.module, pkg.main, 'index.js']) if (typeof e === 'string') entries.add(e);
   for (const e of entries) {
     const f = join(dir, e);
@@ -49,7 +55,7 @@ export function packageProblem(root, name) {
 export function checkEdge(root) {
   const apiDir = join(root, 'api');
   const files = [];
-  const walk = d => {
+  const walk = (d) => {
     for (const n of readdirSync(d)) {
       const p = join(d, n);
       if (statSync(p).isDirectory()) {
@@ -58,7 +64,7 @@ export function checkEdge(root) {
     }
   };
   walk(apiDir);
-  const edge = files.filter(f => /runtime\s*:\s*['"]edge['"]/.test(readFileSync(f, 'utf8')));
+  const edge = files.filter((f) => /runtime\s*:\s*['"]edge['"]/.test(readFileSync(f, 'utf8')));
   const problems = [];
   for (const entry of edge) {
     const seen = new Set();
@@ -81,7 +87,7 @@ export function checkEdge(root) {
       }
     }
   }
-  return { edge: edge.map(f => relative(root, f)), problems };
+  return { edge: edge.map((f) => relative(root, f)), problems };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {

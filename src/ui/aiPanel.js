@@ -5,7 +5,7 @@ import { formatRelativeTime } from '../lib/format.js';
 import { buildBriefingMarkdown, exportFilename } from '../lib/exportDoc.js';
 import { fmtCoord } from '../lib/format.js';
 
-const $ = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 let busy = false;
 let lastMarkdown = '';
 let lastMeta = {}; // provenance of the text on screen: { mode, model, generatedAt }
@@ -88,7 +88,11 @@ async function ask() {
   const input = $('ai-question');
   const question = input.value.trim();
   if (question.length < 3) return;
-  const d = await call('/api/intel-ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'ask', question }) }, { label: 'ANALISI DOMANDA IN CORSO...' });
+  const d = await call(
+    '/api/intel-ai',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'ask', question }) },
+    { label: 'ANALISI DOMANDA IN CORSO...' }
+  );
   if (d) {
     input.value = '';
     ctx.log('AI INTEL Q&A COMPLETATA');
@@ -96,11 +100,19 @@ async function ask() {
 }
 
 export async function runCascade(simContext) {
-  return call('/api/intel-ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'cascade', simContext }) }, { label: 'Elaborazione scenario strategico AI in corso...', badge: 'WHAT-IF' });
+  return call(
+    '/api/intel-ai',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'cascade', simContext }) },
+    { label: 'Elaborazione scenario strategico AI in corso...', badge: 'WHAT-IF' }
+  );
 }
 
 export async function runAreaBrief(areaContext) {
-  return call('/api/intel-ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'area', areaContext }) }, { label: 'BRIEFING DI AREA IN CORSO...', color: 'var(--accent)', badge: 'AREA' });
+  return call(
+    '/api/intel-ai',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'area', areaContext }) },
+    { label: 'BRIEFING DI AREA IN CORSO...', color: 'var(--accent)', badge: 'AREA' }
+  );
 }
 
 function maybeAutoRecap() {
@@ -130,10 +142,15 @@ export function initAiPanel() {
   $('btn-ai-recap').addEventListener('click', () => generateRecap(true));
   $('btn-ai-infowar').addEventListener('click', infoWar);
   $('btn-ai-ask').addEventListener('click', ask);
-  $('ai-question').addEventListener('keydown', e => e.key === 'Enter' && ask());
+  $('ai-question').addEventListener('keydown', (e) => e.key === 'Enter' && ask());
   $('btn-ai-md').addEventListener('click', exportAiMarkdown);
-  $('btn-ai-copy').addEventListener('click', () => navigator.clipboard?.writeText($('ai-output').innerText).then(() => ctx.log('AI BRIEFING COPIATO NEGLI APPUNTI')).catch(() => {}));
-  $('ai-auto-interval').addEventListener('change', e => {
+  $('btn-ai-copy').addEventListener('click', () =>
+    navigator.clipboard
+      ?.writeText($('ai-output').innerText)
+      .then(() => ctx.log('AI BRIEFING COPIATO NEGLI APPUNTI'))
+      .catch(() => {})
+  );
+  $('ai-auto-interval').addEventListener('change', (e) => {
     try {
       localStorage.setItem('aegis_ai_interval', e.target.value);
     } catch {
@@ -142,9 +159,8 @@ export function initAiPanel() {
     maybeAutoRecap();
   });
   let prev = 0;
-  store.subscribe(s => {
+  store.subscribe((s) => {
     if (!prev && s.news.items.length) maybeAutoRecap();
     prev = s.news.items.length;
   });
 }
-

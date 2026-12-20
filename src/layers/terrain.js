@@ -4,7 +4,13 @@ import { isVisible } from '../core/layerRegistry.js';
 function mount() {
   const map = ctx.map;
   if (!map.getSource('dem-terrain')) {
-    map.addSource('dem-terrain', { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding: 'terrarium', tileSize: 512, maxzoom: 11 });
+    map.addSource('dem-terrain', {
+      type: 'raster-dem',
+      tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+      encoding: 'terrarium',
+      tileSize: 512,
+      maxzoom: 11
+    });
   }
 }
 

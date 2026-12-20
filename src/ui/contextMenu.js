@@ -20,7 +20,9 @@ async function placeName(lat, lon) {
   const key = `${lat.toFixed(1)},${lon.toFixed(1)}`;
   if (geoCache.has(key)) return geoCache.get(key);
   try {
-    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=5&accept-language=it&lat=${lat}&lon=${lon}`, { headers: { Accept: 'application/json' } });
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=5&accept-language=it&lat=${lat}&lon=${lon}`, {
+      headers: { Accept: 'application/json' }
+    });
     const j = await res.json();
     const name = j?.name || String(j?.display_name || '').split(',')[0] || '';
     geoCache.set(key, name);
@@ -59,14 +61,19 @@ function open(lngLat, x, y) {
       ctx.toast?.(`${a.name} creata`);
     }
   });
-  item('Copia coordinate', () => navigator.clipboard?.writeText(`${lat.toFixed(5)}, ${lng.toFixed(5)}`).then(() => ctx.toast?.('Coordinate copiate')).catch(() => {}));
+  item('Copia coordinate', () =>
+    navigator.clipboard
+      ?.writeText(`${lat.toFixed(5)}, ${lng.toFixed(5)}`)
+      .then(() => ctx.toast?.('Coordinate copiate'))
+      .catch(() => {})
+  );
   menu.hidden = false;
   const w = menu.offsetWidth;
   const h = menu.offsetHeight;
   menu.style.left = `${Math.min(x, innerWidth - w - 8)}px`;
   menu.style.top = `${Math.min(y, innerHeight - h - 8)}px`;
   menu.querySelector('button')?.focus({ preventScroll: true });
-  placeName(lat, lng).then(n => {
+  placeName(lat, lng).then((n) => {
     if (!n || menu.hidden) return;
     label = n;
     hdr.textContent = `${n.toUpperCase()} · ${fmtCoord(lat, lng)}`;
@@ -80,7 +87,7 @@ export function initContextMenu() {
   menu.hidden = true;
   document.body.appendChild(menu);
   const map = ctx.map;
-  map.on('contextmenu', e => {
+  map.on('contextmenu', (e) => {
     e.preventDefault?.();
     open(e.lngLat, e.originalEvent.clientX, e.originalEvent.clientY);
   });
@@ -88,21 +95,29 @@ export function initContextMenu() {
   const canvas = map.getCanvasContainer();
   let timer = 0;
   let start = null;
-  canvas.addEventListener('touchstart', e => {
-    if (e.touches.length !== 1) return;
-    start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-    timer = setTimeout(() => {
-      const r = canvas.getBoundingClientRect();
-      open(map.unproject([start.x - r.left, start.y - r.top]), start.x, start.y);
-    }, 600);
-  }, { passive: true });
+  canvas.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length !== 1) return;
+      start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      timer = setTimeout(() => {
+        const r = canvas.getBoundingClientRect();
+        open(map.unproject([start.x - r.left, start.y - r.top]), start.x, start.y);
+      }, 600);
+    },
+    { passive: true }
+  );
   const cancel = () => clearTimeout(timer);
   canvas.addEventListener('touchend', cancel);
   canvas.addEventListener('touchcancel', cancel);
-  canvas.addEventListener('touchmove', e => {
-    if (start && Math.hypot(e.touches[0].clientX - start.x, e.touches[0].clientY - start.y) > 10) cancel();
-  }, { passive: true });
-  document.addEventListener('pointerdown', e => !menu.contains(e.target) && hide(), true);
-  document.addEventListener('keydown', e => e.key === 'Escape' && hide());
+  canvas.addEventListener(
+    'touchmove',
+    (e) => {
+      if (start && Math.hypot(e.touches[0].clientX - start.x, e.touches[0].clientY - start.y) > 10) cancel();
+    },
+    { passive: true }
+  );
+  document.addEventListener('pointerdown', (e) => !menu.contains(e.target) && hide(), true);
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && hide());
   map.on('movestart', hide);
 }

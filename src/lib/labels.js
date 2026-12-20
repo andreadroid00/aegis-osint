@@ -21,9 +21,9 @@ export const HIGH_ALT_FT = 25000;
 
 /** Aircraft icon size in px at a zoom (shared by the icon layer and label offsets). */
 const lerp = (z, z0, v0, z1, v1) => v0 + ((Math.min(Math.max(z, z0), z1) - z0) / (z1 - z0)) * (v1 - v0);
-export const iconPx = z => 32 * (z < 6 ? lerp(z, 3, 0.42, 6, 0.58) : lerp(z, 6, 0.58, 10, 0.85));
+export const iconPx = (z) => 32 * (z < 6 ? lerp(z, 3, 0.42, 6, 0.58) : lerp(z, 6, 0.58, 10, 0.85));
 /** Label text sizes in px: callsign grows with zoom, altitude line fixed; never below 11 px. */
-export const labelSizes = z => ({ size1: z >= 10 ? 14 : z >= 8 ? 13 : 12, size2: 11 });
+export const labelSizes = (z) => ({ size1: z >= 10 ? 14 : z >= 8 ? 13 : 12, size2: 11 });
 
 /** Higher = placed first. Selected target always wins, then emergencies, military, altitude. */
 export function labelPriority(p, selectedId) {
@@ -63,7 +63,7 @@ const overlap = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.
 export function declutter(cands, width, height, { cell = 96, margin = 2, obstacles = [] } = {}) {
   const grid = new Map();
   const keep = new Set();
-  const cellsOf = b => {
+  const cellsOf = (b) => {
     const out = [];
     for (let gx = Math.floor(b.x0 / cell); gx <= Math.floor(b.x1 / cell); gx++) for (let gy = Math.floor(b.y0 / cell); gy <= Math.floor(b.y1 / cell); gy++) out.push(`${gx}:${gy}`);
     return out;
@@ -79,7 +79,7 @@ export function declutter(cands, width, height, { cell = 96, margin = 2, obstacl
     const inside = b.x0 >= margin && b.y0 >= margin && b.x1 <= width - margin && b.y1 <= height - margin;
     if (!c.pin && !inside) continue;
     const cells = cellsOf(b);
-    if (!c.pin && cells.some(k => grid.get(k)?.some(o => overlap(o, b)))) continue;
+    if (!c.pin && cells.some((k) => grid.get(k)?.some((o) => overlap(o, b)))) continue;
     for (const k of cells) (grid.get(k) || grid.set(k, []).get(k)).push(b);
     keep.add(c.id);
   }

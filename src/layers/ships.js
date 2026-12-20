@@ -31,7 +31,11 @@ function applyFilters() {
   else if (filters.status === 'fast') c.push(['>=', sogExpr, 12]);
   else if (filters.status === 'moored') c.push(['<', sogExpr, 1]);
   if (filters.search) {
-    c.push(['any', ['>=', ['index-of', filters.search, ['upcase', ['coalesce', ['get', 'name'], '']]], 0], ['>=', ['index-of', filters.search, ['to-string', ['coalesce', ['get', 'mmsi'], '']]], 0]]);
+    c.push([
+      'any',
+      ['>=', ['index-of', filters.search, ['upcase', ['coalesce', ['get', 'name'], '']]], 0],
+      ['>=', ['index-of', filters.search, ['to-string', ['coalesce', ['get', 'mmsi'], '']]], 0]
+    ]);
   }
   map.setFilter('ships-layer', c);
   if (map.getLayer('ships-halo-layer')) map.setFilter('ships-halo-layer', c);
@@ -71,8 +75,17 @@ async function openShip(f) {
   const p = f.properties || {};
   const coords = f.geometry.coordinates.slice();
   const mmsi = String(p.mmsi || f.id || 'N/A');
-  let d = { name: (p.name || `MMSI ${mmsi}`).trim(), type: p.type ?? p.ship_type, kind: p.kind, sog: p.sog, course: validCourse(p.cog) ?? validCourse(p.hdg) ?? validCourse(p.heading), callsign: 'N/A', imo: 'N/A', dest: 'N/A' };
-  const build = expanded => {
+  let d = {
+    name: (p.name || `MMSI ${mmsi}`).trim(),
+    type: p.type ?? p.ship_type,
+    kind: p.kind,
+    sog: p.sog,
+    course: validCourse(p.cog) ?? validCourse(p.hdg) ?? validCourse(p.heading),
+    callsign: 'N/A',
+    imo: 'N/A',
+    dest: 'N/A'
+  };
+  const build = (expanded) => {
     const info = decodeShipInfo(d.type, d.kind);
     const sogOk = d.sog != null && Number(d.sog) < 102;
     const trk = store.get().tracked;
@@ -96,14 +109,18 @@ async function openShip(f) {
         ['COORDS', `${coords[1].toFixed(4)}°, ${coords[0].toFixed(4)}°`]
       ],
       links: [{ href: `https://openwaters.io/ais/vessels/${encodeURIComponent(mmsi)}`, label: 'OPEN VESSEL TRACK' }],
-      actions: [expandAction(expanded), { id: 'trail', label: tracked ? 'STOP ROTTA' : 'ROTTA', active: tracked }, { id: 'lock', label: locked ? 'UNLOCK' : 'LOCK CAM', active: locked }]
+      actions: [
+        expandAction(expanded),
+        { id: 'trail', label: tracked ? 'STOP ROTTA' : 'ROTTA', active: tracked },
+        { id: 'lock', label: locked ? 'UNLOCK' : 'LOCK CAM', active: locked }
+      ]
     };
   };
   const ctl = openDossier({
     id: mmsi,
     coords,
     build,
-    onAction: a => {
+    onAction: (a) => {
       const info = decodeShipInfo(d.type, d.kind);
       const sog = d.sog != null && Number(d.sog) < 102 ? Number(d.sog) : 0;
       if (a === 'trail') tactical.toggleTrack({ kind: 'ship', id: mmsi, label: d.name, color: info.color, coords, hdg: d.course ?? 0, speedKn: sog });
@@ -142,11 +159,25 @@ export const shipTools = {
       const sp = f.properties || {};
       const mmsi = String(sp.mmsi || f.id || '');
       if (!mmsi || seen.has(mmsi)) continue;
-      if (String(sp.name || '').toUpperCase().includes(queryUpper) || mmsi.includes(queryUpper)) {
+      if (
+        String(sp.name || '')
+          .toUpperCase()
+          .includes(queryUpper) ||
+        mmsi.includes(queryUpper)
+      ) {
         seen.add(mmsi);
         const info = decodeShipInfo(sp.type ?? sp.ship_type, sp.kind);
         const c = f.geometry.coordinates.slice();
-        out.push({ kind: 'ship', title: (sp.name || `MMSI ${mmsi}`).trim(), sub: `MMSI ${mmsi} · ${info.label}`, badge: info.mil ? 'MIL/SAR' : 'AIS', badgeColor: info.color, lon: c[0], lat: c[1], open: () => openShip(f) });
+        out.push({
+          kind: 'ship',
+          title: (sp.name || `MMSI ${mmsi}`).trim(),
+          sub: `MMSI ${mmsi} · ${info.label}`,
+          badge: info.mil ? 'MIL/SAR' : 'AIS',
+          badgeColor: info.color,
+          lon: c[0],
+          lat: c[1],
+          open: () => openShip(f)
+        });
         if (out.length >= 5) break;
       }
     }
@@ -180,11 +211,42 @@ export default {
   group: 'tracking',
   defaultVisible: true,
   filters: [
-    { key: 'type', type: 'select', options: [['all', 'TIPO: TUTTE'], ['mil', 'MILITARI / SAR / POL'], ['tanker', 'PETROLIERE / TANKER'], ['cargo', 'CARGO / CONTAINER'], ['pass', 'PASSEGGERI / TRAGH.'], ['fish', 'PESCHERECCI'], ['pleasure', 'YACHT / DIPORTO'], ['tug', 'RIMORCH. / SERVIZIO']] },
-    { key: 'status', type: 'select', options: [['all', 'STATO: TUTTE'], ['moving', 'IN MOTO (>1 kn)'], ['fast', 'VELOCI (>12 kn)'], ['moored', 'FERME / ANCORA']] },
+    {
+      key: 'type',
+      type: 'select',
+      options: [
+        ['all', 'TIPO: TUTTE'],
+        ['mil', 'MILITARI / SAR / POL'],
+        ['tanker', 'PETROLIERE / TANKER'],
+        ['cargo', 'CARGO / CONTAINER'],
+        ['pass', 'PASSEGGERI / TRAGH.'],
+        ['fish', 'PESCHERECCI'],
+        ['pleasure', 'YACHT / DIPORTO'],
+        ['tug', 'RIMORCH. / SERVIZIO']
+      ]
+    },
+    {
+      key: 'status',
+      type: 'select',
+      options: [
+        ['all', 'STATO: TUTTE'],
+        ['moving', 'IN MOTO (>1 kn)'],
+        ['fast', 'VELOCI (>12 kn)'],
+        ['moored', 'FERME / ANCORA']
+      ]
+    },
     { key: 'search', type: 'text', placeholder: 'FILTRA NOME O MMSI (es. MSC, MAERSK, 247)...' }
   ],
-  legend: [['#ff4a5e', 'MIL'], ['#e69f00', 'TNK'], ['#56b4e9', 'CRG'], ['#f0e442', 'PAS'], ['#cc79a7', 'FSH'], ['#a58bff', 'YCT'], ['#d55e00', 'TUG'], ['#9aa8b6', 'OTH']],
+  legend: [
+    ['#ff4a5e', 'MIL'],
+    ['#e69f00', 'TNK'],
+    ['#56b4e9', 'CRG'],
+    ['#f0e442', 'PAS'],
+    ['#cc79a7', 'FSH'],
+    ['#a58bff', 'YCT'],
+    ['#d55e00', 'TUG'],
+    ['#9aa8b6', 'OTH']
+  ],
 
   init() {
     setLayerStatus('ships', 'loading', 'CONNECTING AIS...');
@@ -202,27 +264,61 @@ export default {
     if (!map.getSource('vessels')) map.addSource('vessels', { type: 'vector', url: 'https://ais.openwaters.io/v1/vessels/tiles.json' });
     const sar = ['==', ['get', 'kind'], 'sar'];
     const between = (a, b) => ['all', ['>=', typeExpr, a], ['<=', typeExpr, b]];
-    addLayer(map, {
-      id: 'ships-halo-layer',
-      type: 'circle',
-      source: 'vessels',
-      'source-layer': 'vessels',
-      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 3.5, 9, 9], 'circle-color': '#7fd7ff', 'circle-blur': 1, 'circle-opacity': store.get().perf ? 0 : 0.2 }
-    }, 'ships');
-    addLayer(map, {
-      id: 'ships-layer',
-      type: 'symbol',
-      source: 'vessels',
-      'source-layer': 'vessels',
-      layout: {
-        'icon-image': ['case', ['any', ['==', typeExpr, 35], ['==', typeExpr, 51], ['==', typeExpr, 55], sar], 'ship-mil', between(80, 89), 'ship-tanker', between(70, 79), 'ship-cargo', ['any', between(60, 69), between(40, 49)], 'ship-pass', ['==', typeExpr, 30], 'ship-fish', ['any', ['==', typeExpr, 36], ['==', typeExpr, 37]], 'ship-pleasure', ['any', between(31, 34), between(50, 59)], 'ship-tug', 'ship-other'],
-        'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.34, 6, 0.52, 10, 0.82],
-        'icon-rotate': ['case', ['all', ['has', 'cog'], ['<', ['to-number', ['get', 'cog']], 360]], ['to-number', ['get', 'cog']], ['all', ['has', 'hdg'], ['<', ['to-number', ['get', 'hdg']], 360]], ['to-number', ['get', 'hdg']], ['all', ['has', 'heading'], ['<', ['to-number', ['get', 'heading']], 360]], ['to-number', ['get', 'heading']], 0],
-        'icon-rotation-alignment': 'map',
-        'icon-allow-overlap': true,
-        'icon-ignore-placement': true
-      }
-    }, 'ships');
+    addLayer(
+      map,
+      {
+        id: 'ships-halo-layer',
+        type: 'circle',
+        source: 'vessels',
+        'source-layer': 'vessels',
+        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 3.5, 9, 9], 'circle-color': '#7fd7ff', 'circle-blur': 1, 'circle-opacity': store.get().perf ? 0 : 0.2 }
+      },
+      'ships'
+    );
+    addLayer(
+      map,
+      {
+        id: 'ships-layer',
+        type: 'symbol',
+        source: 'vessels',
+        'source-layer': 'vessels',
+        layout: {
+          'icon-image': [
+            'case',
+            ['any', ['==', typeExpr, 35], ['==', typeExpr, 51], ['==', typeExpr, 55], sar],
+            'ship-mil',
+            between(80, 89),
+            'ship-tanker',
+            between(70, 79),
+            'ship-cargo',
+            ['any', between(60, 69), between(40, 49)],
+            'ship-pass',
+            ['==', typeExpr, 30],
+            'ship-fish',
+            ['any', ['==', typeExpr, 36], ['==', typeExpr, 37]],
+            'ship-pleasure',
+            ['any', between(31, 34), between(50, 59)],
+            'ship-tug',
+            'ship-other'
+          ],
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.34, 6, 0.52, 10, 0.82],
+          'icon-rotate': [
+            'case',
+            ['all', ['has', 'cog'], ['<', ['to-number', ['get', 'cog']], 360]],
+            ['to-number', ['get', 'cog']],
+            ['all', ['has', 'hdg'], ['<', ['to-number', ['get', 'hdg']], 360]],
+            ['to-number', ['get', 'hdg']],
+            ['all', ['has', 'heading'], ['<', ['to-number', ['get', 'heading']], 360]],
+            ['to-number', ['get', 'heading']],
+            0
+          ],
+          'icon-rotation-alignment': 'map',
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true
+        }
+      },
+      'ships'
+    );
     applyFilters();
   },
 

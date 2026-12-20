@@ -23,7 +23,7 @@ function resolveFile(pathname) {
 }
 
 export function devApiPlugin() {
-  const handle = loader => async (req, res, next) => {
+  const handle = (loader) => async (req, res, next) => {
     if (!req.url?.startsWith('/api/')) return next();
     const url = new URL(req.url, `http://${req.headers.host}`);
     const file = resolveFile(url.pathname);
@@ -45,10 +45,10 @@ export function devApiPlugin() {
   return {
     name: 'aegis-dev-api',
     configureServer(server) {
-      server.middlewares.use(handle(f => server.ssrLoadModule(f)));
+      server.middlewares.use(handle((f) => server.ssrLoadModule(f)));
     },
     configurePreviewServer(server) {
-      server.middlewares.use(handle(f => import(`${f}?t=${Date.now()}`)));
+      server.middlewares.use(handle((f) => import(`${f}?t=${Date.now()}`)));
     }
   };
 }

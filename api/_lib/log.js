@@ -8,4 +8,7 @@ export function logEvent(event, fields = {}, level = 'info') {
 }
 
 /** Logger bound to an endpoint name (passed to breakers / handlers). */
-export const logger = endpoint => (event, fields = {}, level = 'warn') => logEvent(event, { endpoint, ...fields }, level);
+export const logger =
+  (endpoint) =>
+  (event, fields = {}, level = 'warn') =>
+    logEvent(event, { endpoint, ...fields }, level);

@@ -3,10 +3,10 @@ import { requestDeck } from '../core/deck.js';
 
 let mod = null;
 let loading = null;
-const load = () => (loading ||= import('./deckViz.js').then(m => ((mod = m), requestDeck())));
+const load = () => (loading ||= import('./deckViz.js').then((m) => ((mod = m), requestDeck())));
 
 /** @param name export of deckViz.js */
-export const lazyViz = name => (data, frame) => {
+export const lazyViz = (name) => (data, frame) => {
   if (!mod) {
     load();
     return [];

@@ -16,7 +16,11 @@ export function msToStamp(ms) {
 
 /** hist_index.json -> { firms: [ms…], gpsjam: [ms…] }, ascending, invalid stamps dropped. */
 export function parseIndex(idx) {
-  const list = v => (Array.isArray(v) ? v : []).map(stampToMs).filter(Number.isFinite).sort((a, b) => a - b);
+  const list = (v) =>
+    (Array.isArray(v) ? v : [])
+      .map(stampToMs)
+      .filter(Number.isFinite)
+      .sort((a, b) => a - b);
   return { firms: list(idx?.firms), gpsjam: list(idx?.gpsjam) };
 }
 
@@ -35,7 +39,7 @@ export const timelineRange = (now, hours = WINDOW_H) => ({ min: Math.floor((now 
 /** Slider position (0..1) <-> instant. Position 1 is LIVE. */
 export const posToTime = (pos, { min, max }) => (pos >= 1 ? null : Math.round((min + (max - min) * Math.max(0, pos)) / HOUR) * HOUR);
 
-const two = n => String(n).padStart(2, '0');
+const two = (n) => String(n).padStart(2, '0');
 
 /** hist_firms snapshot { t, pts:[[lon,lat,frp]] } -> FeatureCollection with the properties the FIRMS layer and fusion read. */
 export function firmsFromSnapshot(snap) {
@@ -43,7 +47,7 @@ export function firmsFromSnapshot(snap) {
   const date = Number.isNaN(+t) ? '' : t.toISOString().slice(0, 10);
   const time = Number.isNaN(+t) ? '' : `${two(t.getUTCHours())}${two(t.getUTCMinutes())}`;
   const features = (Array.isArray(snap?.pts) ? snap.pts : [])
-    .filter(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]))
+    .filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]))
     .map(([lon, lat, frp]) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [lon, lat] },
@@ -72,7 +76,7 @@ export function gpsFromSnapshot(snap, centre) {
 
 /** USGS week feed -> only the events that had already happened at `t`. */
 export function quakesAt(fc, t) {
-  const features = (fc?.features || []).filter(f => Number(f.properties?.time) <= t);
+  const features = (fc?.features || []).filter((f) => Number(f.properties?.time) <= t);
   return { ...fc, type: 'FeatureCollection', features };
 }
 

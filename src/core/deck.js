@@ -23,7 +23,7 @@ export async function initDeck(map) {
   overlay = new MapboxOverlay({
     interleaved: true,
     layers: [],
-    onError: e => ctx.log?.(`DECK.GL: ${e?.message || e}`, 'warn')
+    onError: (e) => ctx.log?.(`DECK.GL: ${e?.message || e}`, 'warn')
   });
   map.addControl(overlay);
   store.subscribe((_s, patch) => (patch.perf !== undefined || patch.globe !== undefined || patch.anomaliesOnly !== undefined) && requestDeck());
@@ -61,7 +61,7 @@ function tick(now) {
     return;
   }
   const f = frame(now);
-  const animating = !f.still && [...entries.values()].some(e => e.visible && e.animated);
+  const animating = !f.still && [...entries.values()].some((e) => e.visible && e.animated);
   if (animating && now - lastDraw < 32) {
     raf = requestAnimationFrame(tick);
     return;
@@ -94,8 +94,8 @@ export function pickDeckAll(point, radius = 6) {
   try {
     return overlay
       .pickMultipleObjects({ x: point.x, y: point.y, radius, depth: 6 })
-      .filter(i => i?.layer && i.object)
-      .map(i => ({ layerId: i.layer.id, object: i.object }));
+      .filter((i) => i?.layer && i.object)
+      .map((i) => ({ layerId: i.layer.id, object: i.object }));
   } catch {
     return [];
   }

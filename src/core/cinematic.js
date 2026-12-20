@@ -16,7 +16,7 @@ export function shouldRunIntro() {
 }
 
 /** Camera the map is created with when the intro will run: far out, over the opposite hemisphere. */
-export const introStartView = view => ({ center: [(view?.center?.[0] ?? 14.5) - 110, 18], zoom: 0.75, pitch: 0, bearing: 0 });
+export const introStartView = (view) => ({ center: [(view?.center?.[0] ?? 14.5) - 110, 18], zoom: 0.75, pitch: 0, bearing: 0 });
 
 let introDone = true;
 export const isIntroRunning = () => !introDone;
@@ -51,7 +51,7 @@ export function runIntro(target, onDone) {
   addEventListener('pointerdown', skip, true);
   addEventListener('wheel', skip, true);
   map.once('moveend', finish);
-  map.flyTo({ ...target, duration: 3400, curve: 1.7, essential: true, easing: t => 1 - Math.pow(1 - t, 3) });
+  map.flyTo({ ...target, duration: 3400, curve: 1.7, essential: true, easing: (t) => 1 - Math.pow(1 - t, 3) });
 }
 
 // ---- idle rotation ----
@@ -77,7 +77,7 @@ export function initAutoRotate({ idleMs = 20000, maxZoom = 3.4 } = {}) {
   const spin = () => {
     if (!rotating) return;
     const c = map.getCenter();
-    map.easeTo({ center: [c.lng + 30, c.lat], duration: 8000, easing: t => t, essential: false });
+    map.easeTo({ center: [c.lng + 30, c.lat], duration: 8000, easing: (t) => t, essential: false });
     map.once('moveend', () => rotating && spin());
   };
   const arm = () => {

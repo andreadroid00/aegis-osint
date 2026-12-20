@@ -23,13 +23,13 @@ const persist = () => {
   }
 };
 
-export const isOpen = id => !!panels.get(id) && !panels.get(id).hidden;
-export const onPanelChange = fn => listeners.add(fn);
+export const isOpen = (id) => !!panels.get(id) && !panels.get(id).hidden;
+export const onPanelChange = (fn) => listeners.add(fn);
 
 function syncChrome() {
-  document.querySelectorAll('[data-panel-toggle]').forEach(b => b.classList.toggle('on', isOpen(b.dataset.panelToggle)));
+  document.querySelectorAll('[data-panel-toggle]').forEach((b) => b.classList.toggle('on', isOpen(b.dataset.panelToggle)));
   document.body.classList.toggle('has-intel', !isMobile() && isOpen('intel-panel'));
-  listeners.forEach(fn => fn());
+  listeners.forEach((fn) => fn());
 }
 
 export function setOpen(id, open, { remember = true } = {}) {
@@ -47,7 +47,7 @@ export function setOpen(id, open, { remember = true } = {}) {
   }
   syncChrome();
 }
-export const togglePanel = id => setOpen(id, !isOpen(id));
+export const togglePanel = (id) => setOpen(id, !isOpen(id));
 /** Mobile: one bottom sheet at a time (also used by the layer sheet, which is not a managed panel). */
 export const closeAllPanels = () => panels.forEach((_el, id) => isOpen(id) && setOpen(id, false, { remember: false }));
 
@@ -78,7 +78,7 @@ function applyPlacement(el, p) {
 
 function enableDrag(el) {
   const hdr = el.querySelector('.panel-hdr');
-  hdr.addEventListener('pointerdown', e => {
+  hdr.addEventListener('pointerdown', (e) => {
     if (isMobile() || e.button !== 0 || e.target.closest('button, input, select, a')) return;
     if (el.classList.contains('expanded-right')) return;
     const r = el.getBoundingClientRect();
@@ -92,7 +92,7 @@ function enableDrag(el) {
     if (!el.classList.contains('collapsed')) el.style.height = `${r.height}px`;
     el.classList.add('dragging');
     hdr.setPointerCapture(e.pointerId);
-    const move = ev => {
+    const move = (ev) => {
       const x = Math.min(Math.max(8, ev.clientX - dx), innerWidth - 80);
       const y = Math.min(Math.max(8, ev.clientY - dy), innerHeight - 56);
       el.style.left = `${x}px`;
@@ -104,7 +104,12 @@ function enableDrag(el) {
       hdr.removeEventListener('pointercancel', up);
       el.classList.remove('dragging');
       const b = el.getBoundingClientRect();
-      saved[el.dataset.panel] = { ...saved[el.dataset.panel], x: Math.round(b.left), y: Math.round(b.top), h: el.classList.contains('collapsed') ? saved[el.dataset.panel]?.h : Math.round(b.height) };
+      saved[el.dataset.panel] = {
+        ...saved[el.dataset.panel],
+        x: Math.round(b.left),
+        y: Math.round(b.top),
+        h: el.classList.contains('collapsed') ? saved[el.dataset.panel]?.h : Math.round(b.height)
+      };
       persist();
     };
     hdr.addEventListener('pointermove', move);
@@ -133,14 +138,14 @@ export function initPanels() {
     if (saved[id]?.collapsed) el.classList.add('collapsed');
     el.querySelector('[data-collapse]')?.addEventListener('click', () => setCollapsed(el, !el.classList.contains('collapsed')));
     el.querySelector('[data-close]')?.addEventListener('click', () => setOpen(id, false));
-    el.querySelector('.panel-hdr').addEventListener('dblclick', e => !e.target.closest('button') && setCollapsed(el, !el.classList.contains('collapsed')));
+    el.querySelector('.panel-hdr').addEventListener('dblclick', (e) => !e.target.closest('button') && setCollapsed(el, !el.classList.contains('collapsed')));
     enableDrag(el);
   }
   // defaults on first visit: layers always, intel only where there is room, log off
   const def = { 'intel-panel': innerWidth >= 1400 && !isMobile(), terminal: false };
   for (const id of panels.keys()) setOpen(id, saved[id]?.open ?? def[id], { remember: false });
 
-  document.querySelectorAll('[data-panel-toggle]').forEach(b => b.addEventListener('click', () => togglePanel(b.dataset.panelToggle)));
+  document.querySelectorAll('[data-panel-toggle]').forEach((b) => b.addEventListener('click', () => togglePanel(b.dataset.panelToggle)));
   mobileMq.addEventListener('change', () => {
     for (const el of panels.values()) clampToViewport(el);
     syncChrome();

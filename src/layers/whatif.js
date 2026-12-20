@@ -38,8 +38,8 @@ function clear() {
 
 /** Cables that enter the circle (segments are sampled every ~25 km, so long spans between vertices are caught too). */
 export function cablesInRadius(lat, lon, radiusKm, fc = cableTools.data()) {
-  const feats = (fc?.features || []).filter(f => minPathDistanceKm(lat, lon, f.geometry) <= radiusKm);
-  const names = [...new Set(feats.map(f => f.properties?.name || f.properties?.id).filter(Boolean))];
+  const feats = (fc?.features || []).filter((f) => minPathDistanceKm(lat, lon, f.geometry) <= radiusKm);
+  const names = [...new Set(feats.map((f) => f.properties?.name || f.properties?.id).filter(Boolean))];
   return { feats, names };
 }
 
@@ -59,7 +59,9 @@ function context() {
   const s = sim;
   const a = areaContext(s.lat, s.lon, s.radius);
   const passes = computePasses({ lon: s.lon, lat: s.lat }).length;
-  const outages = (registry.get('outages')?.getData?.()?.features || []).filter(f => haversineKm(s.lat, s.lon, f.geometry.coordinates[1], f.geometry.coordinates[0]) <= s.radius + 400).map(f => f.properties.name);
+  const outages = (registry.get('outages')?.getData?.()?.features || [])
+    .filter((f) => haversineKm(s.lat, s.lon, f.geometry.coordinates[1], f.geometry.coordinates[0]) <= s.radius + 400)
+    .map((f) => f.properties.name);
   return { ...a, passes, outages };
 }
 
@@ -94,7 +96,19 @@ async function runAi() {
   const c = sim.last || context();
   setOpen('intel-panel', true);
   const k = c.counts;
-  const data = await runCascade({ lat: sim.lat, lon: sim.lon, radiusKm: Math.round(sim.radius), cables: sim.cables.slice(0, 8), shipsCount: k.ships, milShips: k.militaryShips, airCount: k.aircraft, thermal: k.thermal, gpsJamCells: k.gpsJamCells, outages: c.outages, passes: c.passes });
+  const data = await runCascade({
+    lat: sim.lat,
+    lon: sim.lon,
+    radiusKm: Math.round(sim.radius),
+    cables: sim.cables.slice(0, 8),
+    shipsCount: k.ships,
+    milShips: k.militaryShips,
+    airCount: k.aircraft,
+    thermal: k.thermal,
+    gpsJamCells: k.gpsJamCells,
+    outages: c.outages,
+    passes: c.passes
+  });
   if (data) showAiMarkdown(data.reply);
 }
 
@@ -128,7 +142,7 @@ export function startWhatIf(lon, lat, radius = 140) {
     coords: [lon, lat],
     keepView: true,
     build,
-    onAction: a => {
+    onAction: (a) => {
       if (a === 'ai') runAi();
       if (a === 'plus' || a === 'minus') {
         sim.radius = Math.min(MAX_KM, Math.max(MIN_KM, sim.radius + (a === 'plus' ? 50 : -50)));
@@ -154,7 +168,7 @@ export default {
   group: 'tool',
   init() {
     this.onStyleReload();
-    registerTool('whatif', e => startWhatIf(e.lngLat.lng, e.lngLat.lat, sim?.radius || 140));
+    registerTool('whatif', (e) => startWhatIf(e.lngLat.lng, e.lngLat.lat, sim?.radius || 140));
   },
   onStyleReload() {
     upsertGeoJson(ctx.map, 'whatif-zone', zone);

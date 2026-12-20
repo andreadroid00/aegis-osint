@@ -40,7 +40,7 @@ export function onFailure(name, err, now = Date.now()) {
   return ms;
 }
 
-export const breakerState = name => ({ ...(state.get(name) || { fails: 0, until: 0 }) });
+export const breakerState = (name) => ({ ...(state.get(name) || { fails: 0, until: 0 }) });
 export const resetBreakers = () => state.clear();
 
 /**

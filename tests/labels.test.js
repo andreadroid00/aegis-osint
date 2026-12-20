@@ -17,7 +17,7 @@ describe('labelPriority / eligibleAtZoom', () => {
   const mil = { trackId: 'c', mil: 1, altNum: 5000 };
   const emg = { trackId: 'd', mil: 0, altNum: 2000, emergency: true };
   it('orders selected > emergency > military > altitude', () => {
-    const order = [civ, low, mil, emg].sort((x, y) => labelPriority(y, 'b') - labelPriority(x, 'b')).map(p => p.trackId);
+    const order = [civ, low, mil, emg].sort((x, y) => labelPriority(y, 'b') - labelPriority(x, 'b')).map((p) => p.trackId);
     expect(order).toEqual(['b', 'd', 'c', 'a']);
   });
   it('gates by zoom', () => {
@@ -49,15 +49,17 @@ describe('declutter', () => {
   });
   it('produces no overlaps among accepted labels (500 random)', () => {
     let s = 7;
-    const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
     const cands = Array.from({ length: 500 }, (_, i) => cand(String(i), r() * 1400, r() * 860, r()));
     const keep = declutter(cands, 1440, 900);
-    const boxes = cands.filter(c => keep.has(c.id)).map(c => c.box);
+    const boxes = cands.filter((c) => keep.has(c.id)).map((c) => c.box);
     let bad = 0;
-    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
-      const a = boxes[i], b = boxes[j];
-      if (a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1) bad++;
-    }
+    for (let i = 0; i < boxes.length; i++)
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i],
+          b = boxes[j];
+        if (a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1) bad++;
+      }
     expect(bad).toBe(0);
     expect(keep.size).toBeGreaterThan(20);
   });

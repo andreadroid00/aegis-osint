@@ -16,7 +16,10 @@ export const SAT_TARGETS = [
 ];
 
 export function parseTleText(text) {
-  const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const lines = String(text || '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
   const out = [];
   for (let i = 0; i < lines.length - 2; i++) {
     if (lines[i + 1].startsWith('1 ') && lines[i + 2].startsWith('2 ')) {
@@ -29,7 +32,7 @@ export function parseTleText(text) {
 }
 
 export function selectTargets(parsed) {
-  const byId = new Map(parsed.map(p => [p.id, p]));
+  const byId = new Map(parsed.map((p) => [p.id, p]));
   const result = [];
   for (const t of SAT_TARGETS) {
     const p = byId.get(t.id);

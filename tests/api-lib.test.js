@@ -20,7 +20,7 @@ describe('backoff (per-provider circuit breaker)', () => {
   });
   it('cooldown grows exponentially and is capped', () => {
     const e = new HttpError(500);
-    expect([1, 2, 3].map(n => cooldownMs(n, e))).toEqual([BACKOFF.baseMs, BACKOFF.baseMs * 2, BACKOFF.baseMs * 4]);
+    expect([1, 2, 3].map((n) => cooldownMs(n, e))).toEqual([BACKOFF.baseMs, BACKOFF.baseMs * 2, BACKOFF.baseMs * 4]);
     expect(cooldownMs(30, e)).toBe(BACKOFF.maxMs);
     expect(cooldownMs(1, new HttpError(429))).toBe(BACKOFF.rateLimitedMs);
     expect(cooldownMs(1, new HttpError(429, '', 12))).toBe(12_000); // Retry-After wins
@@ -96,10 +96,10 @@ describe('ADS-B grid', () => {
   });
   it('simulated pan/zoom traffic: distinct keys (≈ upstream calls) drop vs a 0.1° grid', () => {
     let s = 3;
-    const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
     const reqs = Array.from({ length: 100 }, () => ({ lat: 47 + r() * 2, lon: 8 + r() * 3, z: 6.6 + r() * 1.8 }));
-    const ours = new Set(reqs.map(q => sectorKey(q.lat, q.lon, q.z))).size;
-    const fine = new Set(reqs.map(q => `${(Math.round(q.lat * 10) / 10).toFixed(1)}_${(Math.round(q.lon * 10) / 10).toFixed(1)}`)).size;
+    const ours = new Set(reqs.map((q) => sectorKey(q.lat, q.lon, q.z))).size;
+    const fine = new Set(reqs.map((q) => `${(Math.round(q.lat * 10) / 10).toFixed(1)}_${(Math.round(q.lon * 10) / 10).toFixed(1)}`)).size;
     expect(ours).toBeLessThan(fine);
   });
 });
@@ -107,7 +107,7 @@ describe('ADS-B grid', () => {
 describe('news deadline', () => {
   it('answers by the deadline with the feeds that are in', async () => {
     const feeds = [{ name: 'fast' }, { name: 'slow' }];
-    const load = f => (f.name === 'fast' ? Promise.resolve([{ id: 1 }]) : new Promise(res => setTimeout(() => res([{ id: 2 }]), 400)));
+    const load = (f) => (f.name === 'fast' ? Promise.resolve([{ id: 1 }]) : new Promise((res) => setTimeout(() => res([{ id: 2 }]), 400)));
     const t0 = Date.now();
     const r = await collectFeeds(feeds, load, 60);
     expect(Date.now() - t0).toBeLessThan(300);
@@ -119,7 +119,7 @@ describe('news deadline', () => {
 
 describe('respond / log', () => {
   it('same-origin check', () => {
-    const req = o => new Request('https://aegis.test/api/x', { headers: o ? { origin: o } : {} });
+    const req = (o) => new Request('https://aegis.test/api/x', { headers: o ? { origin: o } : {} });
     expect(isSameOrigin(req())).toBe(true);
     expect(isSameOrigin(req('https://aegis.test'))).toBe(true);
     expect(isSameOrigin(req('https://evil.test'))).toBe(false);

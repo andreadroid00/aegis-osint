@@ -14,8 +14,8 @@ const LIVE_CACHE = 's-maxage=5, stale-while-revalidate=10';
 const log = logger('airspace');
 
 const PROVIDERS = [
-  { name: 'AIRPLANES.LIVE', point: (la, lo, d) => `https://api.airplanes.live/v2/point/${la}/${lo}/${d}`, trace: h => `https://api.airplanes.live/v2/trace/${h}` },
-  { name: 'ADSB.LOL', point: (la, lo, d) => `https://api.adsb.lol/v2/point/${la}/${lo}/${d}`, trace: h => `https://api.adsb.lol/v2/trace/${h}` },
+  { name: 'AIRPLANES.LIVE', point: (la, lo, d) => `https://api.airplanes.live/v2/point/${la}/${lo}/${d}`, trace: (h) => `https://api.airplanes.live/v2/trace/${h}` },
+  { name: 'ADSB.LOL', point: (la, lo, d) => `https://api.adsb.lol/v2/point/${la}/${lo}/${d}`, trace: (h) => `https://api.adsb.lol/v2/trace/${h}` },
   { name: 'ADSB.FI', point: (la, lo, d) => `https://opendata.adsb.fi/api/v2/lat/${la}/lon/${lo}/dist/${d}` }
 ];
 
@@ -58,14 +58,18 @@ export default async function handler(request) {
   const hexParam = url.searchParams.get('hex');
 
   if (hexParam !== null) {
-    const hex = hexParam.trim().toLowerCase().replace(/[^0-9a-f]/g, '').slice(0, 6);
+    const hex = hexParam
+      .trim()
+      .toLowerCase()
+      .replace(/[^0-9a-f]/g, '')
+      .slice(0, 6);
     if (!hex) return fail(400, 'INVALID_HEX');
-    const r = await tryProviders(p => p.trace?.(hex));
+    const r = await tryProviders((p) => p.trace?.(hex));
     const raw = Array.isArray(r.data?.trace) ? r.data.trace : [];
     // trace v2 point: [secondsOffset, lat, lon, alt, gs, track, ...]
     const trail = raw
-      .map(pt => (Array.isArray(pt) && pt.length >= 3 ? [Number(pt[2]), Number(pt[1])] : null))
-      .filter(pt => pt && Number.isFinite(pt[0]) && Number.isFinite(pt[1]));
+      .map((pt) => (Array.isArray(pt) && pt.length >= 3 ? [Number(pt[2]), Number(pt[1])] : null))
+      .filter((pt) => pt && Number.isFinite(pt[0]) && Number.isFinite(pt[1]));
     return ok({ hex, trail }, { source: r.provider || 'NONE', cache: 's-maxage=30, stale-while-revalidate=60' });
   }
 
@@ -80,7 +84,7 @@ export default async function handler(request) {
   const hit = sectorCache.get(key, CACHE_TTL_MS);
   if (hit) return ok(hit, { source: hit.provider, cache: LIVE_CACHE });
 
-  const r = await tryProviders(p => p.point(q.lat.toFixed(2), q.lon.toFixed(2), dist));
+  const r = await tryProviders((p) => p.point(q.lat.toFixed(2), q.lon.toFixed(2), dist));
   const list = r.data && (Array.isArray(r.data.ac) ? r.data.ac : Array.isArray(r.data.aircraft) ? r.data.aircraft : null);
   if (!list) {
     const stale = sectorCache.getStale(key);
@@ -88,7 +92,7 @@ export default async function handler(request) {
     if (stale) return ok({ ...stale, stale: true }, { source: stale.provider, cache: 's-maxage=3' });
     return fail(502, 'ALL_ADSB_PROVIDERS_UNAVAILABLE', 'Nessun provider ADS-B raggiungibile.', { headers: { 'Retry-After': '10' } });
   }
-  const payload = { provider: r.provider, center: { lat: q.lat, lon: q.lon, distNm: dist }, ac: list.filter(a => Number.isFinite(Number(a.lat))).map(slim) };
+  const payload = { provider: r.provider, center: { lat: q.lat, lon: q.lon, distNm: dist }, ac: list.filter((a) => Number.isFinite(Number(a.lat))).map(slim) };
   sectorCache.set(key, payload);
   return ok(payload, { source: r.provider, cache: LIVE_CACHE });
 }

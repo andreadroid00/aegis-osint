@@ -18,7 +18,7 @@ export default defineGeoJsonLayer({
     // properties.links arrives as an array of plain data; MapLibre stringifies nested values in feature props.
     return { data, stats: { total: data.features.length }, text: `${data.features.length} HOTSPOTS (${json.source})` };
   },
-  popup: p => {
+  popup: (p) => {
     let links = [];
     try {
       links = typeof p.links === 'string' ? JSON.parse(p.links) : p.links || [];
@@ -28,7 +28,7 @@ export default defineGeoJsonLayer({
     return {
       title: `CONFLICT // ${p.name || 'SECTOR'}`,
       rows: [['HEADLINES', p.count]],
-      body: html`${links.map(l => (safeUrl(l.url) ? html`<a href="${safeUrl(l.url)}" target="_blank" rel="noopener noreferrer">[${l.src}] ${l.title}</a>` : ''))}`
+      body: html`${links.map((l) => (safeUrl(l.url) ? html`<a href="${safeUrl(l.url)}" target="_blank" rel="noopener noreferrer">[${l.src}] ${l.title}</a>` : ''))}`
     };
   }
 });

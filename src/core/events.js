@@ -11,17 +11,17 @@ export function registerInteractive(layerId, handlers) {
 }
 
 function activeIds(map) {
-  return [...interactive.keys()].filter(id => map.getLayer(id));
+  return [...interactive.keys()].filter((id) => map.getLayer(id));
 }
 
 export function initMapEvents(map) {
-  map.on('click', e => {
+  map.on('click', (e) => {
     if (store.get().tool) return runTool(store.get().tool, e);
     // 1) deck.gl pickables (their data objects are GeoJSON features), 2) native MapLibre layers
     // Area-like deck layers (GPS jamming hexagons) must not steal clicks from points on top of them.
-    const hits = pickDeckAll(e.point).filter(h => interactive.has(h.layerId));
-    const fire = h => interactive.get(h.layerId).click?.({ ...h.object, layer: { id: h.layerId } }, e);
-    const pointHit = hits.find(h => !interactive.get(h.layerId).area);
+    const hits = pickDeckAll(e.point).filter((h) => interactive.has(h.layerId));
+    const fire = (h) => interactive.get(h.layerId).click?.({ ...h.object, layer: { id: h.layerId } }, e);
+    const pointHit = hits.find((h) => !interactive.get(h.layerId).area);
     if (pointHit) return fire(pointHit);
     const ids = activeIds(map);
     const feats = ids.length ? map.queryRenderedFeatures(e.point, { layers: ids }) : [];
@@ -32,15 +32,15 @@ export function initMapEvents(map) {
   let raf = 0;
   let lastEvt = null;
   map.on('mouseout', () => tipEl && (tipEl.style.display = 'none'));
-  map.on('mousemove', e => {
+  map.on('mousemove', (e) => {
     lastEvt = e;
     ctx.onPointerMove?.(e.lngLat);
     if (raf) return;
     raf = requestAnimationFrame(() => {
       raf = 0;
       if (store.get().tool) return;
-      const hits = pickDeckAll(lastEvt.point, 4).filter(h => interactive.has(h.layerId));
-      const pointDeck = hits.find(h => !interactive.get(h.layerId).area);
+      const hits = pickDeckAll(lastEvt.point, 4).filter((h) => interactive.has(h.layerId));
+      const pointDeck = hits.find((h) => !interactive.get(h.layerId).area);
       const ids = activeIds(map);
       const feats = pointDeck ? [] : ids.length ? map.queryRenderedFeatures(lastEvt.point, { layers: ids }) : [];
       map.getCanvas().style.cursor = hits.length || feats.length ? 'pointer' : '';
@@ -50,7 +50,7 @@ export function initMapEvents(map) {
 }
 
 // Hover preview: a small label next to the cursor (first useful property of the hovered feature).
-const tipText = p => {
+const tipText = (p) => {
   if (!p) return '';
   if (p.callsign) return `${p.callsign} · ${p.alt ?? ''}`.trim();
   if (p.name) return String(p.name);

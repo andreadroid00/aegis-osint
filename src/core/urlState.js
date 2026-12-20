@@ -24,7 +24,10 @@ export function currentView() {
     bearing: m.getBearing(),
     pitch: m.getPitch(),
     globe: s.globe,
-    layers: registry.all().filter(l => registry.isVisible(l.id) && !['whatif'].includes(l.id)).map(l => l.id),
+    layers: registry
+      .all()
+      .filter((l) => registry.isVisible(l.id) && !['whatif'].includes(l.id))
+      .map((l) => l.id),
     target: d && tc && typeof d.id === 'string' ? { id: d.id, coords: [tc.lng, tc.lat] } : null,
     t: s.timeline?.t ?? null
   };
@@ -47,7 +50,7 @@ export async function copyViewLink(label = 'VISTA') {
 /** Layers named in the link are visible, all others hidden (the link describes the whole scene). Call before `initAll`. */
 export function applySharedLayers(view) {
   if (!view?.layers) return;
-  const known = new Set(registry.all().map(l => l.id));
+  const known = new Set(registry.all().map((l) => l.id));
   const layerVisible = { ...store.get().layerVisible };
   for (const id of known) if (id !== 'whatif') layerVisible[id] = view.layers.includes(id);
   store.set({ layerVisible });
@@ -61,13 +64,18 @@ function restoreTarget(target) {
       const hit = aircraftTools.find(target.id.toUpperCase())[0];
       if (hit) return (hit.open(), true);
     }
-    const alert = fusionTools.alerts().find(a => a.id === target.id);
+    const alert = fusionTools.alerts().find((a) => a.id === target.id);
     if (alert) return (openFusionDossier(alert), true);
     return false;
   };
-  every('url-target', () => {
-    if (found() || ++tries >= 15) cancel('url-target');
-  }, 2000, { immediate: true });
+  every(
+    'url-target',
+    () => {
+      if (found() || ++tries >= 15) cancel('url-target');
+    },
+    2000,
+    { immediate: true }
+  );
 }
 
 /** After the layers exist: globe/flat, timeline instant, selected target. */

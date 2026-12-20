@@ -5,5 +5,5 @@ export const ctx = {
   map: null,
   store,
   log: (msg, type = 'info') => console.log(`[${type}] ${msg}`), // replaced by ui/log.js
-  toast: msg => console.log(msg)
+  toast: (msg) => console.log(msg)
 };

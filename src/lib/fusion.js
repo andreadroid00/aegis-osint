@@ -108,7 +108,7 @@ export function computeFusion(signals, now = Date.now(), cfg = FUSION) {
 }
 
 export function explainAlert(c, cfg = FUSION) {
-  const lines = c.parts.map(p => `${p.label}: +${p.points.toFixed(1)} pt (${p.count} ${p.count === 1 ? 'segnale' : 'segnali'}; il più forte: ${p.top.label})`);
+  const lines = c.parts.map((p) => `${p.label}: +${p.points.toFixed(1)} pt (${p.count} ${p.count === 1 ? 'segnale' : 'segnali'}; il più forte: ${p.top.label})`);
   if (c.synergy) lines.push(`Convergenza di ${c.groups} fonti indipendenti: +${c.synergy} pt`);
   lines.push(`Punteggio ${c.score}/100 (soglia: almeno ${cfg.minGroups} fonti indipendenti entro ~${Math.round(70 * (2 * cfg.mergeRings + 1))} km, ultime ${cfg.windowHours} h)`);
   return lines;

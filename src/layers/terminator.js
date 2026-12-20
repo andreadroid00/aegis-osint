@@ -16,7 +16,7 @@ export function subsolarPoint(date = new Date()) {
   const dec = Math.asin(Math.sin(e * rad) * Math.sin(L * rad)) * deg;
   const gmst = (18.697374558 + 24.06570982441908 * d) % 24;
   const ra = (Math.atan2(Math.cos(e * rad) * Math.sin(L * rad), Math.cos(L * rad)) * deg) / 15;
-  const lon = ((((ra - gmst) * 15 + 540) % 360) + 360) % 360 - 180;
+  const lon = (((((ra - gmst) * 15 + 540) % 360) + 360) % 360) - 180;
   return { lat: dec, lon };
 }
 
@@ -50,20 +50,24 @@ const lightsFilter = () => ['all', ['in', ['get', 'class'], ['literal', ['city',
 function ensureLights() {
   const map = ctx.map;
   if (!map.getSource('openmaptiles') || map.getLayer('night-lights')) return;
-  addLayer(map, {
-    id: 'night-lights',
-    type: 'circle',
-    source: 'openmaptiles',
-    'source-layer': 'place',
-    minzoom: 1.5,
-    filter: lightsFilter(),
-    paint: {
-      'circle-radius': ['interpolate', ['linear'], ['zoom'], 1.5, 1.6, 5, 3.2, 9, 6],
-      'circle-color': '#ffd98a',
-      'circle-blur': 0.85,
-      'circle-opacity': ['interpolate', ['linear'], ['zoom'], 1.5, 0.45, 5, 0.85]
-    }
-  }, 'terminator');
+  addLayer(
+    map,
+    {
+      id: 'night-lights',
+      type: 'circle',
+      source: 'openmaptiles',
+      'source-layer': 'place',
+      minzoom: 1.5,
+      filter: lightsFilter(),
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 1.5, 1.6, 5, 3.2, 9, 6],
+        'circle-color': '#ffd98a',
+        'circle-blur': 0.85,
+        'circle-opacity': ['interpolate', ['linear'], ['zoom'], 1.5, 0.45, 5, 0.85]
+      }
+    },
+    'terminator'
+  );
 }
 
 export default {

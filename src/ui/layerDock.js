@@ -5,7 +5,7 @@ import * as registry from '../core/layerRegistry.js';
 import { glyph } from './glyphs.js';
 import { isMobile, closeAllPanels } from './panels.js';
 
-const $ = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 const HOVER_OPEN_MS = 160;
 const HOVER_CLOSE_MS = 380;
 let mode = null; // null | 'all' | layerId
@@ -91,15 +91,18 @@ function paint(s) {
 
 export function initLayerDock() {
   const rail = $('dock-layers');
-  const layers = registry.all().filter(l => !l.hidden && l.group !== 'mode');
+  const layers = registry.all().filter((l) => !l.hidden && l.group !== 'mode');
   rail.innerHTML = layers
-    .map(l => `<button type="button" class="dock-layer" data-layer-icon="${l.id}" aria-haspopup="dialog" aria-expanded="false" aria-controls="sidebar" style="--layer-color:${/^var\(--[a-z-]+\)$/.test(l.color || '') ? l.color : 'var(--accent)'}">${glyph(l.id) || '<span aria-hidden="true">•</span>'}<i class="dot" aria-hidden="true"></i></button>`)
+    .map(
+      (l) =>
+        `<button type="button" class="dock-layer" data-layer-icon="${l.id}" aria-haspopup="dialog" aria-expanded="false" aria-controls="sidebar" style="--layer-color:${/^var\(--[a-z-]+\)$/.test(l.color || '') ? l.color : 'var(--accent)'}">${glyph(l.id) || '<span aria-hidden="true">•</span>'}<i class="dot" aria-hidden="true"></i></button>`
+    )
     .join(''); // static, developer-defined content only (layer ids, glyph SVG, validated colour)
 
   $('dock-layers-all').addEventListener('click', toggleLayers);
   $('flyout-close').addEventListener('click', closeLayers);
 
-  rail.addEventListener('click', e => {
+  rail.addEventListener('click', (e) => {
     const b = e.target.closest('.dock-layer');
     if (!b) return;
     const id = b.dataset.layerIcon;
@@ -107,7 +110,7 @@ export function initLayerDock() {
     else openLayers(id, { pin: true, from: b });
   });
   // Hover intent (mouse only): open after a short delay, close shortly after leaving icon + card, unless pinned by a click.
-  rail.addEventListener('pointerover', e => {
+  rail.addEventListener('pointerover', (e) => {
     if (e.pointerType !== 'mouse' || isMobile()) return;
     const b = e.target.closest('.dock-layer');
     if (!b || (pinned && mode !== null)) return;
@@ -115,7 +118,7 @@ export function initLayerDock() {
     clearTimeout(closeT);
     openT = setTimeout(() => openLayers(b.dataset.layerIcon, { from: b }), HOVER_OPEN_MS);
   });
-  const leave = e => {
+  const leave = (e) => {
     if (e.pointerType !== 'mouse' || pinned) return;
     clearTimeout(openT);
     const to = e.relatedTarget;
@@ -130,14 +133,14 @@ export function initLayerDock() {
 
   document.addEventListener(
     'pointerdown',
-    e => {
+    (e) => {
       if (mode === null) return;
       if ($('sidebar').contains(e.target) || e.target.closest('.dock-layer, #dock-layers-all')) return;
       closeLayers();
     },
     true
   );
-  document.addEventListener('keydown', e => e.key === 'Escape' && mode !== null && closeLayers());
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && mode !== null && closeLayers());
   addEventListener('resize', () => mode !== null && place());
 
   store.subscribe((s, patch) => (patch.layerStatus || patch.layerVisible) && paint(s));

@@ -27,7 +27,7 @@ describe('orbit', () => {
     const observer = { lat: p0.lat, lon: p0.lon }; // guaranteed visit near t0+3h
     const passes = predictPasses(rec, 350, observer, EPOCH, 24);
     expect(passes.length).toBeGreaterThan(0);
-    const hit = passes.find(p => Math.abs(p.tca - (EPOCH.getTime() + 3 * 3600_000)) < 120_000);
+    const hit = passes.find((p) => Math.abs(p.tca - (EPOCH.getTime() + 3 * 3600_000)) < 120_000);
     expect(hit).toBeTruthy();
     for (const p of passes) {
       expect(p.end.getTime()).toBeGreaterThanOrEqual(p.start.getTime());

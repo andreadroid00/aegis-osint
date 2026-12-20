@@ -10,17 +10,29 @@ export default defineGeoJsonLayer({
   group: 'hazards',
   refreshEvery: 30 * 60_000,
   sourceId: 'gpsjam',
-  legend: [['#ff4a5e', 'ALTO ≥10%'], ['#ffb020', 'MEDIO 2-10%']],
+  legend: [
+    ['#ff4a5e', 'ALTO ≥10%'],
+    ['#ffb020', 'MEDIO 2-10%']
+  ],
   layers: [],
-  deck: { build: lazyViz('gpsjamViz'), pickLayer: 'gpsjam-deck', area: true, anomalyPredicate: f => f.properties?.level === 'high' },
+  deck: { build: lazyViz('gpsjamViz'), pickLayer: 'gpsjam-deck', area: true, anomalyPredicate: (f) => f.properties?.level === 'high' },
   async load() {
     const { data, updated } = await loadDataset('gpsjam');
     const feats = data.features || [];
-    const high = feats.filter(f => f.properties?.level === 'high').length;
-    return { data, stats: { total: feats.length, high, date: data.metadata?.date }, text: `${feats.length} CELLE (${high} ALTE) · DATO ${data.metadata?.date || 'N/D'} · AGG. ${updated || 'N/D'}` };
+    const high = feats.filter((f) => f.properties?.level === 'high').length;
+    return {
+      data,
+      stats: { total: feats.length, high, date: data.metadata?.date },
+      text: `${feats.length} CELLE (${high} ALTE) · DATO ${data.metadata?.date || 'N/D'} · AGG. ${updated || 'N/D'}`
+    };
   },
-  popup: p => ({
+  popup: (p) => ({
     title: `EW // GPS JAMMING (${String(p.level).toUpperCase()})`,
-    rows: [['INTERFERENCE', `${p.pct}% AIRCRAFT`], ['AFFECTED / OK', `${p.bad} BAD / ${p.good} GOOD`], ['H3 CELL', p.hex], ['DATE', p.date]]
+    rows: [
+      ['INTERFERENCE', `${p.pct}% AIRCRAFT`],
+      ['AFFECTED / OK', `${p.bad} BAD / ${p.good} GOOD`],
+      ['H3 CELL', p.hex],
+      ['DATE', p.date]
+    ]
   })
 });

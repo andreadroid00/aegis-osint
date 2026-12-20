@@ -7,7 +7,16 @@ const base = { center: [14.51234, 38.5], zoom: 6.456, bearing: 10, pitch: 20, la
 describe('shareable view', () => {
   it('round-trips the view, rounding coordinates', () => {
     const v = decodeView(encodeView({ ...base, target: { id: 'abc123', coords: [12.5, 41.9] }, t: NOW - 3600_000 }), { now: NOW });
-    expect(v).toMatchObject({ center: [14.5123, 38.5], zoom: 6.46, bearing: 10, pitch: 20, globe: true, layers: ['firms', 'aircraft'], target: { id: 'abc123', coords: [12.5, 41.9] }, t: NOW - 3600_000 });
+    expect(v).toMatchObject({
+      center: [14.5123, 38.5],
+      zoom: 6.46,
+      bearing: 10,
+      pitch: 20,
+      globe: true,
+      layers: ['firms', 'aircraft'],
+      target: { id: 'abc123', coords: [12.5, 41.9] },
+      t: NOW - 3600_000
+    });
   });
   it('is URL-safe', () => {
     expect(encodeView(base)).toMatch(/^[A-Za-z0-9_-]+$/);
@@ -16,7 +25,10 @@ describe('shareable view', () => {
     for (const bad of [null, '', 'not base64!', '%%%', 'e30', btoa('[]'), 'x'.repeat(2500)]) expect(decodeView(bad)).toBeNull();
   });
   it('clamps out-of-range numbers and drops bad ids', () => {
-    const raw = btoa(JSON.stringify({ c: [999, 99, 80, 9999, 400], l: ['ok', '<script>', 'A B', 5, 'x'.repeat(40)], s: { i: '<img onerror=1>', c: [1, 2] } })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const raw = btoa(JSON.stringify({ c: [999, 99, 80, 9999, 400], l: ['ok', '<script>', 'A B', 5, 'x'.repeat(40)], s: { i: '<img onerror=1>', c: [1, 2] } }))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
     const v = decodeView(raw);
     expect(v.center).toEqual([180, 85]);
     expect(v.zoom).toBe(22);

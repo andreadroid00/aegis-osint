@@ -10,12 +10,16 @@ describe('tension score', () => {
   });
   it('every point is traceable and saturates at the cap', () => {
     const t = computeTension({ news: { critical: 9999 }, gpsjam: { high: 45 }, firms: { high: 0 }, earthquakes: { major: 2 }, conflicts: { total: 6 }, outages: { major: 1 } });
-    expect(t.parts.find(p => p.id === 'news').points).toBe(25);
-    expect(t.parts.find(p => p.id === 'ew').points).toBe(10);
+    expect(t.parts.find((p) => p.id === 'news').points).toBe(25);
+    expect(t.parts.find((p) => p.id === 'ew').points).toBe(10);
     expect(t.known).toBe(6);
     expect(t.score).toBe(Math.round(t.parts.reduce((a, p) => a + p.points, 0)));
   });
-  it('never exceeds 100', () => expect(computeTension({ news: { critical: 1e6 }, gpsjam: { high: 1e6 }, firms: { high: 1e6 }, earthquakes: { major: 1e6 }, conflicts: { total: 1e6 }, outages: { major: 1e6 } }).score).toBe(100));
+  it('never exceeds 100', () =>
+    expect(
+      computeTension({ news: { critical: 1e6 }, gpsjam: { high: 1e6 }, firms: { high: 1e6 }, earthquakes: { major: 1e6 }, conflicts: { total: 1e6 }, outages: { major: 1e6 } })
+        .score
+    ).toBe(100));
 });
 
 describe('history', () => {

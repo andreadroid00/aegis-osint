@@ -3,7 +3,7 @@ import { copyViewLink } from '../core/urlState.js';
 import { setOpen } from './panels.js';
 
 // Copies a link to the whole current scene (view, layers, timeline instant, open target); `coords` is kept for callers.
-export const shareView = label => copyViewLink(label);
+export const shareView = (label) => copyViewLink(label);
 
 export function askAi(question) {
   setOpen('intel-panel', true);

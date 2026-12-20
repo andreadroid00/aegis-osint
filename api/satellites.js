@@ -15,12 +15,16 @@ const TTL = 6 * 3600_000;
 const GROUPS = ['resource', 'stations', 'weather'];
 
 async function fromCelesTrak() {
-  return guarded('celestrak', async () => {
-    const texts = await Promise.all(GROUPS.map(g => fetchText(`https://celestrak.org/NORAD/elements/gp.php?GROUP=${g}&FORMAT=tle`, { timeout: 6000 }).catch(() => '')));
-    const text = texts.join('\n');
-    if (!text.trim()) throw new Error('CELESTRAK_EMPTY');
-    return text;
-  }, log);
+  return guarded(
+    'celestrak',
+    async () => {
+      const texts = await Promise.all(GROUPS.map((g) => fetchText(`https://celestrak.org/NORAD/elements/gp.php?GROUP=${g}&FORMAT=tle`, { timeout: 6000 }).catch(() => '')));
+      const text = texts.join('\n');
+      if (!text.trim()) throw new Error('CELESTRAK_EMPTY');
+      return text;
+    },
+    log
+  );
 }
 
 export default async function handler() {

@@ -3,10 +3,10 @@ import { safeUrl } from '../lib/escape.js';
 
 let cams = [];
 let active = null;
-const $ = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 
 // Only Windy players may be framed; everything else falls back to the still image.
-const playerOk = u => {
+const playerOk = (u) => {
   const s = safeUrl(u);
   if (!s) return '';
   try {
@@ -21,7 +21,7 @@ export function setCams(list) {
   cams = list;
   const sw = $('cctv-switcher');
   sw.replaceChildren(
-    ...cams.slice(0, 20).map(w => {
+    ...cams.slice(0, 20).map((w) => {
       const b = document.createElement('button');
       b.className = 'cctv-chip';
       b.dataset.id = w.id;
@@ -60,7 +60,7 @@ export function openCctv(cam, fly = false) {
   $('cctv-title').textContent = cam.title.toUpperCase();
   $('cctv-meta').textContent = `${loc ? loc + ' | ' : ''}${cam.lat.toFixed(3)}°, ${cam.lon.toFixed(3)}° | ${feed}`;
   $('cctv-modal').classList.add('open');
-  document.querySelectorAll('.cctv-chip').forEach(c => c.classList.toggle('active', c.dataset.id === cam.id));
+  document.querySelectorAll('.cctv-chip').forEach((c) => c.classList.toggle('active', c.dataset.id === cam.id));
   setMode(cam.live || cam.day ? 'player' : 'img');
   if (fly) ctx.map.flyTo({ center: [cam.lon, cam.lat], zoom: Math.max(ctx.map.getZoom(), 8), speed: 1.4 });
   ctx.log(`CCTV LOCKED: ${cam.title}`);
@@ -76,7 +76,7 @@ export function closeCctv() {
   $('cctv-iframe').src = '';
 }
 
-export const findCam = id => cams.find(c => c.id === id);
+export const findCam = (id) => cams.find((c) => c.id === id);
 
 export function initCctv() {
   $('btn-cam-player').addEventListener('click', () => setMode('player'));

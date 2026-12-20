@@ -83,7 +83,26 @@ async function boot(basemap) {
   initLog(document.getElementById('log-feed'));
   registerBuiltinIcons();
 
-  [fusion, satellites, terminator, imagery, terrain, weather, cables, outages, spaceweather, gpsjam, firms, conflicts, earthquakes, hazards, webcams, ships, aircraft, whatif].forEach(registry.register);
+  [
+    fusion,
+    satellites,
+    terminator,
+    imagery,
+    terrain,
+    weather,
+    cables,
+    outages,
+    spaceweather,
+    gpsjam,
+    firms,
+    conflicts,
+    earthquakes,
+    hazards,
+    webcams,
+    ships,
+    aircraft,
+    whatif
+  ].forEach(registry.register);
 
   const shared = sharedViewAtBoot();
   applySharedLayers(shared);
@@ -114,7 +133,11 @@ async function boot(basemap) {
 
   // A shared link (#c=lon,lat,zoom) wins over the saved view.
   const m = /#c=(-?[\d.]+),(-?[\d.]+),([\d.]+)/.exec(location.hash);
-  const view = shared ? { center: shared.center, zoom: shared.zoom, pitch: shared.pitch, bearing: shared.bearing } : m ? { center: [Number(m[1]), Number(m[2])], zoom: Number(m[3]), pitch: 0, bearing: 0 } : read('aegis_view', null);
+  const view = shared
+    ? { center: shared.center, zoom: shared.zoom, pitch: shared.pitch, bearing: shared.bearing }
+    : m
+      ? { center: [Number(m[1]), Number(m[2])], zoom: Number(m[3]), pitch: 0, bearing: 0 }
+      : read('aegis_view', null);
   const intro = !m && !shared && shouldRunIntro();
   const fullView = { center: view?.center || [14.5, 38.5], zoom: view?.zoom ?? 3.2, pitch: view?.pitch || 0, bearing: view?.bearing || 0 };
   await createMap('map', {
@@ -137,7 +160,11 @@ async function boot(basemap) {
       if (intro) runIntro(fullView, () => initAutoRotate());
       else initAutoRotate();
       // reflect persisted mode state on the buttons
-      for (const [id, btn] of [['terminator', 'btn-terminator'], ['imagery', 'btn-sat'], ['terrain', 'btn-3d']]) {
+      for (const [id, btn] of [
+        ['terminator', 'btn-terminator'],
+        ['imagery', 'btn-sat'],
+        ['terrain', 'btn-3d']
+      ]) {
         document.getElementById(btn).classList.toggle('active', registry.isVisible(id));
       }
     },
@@ -150,9 +177,17 @@ async function boot(basemap) {
   ctx.map.on('moveend', () => {
     if (isRotating()) return; // idle spin must not overwrite the user's saved view
     const c = ctx.map.getCenter();
-    localStorage.setItem('aegis_view', JSON.stringify({ center: [Number(c.lng.toFixed(4)), Number(c.lat.toFixed(4))], zoom: Number(ctx.map.getZoom().toFixed(2)), pitch: ctx.map.getPitch(), bearing: ctx.map.getBearing() }));
+    localStorage.setItem(
+      'aegis_view',
+      JSON.stringify({
+        center: [Number(c.lng.toFixed(4)), Number(c.lat.toFixed(4))],
+        zoom: Number(ctx.map.getZoom().toFixed(2)),
+        pitch: ctx.map.getPitch(),
+        bearing: ctx.map.getBearing()
+      })
+    );
   });
-  ctx.map.on('error', e => {
+  ctx.map.on('error', (e) => {
     const id = e?.sourceId;
     if (id === 'vessels') {
       ctx.log('AIS TILES NON RAGGIUNGIBILI', 'warn');
@@ -163,10 +198,16 @@ async function boot(basemap) {
   window.__aegis = debug ? { ctx, store, registry, setTheme, pickDeck, perfCounters, aircraftTools, timelineTools } : undefined;
   if (debug) {
     // dev counter for the performance criteria: aircraft rebuilds must track NEW reports, not polls
-    every('perf-log', () => {
-      const c = perfCounters();
-      ctx.log(`PERF · ADS-B poll ${c.airPolls} (nuovi ${c.airNewReports}, ripetuti ${c.airSameReports}) · rebuild aerei ${c.airRebuilds} · tick posizione ${c.airPositionTicks} · ${ctx.fpsSummary || ''}`);
-    }, 60_000);
+    every(
+      'perf-log',
+      () => {
+        const c = perfCounters();
+        ctx.log(
+          `PERF · ADS-B poll ${c.airPolls} (nuovi ${c.airNewReports}, ripetuti ${c.airSameReports}) · rebuild aerei ${c.airRebuilds} · tick posizione ${c.airPositionTicks} · ${ctx.fpsSummary || ''}`
+        );
+      },
+      60_000
+    );
   }
 }
 
@@ -175,7 +216,7 @@ registerBuiltinIcons();
 // Boot does not wait for a slow probe: after 400 ms we start on our basemap; core/map.js falls back to
 // Carto by itself if the vector tiles then fail. maplibre-gl downloads in parallel.
 const probe = probeBasemap();
-const quickProbe = Promise.race([probe, new Promise(r => setTimeout(() => r('aegis'), 400))]);
+const quickProbe = Promise.race([probe, new Promise((r) => setTimeout(() => r('aegis'), 400))]);
 Promise.all([preloadIcons(), quickProbe, loadMapLib()]).then(([, basemap]) => boot(basemap));
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

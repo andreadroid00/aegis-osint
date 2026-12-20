@@ -13,7 +13,7 @@ describe('escape', () => {
     const evil = '<script>1</script>';
     expect(String(html`<b>${evil}</b>`)).toBe('<b>&lt;script&gt;1&lt;/script&gt;</b>');
     expect(String(html`<p>${html`<i>${evil}</i>`}${raw('<hr>')}</p>`)).toBe('<p><i>&lt;script&gt;1&lt;/script&gt;</i><hr></p>');
-    expect(String(html`${[html`<a>`, '<'].map(x => x)}`)).toBe('<a>&lt;');
+    expect(String(html`${[html`<a>`, '<'].map((x) => x)}`)).toBe('<a>&lt;');
   });
   it('safeUrl only allows http(s)', () => {
     expect(safeUrl('https://a.com/x?y=1')).toBe('https://a.com/x?y=1');
@@ -49,23 +49,44 @@ describe('geodesy', () => {
   });
   it('circle containing the pole covers the whole latitude cap without lon wrap artefacts', () => {
     const g = circleGeometry(0, 89, 500);
-    const rings = g.type === 'Polygon' ? [g.coordinates[0]] : g.coordinates.map(p => p[0]);
-    const maxLat = Math.max(...rings.flat().map(p => p[1]));
+    const rings = g.type === 'Polygon' ? [g.coordinates[0]] : g.coordinates.map((p) => p[0]);
+    const maxLat = Math.max(...rings.flat().map((p) => p[1]));
     expect(maxLat).toBe(90);
     for (const r of rings) for (const [lo] of r) expect(Math.abs(lo)).toBeLessThanOrEqual(180.0001);
   });
   it('splits a line crossing the antimeridian (both directions)', () => {
-    const east = splitLineAtAntimeridian([[170, 0], [179, 10], [-179, 12], [-170, 20]]);
+    const east = splitLineAtAntimeridian([
+      [170, 0],
+      [179, 10],
+      [-179, 12],
+      [-170, 20]
+    ]);
     expect(east).toHaveLength(2);
     expect(east[0].at(-1)[0]).toBe(180);
     expect(east[1][0][0]).toBe(-180);
-    const west = splitLineAtAntimeridian([[-170, 0], [-179, 10], [179, 12]]);
+    const west = splitLineAtAntimeridian([
+      [-170, 0],
+      [-179, 10],
+      [179, 12]
+    ]);
     expect(west[0].at(-1)[0]).toBe(-180);
     expect(west[1][0][0]).toBe(180);
-    expect(splitLineAtAntimeridian([[0, 0], [10, 10]])).toHaveLength(1);
+    expect(
+      splitLineAtAntimeridian([
+        [0, 0],
+        [10, 10]
+      ])
+    ).toHaveLength(1);
   });
   it('splitRing leaves in-range rings untouched', () => {
-    expect(splitRingAtAntimeridian([[0, 0], [10, 0], [10, 10], [0, 0]])).toHaveLength(1);
+    expect(
+      splitRingAtAntimeridian([
+        [0, 0],
+        [10, 0],
+        [10, 10],
+        [0, 0]
+      ])
+    ).toHaveLength(1);
   });
 });
 
@@ -98,12 +119,32 @@ describe('air grid', () => {
 import { minPathDistanceKm } from '../src/lib/geo.js';
 describe('minPathDistanceKm', () => {
   it('catches a long straight segment that has no vertex nearby', () => {
-    const line = { type: 'LineString', coordinates: [[0, 0], [20, 0]] };
+    const line = {
+      type: 'LineString',
+      coordinates: [
+        [0, 0],
+        [20, 0]
+      ]
+    };
     expect(minPathDistanceKm(0.5, 10, line)).toBeLessThan(60); // ~55 km north of the midpoint
     expect(minPathDistanceKm(30, 10, line)).toBeGreaterThan(3000);
   });
   it('handles MultiLineString and unsupported geometry', () => {
-    expect(minPathDistanceKm(0, 5, { type: 'MultiLineString', coordinates: [[[0, 10], [1, 10]], [[4, 0], [6, 0]]] })).toBeLessThan(13); // sampling tolerance is stepKm/2
+    expect(
+      minPathDistanceKm(0, 5, {
+        type: 'MultiLineString',
+        coordinates: [
+          [
+            [0, 10],
+            [1, 10]
+          ],
+          [
+            [4, 0],
+            [6, 0]
+          ]
+        ]
+      })
+    ).toBeLessThan(13); // sampling tolerance is stepKm/2
     expect(minPathDistanceKm(0, 0, { type: 'Point', coordinates: [0, 0] })).toBe(Infinity);
   });
 });

@@ -9,8 +9,8 @@ export function sparkline(values, { color = 'var(--accent)', width = 300, height
   const min = Math.min(...v);
   const max = Math.max(...v);
   const span = max - min || 1;
-  const x = i => pad + (i / (v.length - 1)) * (width - pad * 2);
-  const y = n => height - pad - ((n - min) / span) * (height - pad * 2);
+  const x = (i) => pad + (i / (v.length - 1)) * (width - pad * 2);
+  const y = (n) => height - pad - ((n - min) / span) * (height - pad * 2);
   const pts = v.map((n, i) => `${x(i).toFixed(1)},${y(n).toFixed(1)}`);
   const area = `${pad},${height - pad} ${pts.join(' ')} ${(width - pad).toFixed(1)},${height - pad}`;
   const last = pts[pts.length - 1].split(',');

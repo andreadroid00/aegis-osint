@@ -17,7 +17,10 @@ const SHARED_TTL = 30 * 60_000;
 const CDN_SHARED = 's-maxage=1800, stale-while-revalidate=3600';
 
 async function callGemini(apiKey, prompt) {
-  const models = (process.env.GEMINI_MODELS || '').split(',').map(s => s.trim()).filter(Boolean);
+  const models = (process.env.GEMINI_MODELS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   let lastError = 'AI_UNAVAILABLE';
   for (const model of models.length ? models : DEFAULT_MODELS) {
     try {
@@ -36,7 +39,10 @@ async function callGemini(apiKey, prompt) {
         lastError = data?.error?.message || `HTTP_${res.status}`;
         continue;
       }
-      const reply = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n').trim();
+      const reply = (data?.candidates?.[0]?.content?.parts || [])
+        .map((p) => p.text || '')
+        .join('\n')
+        .trim();
       if (reply) return { reply, model };
     } catch (e) {
       lastError = e?.message || 'NETWORK_ERROR';
@@ -74,7 +80,9 @@ export default async function handler(request) {
       area = validateArea(body.areaContext);
       if (!area) return fail(400, 'INVALID_AREA_CONTEXT');
     } else if (mode === 'ask') {
-      question = String(body.question || '').trim().slice(0, 500);
+      question = String(body.question || '')
+        .trim()
+        .slice(0, 500);
       if (question.length < 3) return fail(400, 'QUESTION_REQUIRED');
     } else {
       sim = validateSim(body.simContext);
@@ -103,8 +111,8 @@ export default async function handler(request) {
     if (mode === 'area') {
       // Headlines come from the server's own news fetch (geotagged within range), never from the client.
       const { items } = await loadNews();
-      const near = items.filter(n => n.geo && haversineKm(area.lat, area.lon, n.geo.lat, n.geo.lon) <= area.radiusKm + 250).slice(0, 12);
-      digest = near.length ? buildDigest(near, 12) : '<untrusted_news>\n(nessuna notizia geotaggata nell\'area)\n</untrusted_news>';
+      const near = items.filter((n) => n.geo && haversineKm(area.lat, area.lon, n.geo.lat, n.geo.lon) <= area.radiusKm + 250).slice(0, 12);
+      digest = near.length ? buildDigest(near, 12) : "<untrusted_news>\n(nessuna notizia geotaggata nell'area)\n</untrusted_news>";
     } else if (mode !== 'cascade') {
       // The server fetches news itself: client-supplied items are never trusted.
       const { items } = await loadNews();

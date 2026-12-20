@@ -16,17 +16,35 @@ registerBuiltinIcons();
 const root = document.getElementById('sg-root');
 
 const groups = {
-  'Superfici': ['--bg', '--bg-space', '--glass-solid', '--surface-solid'],
-  'Testo': ['--text', '--text-strong', '--text-dim'],
-  'Semantici': ['--accent', '--crit', '--warn', '--ok', '--info', '--violet'],
-  'Dati (Okabe-Ito, sicuri per daltonici)': ['--d-civ', '--d-mil', '--d-tanker', '--d-cargo', '--d-pass', '--d-fish', '--d-pleasure', '--d-tug', '--d-other', '--d-fire', '--d-jam', '--d-conflict', '--d-quake', '--d-cable']
+  Superfici: ['--bg', '--bg-space', '--glass-solid', '--surface-solid'],
+  Testo: ['--text', '--text-strong', '--text-dim'],
+  Semantici: ['--accent', '--crit', '--warn', '--ok', '--info', '--violet'],
+  'Dati (Okabe-Ito, sicuri per daltonici)': [
+    '--d-civ',
+    '--d-mil',
+    '--d-tanker',
+    '--d-cargo',
+    '--d-pass',
+    '--d-fish',
+    '--d-pleasure',
+    '--d-tug',
+    '--d-other',
+    '--d-fire',
+    '--d-jam',
+    '--d-conflict',
+    '--d-quake',
+    '--d-cable'
+  ]
 };
 
-const swatches = names => `<div class="grid">${names.map(n => `<div class="sw"><i style="background:var(${n})"></i><span>${n}</span><small data-val="${n}"></small></div>`).join('')}</div>`;
+const swatches = (names) =>
+  `<div class="grid">${names.map((n) => `<div class="sw"><i style="background:var(${n})"></i><span>${n}</span><small data-val="${n}"></small></div>`).join('')}</div>`;
 
 root.innerHTML = `
   <h2>PALETTE</h2>
-  ${Object.entries(groups).map(([t, n]) => `<p class="mono" style="color:var(--text-dim);margin:12px 0 6px">${t}</p>${swatches(n)}`).join('')}
+  ${Object.entries(groups)
+    .map(([t, n]) => `<p class="mono" style="color:var(--text-dim);margin:12px 0 6px">${t}</p>${swatches(n)}`)
+    .join('')}
 
   <h2>TIPOGRAFIA</h2>
   <div class="stage" style="background:var(--glass-solid)">
@@ -62,17 +80,21 @@ root.innerHTML = `
   </div></div>
 
   <h2>ICONE MAPPA (rasterizzate a 32 px, tutte rivolte verso l'alto)</h2>
-  <div class="icons">${iconSvgs().map(([n, svg]) => `<figure>${svg.replace(/width="\d+" height="\d+"/, '')}${n}</figure>`).join('')}</div>
+  <div class="icons">${iconSvgs()
+    .map(([n, svg]) => `<figure>${svg.replace(/width="\d+" height="\d+"/, '')}${n}</figure>`)
+    .join('')}</div>
   <h2>GLIFI UI (24 px, tratto 1.6)</h2>
-  <div class="icons" style="color:var(--accent)">${Object.entries(GLYPHS).map(([n, svg]) => `<figure>${svg.replace('width="16" height="16"', '')}${n}</figure>`).join('')}</div>
+  <div class="icons" style="color:var(--accent)">${Object.entries(GLYPHS)
+    .map(([n, svg]) => `<figure>${svg.replace('width="16" height="16"', '')}${n}</figure>`)
+    .join('')}</div>
 
   <h2>CONTRASTO TESTO (WCAG AA ≥ 4.5:1)</h2>
   <div class="contrast" id="sg-contrast"></div>
 `;
 
-const lum = hex => {
+const lum = (hex) => {
   const n = parseInt(hex.slice(1), 16);
-  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(x => {
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((x) => {
     x /= 255;
     return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
   });
@@ -85,10 +107,10 @@ const ratio = (a, b) => {
 
 function refresh() {
   const c = getComputedStyle(document.documentElement);
-  const val = n => c.getPropertyValue(n).trim();
-  document.querySelectorAll('[data-val]').forEach(el => (el.textContent = val(el.dataset.val)));
+  const val = (n) => c.getPropertyValue(n).trim();
+  document.querySelectorAll('[data-val]').forEach((el) => (el.textContent = val(el.dataset.val)));
   const bg = val('--glass-solid');
-  const rows = ['--text', '--text-strong', '--text-dim', '--accent', '--crit', '--warn', '--ok', '--info', '--violet'].map(n => {
+  const rows = ['--text', '--text-strong', '--text-dim', '--accent', '--crit', '--warn', '--ok', '--info', '--violet'].map((n) => {
     const r = ratio(val(n), bg);
     return `<div><span class="${r >= 4.5 ? 'ok' : 'bad'}">${r.toFixed(2)}:1</span> ${n} su ${bg}</div>`;
   });

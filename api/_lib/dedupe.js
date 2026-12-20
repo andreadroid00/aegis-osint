@@ -11,7 +11,11 @@ export function normalizeTitle(t) {
 }
 
 export function tokens(t) {
-  return new Set(normalizeTitle(t).split(' ').filter(w => w.length > 2 && !STOP.has(w)));
+  return new Set(
+    normalizeTitle(t)
+      .split(' ')
+      .filter((w) => w.length > 2 && !STOP.has(w))
+  );
 }
 
 export function jaccard(a, b) {
@@ -30,7 +34,7 @@ export function dedupeNews(items, threshold = 0.7) {
     const key = normalizeTitle(item.title);
     if (!key || seen.has(key)) continue;
     const tk = tokens(item.title);
-    if (tk.size >= 4 && keptTokens.some(o => jaccard(tk, o) >= threshold)) continue;
+    if (tk.size >= 4 && keptTokens.some((o) => jaccard(tk, o) >= threshold)) continue;
     seen.add(key);
     kept.push(item);
     keptTokens.push(tk);

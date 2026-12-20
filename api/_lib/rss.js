@@ -1,5 +1,22 @@
 // Dependency-free RSS 2.0 / Atom / RDF (RSS 1.0) parser that works on any runtime (no DOMParser).
-const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', ndash: '–', mdash: '—', hellip: '…', euro: '€', laquo: '«', raquo: '»' };
+const NAMED = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  rsquo: '’',
+  lsquo: '‘',
+  rdquo: '”',
+  ldquo: '“',
+  ndash: '–',
+  mdash: '—',
+  hellip: '…',
+  euro: '€',
+  laquo: '«',
+  raquo: '»'
+};
 
 export function decodeEntities(s) {
   return String(s)
@@ -36,7 +53,9 @@ function attr(tagSrc, name) {
 }
 
 export function stripTags(html) {
-  return decodeEntities(String(html || '').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+  return decodeEntities(String(html || '').replace(/<[^>]*>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function firstImgFromHtml(html) {
@@ -45,14 +64,14 @@ function firstImgFromHtml(html) {
 }
 
 function pickImage(block, descHtml) {
-  const media = [...block.matchAll(/<media:(?:content|thumbnail)\b[^>]*>/gi)].map(m => m[0]);
+  const media = [...block.matchAll(/<media:(?:content|thumbnail)\b[^>]*>/gi)].map((m) => m[0]);
   for (const t of media) {
     const type = attr(t, 'type');
     const medium = attr(t, 'medium');
     const url = attr(t, 'url');
     if (url && (!type || type.startsWith('image')) && (!medium || medium === 'image')) return url;
   }
-  const enc = [...block.matchAll(/<enclosure\b[^>]*>/gi)].map(m => m[0]).find(t => /image/i.test(attr(t, 'type')) || /\.(jpe?g|png|webp|gif)(\?|$)/i.test(attr(t, 'url')));
+  const enc = [...block.matchAll(/<enclosure\b[^>]*>/gi)].map((m) => m[0]).find((t) => /image/i.test(attr(t, 'type')) || /\.(jpe?g|png|webp|gif)(\?|$)/i.test(attr(t, 'url')));
   if (enc) return attr(enc, 'url');
   return firstImgFromHtml(descHtml);
 }
@@ -73,8 +92,8 @@ export function parseFeed(xml) {
     const title = stripTags(tagText(block, 'title'));
     let link = '';
     if (isAtom) {
-      const links = [...block.matchAll(/<link\b[^>]*>/gi)].map(m => m[0]);
-      const alt = links.find(l => !attr(l, 'rel') || attr(l, 'rel') === 'alternate') || links[0];
+      const links = [...block.matchAll(/<link\b[^>]*>/gi)].map((m) => m[0]);
+      const alt = links.find((l) => !attr(l, 'rel') || attr(l, 'rel') === 'alternate') || links[0];
       link = alt ? attr(alt, 'href') : '';
     } else {
       link = stripTags(tagText(block, 'link'));

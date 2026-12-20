@@ -66,7 +66,13 @@ function dossierData(p, expanded) {
     ],
     alert: EMERGENCY_LABEL[p.squawk] || '',
     links: p.hex ? [{ href: `https://globe.adsbexchange.com/?icao=${encodeURIComponent(p.hex)}`, label: 'ADSBX TELEMETRY' }] : [],
-    actions: [expandAction(expanded), { id: 'trail', label: tracked ? 'STOP SCIA' : 'SCIA', active: tracked }, { id: 'lock', label: locked ? 'UNLOCK' : 'LOCK CAM', active: locked }, { id: 'share', label: 'CONDIVIDI' }, { id: 'ask', label: 'CHIEDI ALL\'AI' }]
+    actions: [
+      expandAction(expanded),
+      { id: 'trail', label: tracked ? 'STOP SCIA' : 'SCIA', active: tracked },
+      { id: 'lock', label: locked ? 'UNLOCK' : 'LOCK CAM', active: locked },
+      { id: 'share', label: 'CONDIVIDI' },
+      { id: 'ask', label: "CHIEDI ALL'AI" }
+    ]
   };
 }
 
@@ -75,11 +81,21 @@ function openAir(p, coords) {
   openDossier({
     id,
     coords,
-    build: expanded => dossierData(byId.get(id) || p, expanded),
+    build: (expanded) => dossierData(byId.get(id) || p, expanded),
     onAction: (a, ctl) => {
       const cur = byId.get(id) || p;
       const c = ctl.popup.getLngLat();
-      if (a === 'trail') tactical.toggleTrack({ kind: 'air', id, label: cur.callsign, color: cur.mil ? '#ff2a4b' : '#00f0ff', coords: [c.lng, c.lat], hdg: cur.hdgNum, speedKn: cur.gsKnots, hex: cur.hex });
+      if (a === 'trail')
+        tactical.toggleTrack({
+          kind: 'air',
+          id,
+          label: cur.callsign,
+          color: cur.mil ? '#ff2a4b' : '#00f0ff',
+          coords: [c.lng, c.lat],
+          hdg: cur.hdgNum,
+          speedKn: cur.gsKnots,
+          hex: cur.hex
+        });
       if (a === 'lock') tactical.toggleLock({ kind: 'air', id, label: cur.callsign, coords: [c.lng, c.lat] });
       if (a === 'share') shareView(cur.callsign, [c.lng, c.lat]);
       if (a === 'ask') askAi(`Cosa può dirmi su ${cur.callsign} (${cur.type}, ${cur.reg}) e sul contesto operativo in quest'area?`);
@@ -87,7 +103,7 @@ function openAir(p, coords) {
   });
 }
 
-const position = w => interpolate(w.properties, posDt);
+const position = (w) => interpolate(w.properties, posDt);
 
 function iconDefs() {
   return (icons ||= iconAtlas(['plane-civ', 'plane-mil']));
@@ -127,7 +143,7 @@ function viewFilter() {
   const n = b.getNorth();
   const mx = (e - w) * 0.35;
   const my = (n - s0) * 0.35;
-  return p => {
+  return (p) => {
     if (p.baseLat < s0 - my || p.baseLat > n + my) return false;
     let lon = p.baseLon;
     while (lon < w - mx) lon += 360;
@@ -181,15 +197,15 @@ function computeLabels() {
     cands.push({ id: p.trackId, w, prio: labelPriority(p, sel), pin: p.trackId === sel, box: labelBox(pt.x, pt.y, p.callsign, line2, labelOpts) });
   }
   const keep = declutter(cands, W, H, { obstacles: uiObstacles(map) });
-  labels = cands.filter(c => keep.has(c.id)).map(c => c.w);
+  labels = cands.filter((c) => keep.has(c.id)).map((c) => c.w);
   bump('labelPasses');
 }
 
 /** Filter the current report into the drawn set. Runs on NEW data or a filter change only. */
 function rebuild(reason = 'data') {
   const inView = viewFilter();
-  items = all.filter(w => inView(w.properties) && passesFilter(w.properties));
-  halo = items.filter(w => w.properties.mil === 1 || w.properties.emergency);
+  items = all.filter((w) => inView(w.properties) && passesFilter(w.properties));
+  halo = items.filter((w) => w.properties.mil === 1 || w.properties.emergency);
   bump(reason === 'view' ? 'airViewFilters' : 'airRebuilds');
   computeLabels();
   // the status counts every flight that passes the filters, not only those in view
@@ -238,7 +254,16 @@ export const aircraftTools = {
     for (const p of raw) {
       if (p.callsign.includes(queryUpper) || p.reg.includes(queryUpper) || p.type.includes(queryUpper) || p.hex.includes(queryUpper)) {
         const [lon, lat] = interpolate(p, dt);
-        out.push({ kind: 'air', title: `${p.callsign} · ${p.type} (${p.reg})`, sub: `${p.alt} · ${p.vel}`, badge: p.mil ? 'MIL AIR' : 'AIR', badgeColor: p.mil ? 'var(--red)' : 'var(--cyan)', lon, lat, open: () => openAir(p, [lon, lat]) });
+        out.push({
+          kind: 'air',
+          title: `${p.callsign} · ${p.type} (${p.reg})`,
+          sub: `${p.alt} · ${p.vel}`,
+          badge: p.mil ? 'MIL AIR' : 'AIR',
+          badgeColor: p.mil ? 'var(--red)' : 'var(--cyan)',
+          lon,
+          lat,
+          open: () => openAir(p, [lon, lat])
+        });
         if (out.length >= 5) break;
       }
     }
@@ -246,19 +271,31 @@ export const aircraftTools = {
   },
   /** Military aircraft and emergency squawks currently in the feed (regional coverage only). */
   notable() {
-    return raw.filter(p => p.mil === 1 || isEmergencySquawk(p.squawk)).map(p => ({ id: p.trackId, callsign: p.callsign, type: p.type, lat: p.baseLat, lon: p.baseLon, mil: p.mil === 1, squawk: p.squawk, emergency: isEmergencySquawk(p.squawk), ts: lastTs }));
+    return raw
+      .filter((p) => p.mil === 1 || isEmergencySquawk(p.squawk))
+      .map((p) => ({
+        id: p.trackId,
+        callsign: p.callsign,
+        type: p.type,
+        lat: p.baseLat,
+        lon: p.baseLon,
+        mil: p.mil === 1,
+        squawk: p.squawk,
+        emergency: isEmergencySquawk(p.squawk),
+        ts: lastTs
+      }));
   },
   /** Debug: screen boxes of the labels currently drawn (overlap checks in the perf harness). */
   labelBoxes() {
     const map = ctx.map;
-    return labels.map(w => {
+    return labels.map((w) => {
       const pt = map.project(position(w));
       return labelBox(pt.x, pt.y, w.properties.callsign, labelOpts.twoLine ? w.properties.altLabel : '', labelOpts);
     });
   },
   /** All aircraft within radiusKm of a point (used by WHAT-IF; real data, not just what is rendered). */
   within(lat, lon, radiusKm, haversine) {
-    return raw.filter(p => haversine(lat, lon, p.baseLat, p.baseLon) <= radiusKm);
+    return raw.filter((p) => haversine(lat, lon, p.baseLat, p.baseLon) <= radiusKm);
   }
 };
 
@@ -272,8 +309,26 @@ export default {
   essential: true, // keeps polling during map gestures
   refreshEvery: 5000,
   filters: [
-    { key: 'type', type: 'select', options: [['all', 'NATURA: TUTTI'], ['civ', 'SOLO CIVILI'], ['mil', 'SOLO MILITARI'], ['emg', 'EMERGENZE (7700)']] },
-    { key: 'alt', type: 'select', options: [['all', 'QUOTA: TUTTE'], ['high', 'ALTA (>30k ft)'], ['mid', 'MEDIA (10k-30k)'], ['low', 'BASSA (<10k ft)']] },
+    {
+      key: 'type',
+      type: 'select',
+      options: [
+        ['all', 'NATURA: TUTTI'],
+        ['civ', 'SOLO CIVILI'],
+        ['mil', 'SOLO MILITARI'],
+        ['emg', 'EMERGENZE (7700)']
+      ]
+    },
+    {
+      key: 'alt',
+      type: 'select',
+      options: [
+        ['all', 'QUOTA: TUTTE'],
+        ['high', 'ALTA (>30k ft)'],
+        ['mid', 'MEDIA (10k-30k)'],
+        ['low', 'BASSA (<10k ft)']
+      ]
+    },
     { key: 'search', type: 'text', placeholder: 'FILTRA CALLSIGN / TIPO (es. RYR, NATO, C130)...' }
   ],
 
@@ -283,15 +338,15 @@ export default {
     inited = true;
     registerDeck('aircraft', {
       visible: isVisible('aircraft'),
-      build: f => aircraftViz({ items, halo, labels, labelOpts, posKey, position, icons: iconDefs(), light: store.get().theme === 'light', perf: f.perf }, f)
+      build: (f) => aircraftViz({ items, halo, labels, labelOpts, posKey, position, icons: iconDefs(), light: store.get().theme === 'light', perf: f.perf }, f)
     });
-    registerInteractive('air-deck', { click: f => openAir(f.properties, interpolate(f.properties, (Date.now() - lastTs) / 1000)) });
+    registerInteractive('air-deck', { click: (f) => openAir(f.properties, interpolate(f.properties, (Date.now() - lastTs) / 1000)) });
     store.subscribe((_s, patch) => {
       if (patch.anomaliesOnly !== undefined) rebuild('filter');
       else if (patch.tracked !== undefined) computeLabels();
     });
     // deck.gl rasterises its glyph atlas once: wait for the bundled font, never bake a fallback font
-    Promise.all(['700 13px "JetBrains Mono"', '400 11px "JetBrains Mono"'].map(f => document.fonts.load(f)))
+    Promise.all(['700 13px "JetBrains Mono"', '400 11px "JetBrains Mono"'].map((f) => document.fonts.load(f)))
       .catch(() => {})
       .then(() => {
         fontsReady = true;
@@ -352,8 +407,8 @@ export default {
       provider = json.data.provider || provider;
       const parsed = json.data.ac.map(parseAircraft).filter(Boolean);
       raw = parsed;
-      byId = new Map(parsed.map(p => [p.trackId, p]));
-      all = parsed.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.baseLon, p.baseLat] }, properties: p }));
+      byId = new Map(parsed.map((p) => [p.trackId, p]));
+      all = parsed.map((p) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.baseLon, p.baseLat] }, properties: p }));
       posDt = 0;
       posKey++;
       for (const p of parsed) {
@@ -363,8 +418,8 @@ export default {
       const trk = store.get().tracked;
       history.prune(byId.keys(), lastTs, trk?.kind === 'air' ? trk.id : null);
       // statistics only when NEW data arrives
-      const emg = parsed.filter(p => isEmergencySquawk(p.squawk)).length;
-      setStats('aircraft', { total: parsed.length, mil: parsed.filter(p => p.mil).length, emergency: emg, ts: lastTs, provider });
+      const emg = parsed.filter((p) => isEmergencySquawk(p.squawk)).length;
+      setStats('aircraft', { total: parsed.length, mil: parsed.filter((p) => p.mil).length, emergency: emg, ts: lastTs, provider });
       activeDossier()?.update();
       rebuild();
     } catch (e) {
@@ -377,7 +432,7 @@ export default {
   onPerf: () => requestDeck(),
   onTheme: () => requestDeck(),
   getStats: () => store.get().stats.aircraft,
-  popup: p => dossierData(p, false),
+  popup: (p) => dossierData(p, false),
   destroy() {
     cancel('air-tick');
     abort?.abort();

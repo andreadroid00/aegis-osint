@@ -2,7 +2,7 @@
 import { CENTROIDS } from './countryCentroids.js';
 
 /** IODA scores span many orders of magnitude (area x duration x drop). Log-scale to 0..1 so that 1e6 -> 1. Heuristic. */
-export const normaliseScore = s => (s > 1 ? Math.min(1, Math.log10(s) / 6) : 0);
+export const normaliseScore = (s) => (s > 1 ? Math.min(1, Math.log10(s) / 6) : 0);
 
 export function parseOutages(events, nowSec) {
   const by = new Map();
@@ -19,8 +19,17 @@ export function parseOutages(events, nowSec) {
     by.set(code, cur);
   }
   return [...by.values()]
-    .filter(o => o.ongoing)
-    .map(o => ({ code: o.code, name: o.name, lat: o.lat, lon: o.lon, severity: Number(normaliseScore(o.score).toFixed(2)), score: Math.round(o.score), sources: [...o.sources].sort(), since: Number.isFinite(o.from) ? o.from * 1000 : null }))
+    .filter((o) => o.ongoing)
+    .map((o) => ({
+      code: o.code,
+      name: o.name,
+      lat: o.lat,
+      lon: o.lon,
+      severity: Number(normaliseScore(o.score).toFixed(2)),
+      score: Math.round(o.score),
+      sources: [...o.sources].sort(),
+      since: Number.isFinite(o.from) ? o.from * 1000 : null
+    }))
     .sort((a, b) => b.severity - a.severity)
     .slice(0, 60);
 }

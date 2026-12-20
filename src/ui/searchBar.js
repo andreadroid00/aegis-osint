@@ -4,7 +4,7 @@ import { aircraftTools } from '../layers/aircraft.js';
 import { shipTools } from '../layers/ships.js';
 import { satTools } from '../layers/satellites.js';
 
-const $ = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 let timer = null;
 let seq = 0;
 let targets = [];
@@ -22,10 +22,22 @@ function localMatches(q) {
 function render() {
   if (!targets.length && !places.length) return close();
   const out = html`
-    ${targets.length ? html`<div class="search-group-hdr">LIVE RADAR, ORBIT & AIS TARGETS (${targets.length})</div>${targets.map((t, i) => html`
-      <div class="search-item" data-target="${i}"><div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><strong style="color:var(--text-strong);">${t.title}</strong><div style="font-size:9.5px;color:var(--text-dim);">${t.sub}</div></div><span class="search-badge" style="color:${t.badgeColor};">${t.badge}</span></div>`)}` : ''}
-    ${places.length ? html`<div class="search-group-hdr">LOCATIONS & SECTORS</div>${places.map((p, i) => html`
-      <div class="search-item" data-place="${i}"><span>${p.display_name}</span><span class="search-badge" style="color:var(--green);">GEO</span></div>`)}` : ''}`;
+    ${
+      targets.length
+        ? html`<div class="search-group-hdr">LIVE RADAR, ORBIT & AIS TARGETS (${targets.length})</div>${targets.map(
+            (t, i) => html`
+      <div class="search-item" data-target="${i}"><div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><strong style="color:var(--text-strong);">${t.title}</strong><div style="font-size:9.5px;color:var(--text-dim);">${t.sub}</div></div><span class="search-badge" style="color:${t.badgeColor};">${t.badge}</span></div>`
+          )}`
+        : ''
+    }
+    ${
+      places.length
+        ? html`<div class="search-group-hdr">LOCATIONS & SECTORS</div>${places.map(
+            (p, i) => html`
+      <div class="search-item" data-place="${i}"><span>${p.display_name}</span><span class="search-badge" style="color:var(--green);">GEO</span></div>`
+          )}`
+        : ''
+    }`;
   $('geo-results').innerHTML = String(out);
   $('geo-results').classList.add('open');
 }
@@ -47,7 +59,7 @@ export function initSearchBar() {
         const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(q)}`, { headers: { Accept: 'application/json' } });
         const items = await res.json();
         if (mySeq !== seq) return;
-        places = (Array.isArray(items) ? items : []).filter(i => Number.isFinite(Number(i.lat)) && Number.isFinite(Number(i.lon)));
+        places = (Array.isArray(items) ? items : []).filter((i) => Number.isFinite(Number(i.lat)) && Number.isFinite(Number(i.lon)));
         targets = localMatches(input.value.trim().toUpperCase());
         render();
       } catch {
@@ -55,8 +67,8 @@ export function initSearchBar() {
       }
     }, 450);
   });
-  input.addEventListener('keydown', e => e.key === 'Escape' && (close(), input.blur()));
-  $('geo-results').addEventListener('click', e => {
+  input.addEventListener('keydown', (e) => e.key === 'Escape' && (close(), input.blur()));
+  $('geo-results').addEventListener('click', (e) => {
     const t = e.target.closest('[data-target]');
     const p = e.target.closest('[data-place]');
     if (t) {
@@ -74,5 +86,5 @@ export function initSearchBar() {
       ctx.flyTo(Number(it.lon), Number(it.lat), 9.5);
     }
   });
-  document.addEventListener('click', e => !e.target.closest('.search-box') && close());
+  document.addEventListener('click', (e) => !e.target.closest('.search-box') && close());
 }

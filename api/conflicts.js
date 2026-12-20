@@ -29,11 +29,11 @@ async function fromRss() {
   ];
   const grouped = new Map();
   await Promise.all(
-    feeds.map(async f => {
+    feeds.map(async (f) => {
       try {
         if (!canCall(`rss:${f.src}`)) return;
         for (const it of parseFeed(await guarded(`rss:${f.src}`, () => fetchText(f.url, { timeout: 5000 }), log))) {
-          const place = PLACES.find(p => p.rx.test(it.title));
+          const place = PLACES.find((p) => p.rx.test(it.title));
           if (!place) continue;
           if (!grouped.has(place.label)) grouped.set(place.label, { place, links: [] });
           const g = grouped.get(place.label);
@@ -45,7 +45,7 @@ async function fromRss() {
     })
   );
   // count = real number of matching headlines (not an invented multiplier)
-  return [...grouped.values()].map(g => ({
+  return [...grouped.values()].map((g) => ({
     type: 'Feature',
     geometry: { type: 'Point', coordinates: [g.place.lon, g.place.lat] },
     properties: { name: g.place.label, count: g.links.length, links: g.links }

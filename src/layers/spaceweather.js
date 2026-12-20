@@ -18,7 +18,7 @@ export default defineGeoJsonLayer({
     const features = (d.aurora?.points || []).map(([lon, lat, p]) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: { p } }));
     return {
       data: { type: 'FeatureCollection', features },
-      stats: { kp: d.kp.current, g: d.gScale, flare: d.flare?.current || null, flareMax: d.flare?.max || null, impact: d.impact, series: d.kp.series.map(s => s.kp) },
+      stats: { kp: d.kp.current, g: d.gScale, flare: d.flare?.current || null, flareMax: d.flare?.max || null, impact: d.impact, series: d.kp.series.map((s) => s.kp) },
       text: `Kp ${d.kp.current ?? 'N/D'} · G${d.gScale}${d.flare?.current ? ` · ${d.flare.current}` : ''}`
     };
   }

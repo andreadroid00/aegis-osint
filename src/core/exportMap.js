@@ -6,16 +6,18 @@ import { exportFilename, legendRows } from '../lib/exportDoc.js';
 import { formatInstant } from '../lib/timeline.js';
 import { fmtCoord } from '../lib/format.js';
 
-const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const nextRender = map => new Promise(res => {
-  map.once('render', res);
-  map.triggerRepaint();
-});
-const settle = map => new Promise(res => {
-  const t = setTimeout(res, 2500); // idle may never come while tiles keep loading: take what is there
-  map.once('idle', () => (clearTimeout(t), res()));
-  map.triggerRepaint();
-});
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const nextRender = (map) =>
+  new Promise((res) => {
+    map.once('render', res);
+    map.triggerRepaint();
+  });
+const settle = (map) =>
+  new Promise((res) => {
+    const t = setTimeout(res, 2500); // idle may never come while tiles keep loading: take what is there
+    map.once('idle', () => (clearTimeout(t), res()));
+    map.triggerRepaint();
+  });
 
 function download(blob, name) {
   const url = URL.createObjectURL(blob);
@@ -48,7 +50,7 @@ function drawOverlay(g, w, h, k, info) {
   const head = `AEGIS OSINT v5 · ${info.mode}`;
   const sub = `${info.instant} · ${info.view}`;
   g.font = `700 ${14 * k}px ${mono}`;
-  const hw = Math.max(g.measureText(head).width, (g.font = `${11 * k}px ${mono}`, g.measureText(sub).width)) + pad * 2;
+  const hw = Math.max(g.measureText(head).width, ((g.font = `${11 * k}px ${mono}`), g.measureText(sub).width)) + pad * 2;
   box(pad, pad, hw, 46 * k);
   g.textBaseline = 'top';
   g.font = `700 ${14 * k}px ${mono}`;
@@ -124,7 +126,7 @@ export async function exportMapPng() {
       view: `${fmtCoord(c.lat, c.lng)} · Z${map.getZoom().toFixed(1)}`,
       legend: legendRows(registry.all(), registry.isVisible)
     });
-    const blob = await new Promise(res => out.toBlob(res, 'image/png'));
+    const blob = await new Promise((res) => out.toBlob(res, 'image/png'));
     if (!blob) throw new Error('canvas vuoto');
     const name = exportFilename('png', Date.now(), t != null ? 'archivio' : '');
     download(blob, name);

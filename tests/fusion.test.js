@@ -48,7 +48,7 @@ describe('fusion engine', () => {
   });
 
   it('caps the score at 100, is deterministic and explains itself', () => {
-    const s = ['firms', 'gpsjam', 'mil', 'quake', 'news', 'outage'].map(t => sig(t, 10, 10, 1));
+    const s = ['firms', 'gpsjam', 'mil', 'quake', 'news', 'outage'].map((t) => sig(t, 10, 10, 1));
     const a = computeFusion(s, NOW);
     const b = computeFusion([...s].reverse(), NOW);
     expect(a[0].score).toBeLessThanOrEqual(100);

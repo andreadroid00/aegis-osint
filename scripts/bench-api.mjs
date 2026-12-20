@@ -13,14 +13,16 @@ const realNow = Date.now;
 const r0 = realNow();
 let offset = Date.parse('2026-12-20T12:00:00Z');
 const now = () => offset + (realNow() - r0) * SCALE;
-const setClock = t => { offset += t - now(); };
+const setClock = (t) => {
+  offset += t - now();
+};
 Date.now = now;
 let seed = 42;
-const rnd = () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
+const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
 
 // Upstream mocks: ADS-B 250±60 ms, RSS 120–700 ms per feed, one feed always times out.
 let upstreamCalls = 0;
-const sleepSim = ms => new Promise(r => setTimeout(r, ms / SCALE));
+const sleepSim = (ms) => new Promise((r) => setTimeout(r, ms / SCALE));
 globalThis.fetch = async (url, opts = {}) => {
   upstreamCalls++;
   const u = String(url);
@@ -34,7 +36,11 @@ globalThis.fetch = async (url, opts = {}) => {
     throw Object.assign(new Error('aborted'), { name: 'AbortError' });
   }
   await sleepSim(120 + rnd() * 580);
-  const items = Array.from({ length: 15 }, (_, i) => `<item><title>Headline ${u.length}-${i} Ukraine</title><link>https://example.com/${u.length}/${i}</link><description>d</description><pubDate>${new Date(now() - i * 60000).toUTCString()}</pubDate></item>`).join('');
+  const items = Array.from(
+    { length: 15 },
+    (_, i) =>
+      `<item><title>Headline ${u.length}-${i} Ukraine</title><link>https://example.com/${u.length}/${i}</link><description>d</description><pubDate>${new Date(now() - i * 60000).toUTCString()}</pubDate></item>`
+  ).join('');
   return new Response(`<?xml version="1.0"?><rss><channel>${items}</channel></rss>`, { status: 200 });
 };
 
@@ -57,7 +63,7 @@ async function call(handler, url, stats) {
     stats.lat.push(20);
     if (!c.revalidating) {
       c.revalidating = true;
-      handler(new Request(url)).then(res => store(url, res));
+      handler(new Request(url)).then((res) => store(url, res));
     }
     return;
   }
@@ -77,7 +83,16 @@ function store(url, res) {
 }
 
 const pct = (a, p) => [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))];
-const summary = (s, n) => ({ requests: n, p50: Math.round(pct(s.lat, 0.5)), p95: Math.round(pct(s.lat, 0.95)), cdnHits: s.cdn, memoryHits: s.memory, upstreamMisses: s.miss, cdnStale: s.cdnStale, hitRatio: +((s.cdn + s.cdnStale + s.memory) / n).toFixed(2) });
+const summary = (s, n) => ({
+  requests: n,
+  p50: Math.round(pct(s.lat, 0.5)),
+  p95: Math.round(pct(s.lat, 0.95)),
+  cdnHits: s.cdn,
+  memoryHits: s.memory,
+  upstreamMisses: s.miss,
+  cdnStale: s.cdnStale,
+  hitRatio: +((s.cdn + s.cdnStale + s.memory) / n).toFixed(2)
+});
 
 // 100 airspace requests: 10 users over Europe, each panning/zooming/polling, 30 s total.
 async function benchAir(zoomParam) {
@@ -88,8 +103,11 @@ async function benchAir(zoomParam) {
   for (let i = 0; i < 100; i++) {
     const u = users[i % 10];
     const r = rnd();
-    const w = 360 / 2 ** u.z * 2.8; // ~viewport width in degrees at 1440 px
-    if (r < 0.45) { u.lon += (rnd() - 0.5) * w * 0.6; u.lat += (rnd() - 0.5) * w * 0.3; } // pan
+    const w = (360 / 2 ** u.z) * 2.8; // ~viewport width in degrees at 1440 px
+    if (r < 0.45) {
+      u.lon += (rnd() - 0.5) * w * 0.6;
+      u.lat += (rnd() - 0.5) * w * 0.3;
+    } // pan
     else if (r < 0.65) u.z = Math.max(3, Math.min(11, u.z + (rnd() < 0.5 ? -1 : 1) * (0.5 + rnd()))); // zoom
     // else: plain poll of the same view
     const q = quantizeCenter(u.lat, u.lon, u.z);

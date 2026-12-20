@@ -33,7 +33,7 @@ export function normalizeAoi(raw) {
     const radiusKm = num(s.radiusKm, 1, 3000);
     if (lon != null && lat != null && radiusKm != null) shape = { type: 'circle', lon, lat, radiusKm };
   } else if (s?.type === 'polygon' && Array.isArray(s.ring)) {
-    const ring = s.ring.map(p => [num(p?.[0], -180, 180), num(p?.[1], -90, 90)]).filter(p => p[0] != null && p[1] != null);
+    const ring = s.ring.map((p) => [num(p?.[0], -180, 180), num(p?.[1], -90, 90)]).filter((p) => p[0] != null && p[1] != null);
     if (ring.length >= 3) shape = { type: 'polygon', ring };
   }
   if (!shape) return null;
@@ -62,21 +62,38 @@ export function evaluateAoi(aoi, data) {
   const c = aoi.conditions;
   const out = [];
   if (c.fusion) {
-    for (const a of data.fusion || []) if (pointInAoi(aoi, a.lon, a.lat)) out.push({ key: `fusion:${aoi.id}:${a.id}`, title: `Fusion Alert ${a.score}/100`, body: `${a.place} · ${a.severity} · ${a.groups} fonti`, lat: a.lat, lon: a.lon });
+    for (const a of data.fusion || [])
+      if (pointInAoi(aoi, a.lon, a.lat))
+        out.push({ key: `fusion:${aoi.id}:${a.id}`, title: `Fusion Alert ${a.score}/100`, body: `${a.place} · ${a.severity} · ${a.groups} fonti`, lat: a.lat, lon: a.lon });
   }
   for (const p of data.aircraft || []) {
     if (!pointInAoi(aoi, p.lon, p.lat)) continue;
     if (p.emergency && c.squawk) out.push({ key: `squawk:${aoi.id}:${p.id}:${p.squawk}`, title: `Squawk ${p.squawk}`, body: `${p.callsign} (${p.type})`, lat: p.lat, lon: p.lon });
-    else if (p.mil && !p.emergency && c.mil) out.push({ key: `mil:${aoi.id}:${p.id}`, title: 'Volo militare nell’area', body: `${p.callsign} (${p.type})`, lat: p.lat, lon: p.lon });
+    else if (p.mil && !p.emergency && c.mil)
+      out.push({ key: `mil:${aoi.id}:${p.id}`, title: 'Volo militare nell’area', body: `${p.callsign} (${p.type})`, lat: p.lat, lon: p.lon });
   }
   if (c.firms.on) {
-    const hits = (data.firms || []).filter(f => Number(f.properties?.frp) >= c.firms.frp && pointInAoi(aoi, f.geometry.coordinates[0], f.geometry.coordinates[1]));
-    for (const f of hits.slice(0, 5)) out.push({ key: `firms:${aoi.id}:${f.geometry.coordinates.map(v => v.toFixed(3))}`, title: `Incendio ≥${c.firms.frp} MW`, body: `FRP ${f.properties.frp} MW`, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] });
+    const hits = (data.firms || []).filter((f) => Number(f.properties?.frp) >= c.firms.frp && pointInAoi(aoi, f.geometry.coordinates[0], f.geometry.coordinates[1]));
+    for (const f of hits.slice(0, 5))
+      out.push({
+        key: `firms:${aoi.id}:${f.geometry.coordinates.map((v) => v.toFixed(3))}`,
+        title: `Incendio ≥${c.firms.frp} MW`,
+        body: `FRP ${f.properties.frp} MW`,
+        lat: f.geometry.coordinates[1],
+        lon: f.geometry.coordinates[0]
+      });
   }
   if (c.quake.on) {
     for (const f of data.quakes || []) {
       const m = Number(f.properties?.mag);
-      if (m >= c.quake.mag && pointInAoi(aoi, f.geometry.coordinates[0], f.geometry.coordinates[1])) out.push({ key: `quake:${aoi.id}:${f.id || f.geometry.coordinates}`, title: `Terremoto M${m}`, body: String(f.properties.place || ''), lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] });
+      if (m >= c.quake.mag && pointInAoi(aoi, f.geometry.coordinates[0], f.geometry.coordinates[1]))
+        out.push({
+          key: `quake:${aoi.id}:${f.id || f.geometry.coordinates}`,
+          title: `Terremoto M${m}`,
+          body: String(f.properties.place || ''),
+          lat: f.geometry.coordinates[1],
+          lon: f.geometry.coordinates[0]
+        });
     }
   }
   return out;

@@ -32,4 +32,4 @@ export function shipNavStatus(sog) {
   return 'HIGH SPEED TRANSIT';
 }
 
-export const validCourse = v => (v != null && Number.isFinite(Number(v)) && Number(v) < 360 ? Number(v) : null);
+export const validCourse = (v) => (v != null && Number.isFinite(Number(v)) && Number(v) < 360 ? Number(v) : null);

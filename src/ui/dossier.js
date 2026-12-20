@@ -6,11 +6,11 @@ import { html, raw, safeUrl } from '../lib/escape.js';
 import { sparkline } from '../lib/spark.js';
 import { isMobile } from './panels.js';
 
-const safeColor = c => (/^#[0-9a-f]{3,8}$/i.test(c || '') || /^var\(--[a-z-]+\)$/.test(c || '') ? c : '');
+const safeColor = (c) => (/^#[0-9a-f]{3,8}$/i.test(c || '') || /^var\(--[a-z-]+\)$/.test(c || '') ? c : '');
 let active = null;
 let marker = null;
 
-const $ = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 
 export function closeDossier() {
   if (!active) return;
@@ -25,9 +25,10 @@ export function closeDossier() {
 export const activeDossier = () => active;
 
 function renderBody(d, expanded) {
-  const row = ([k, v, color]) => html`<div class="dossier-row"><span class="dossier-k">${k}</span><span class="dossier-v" style="${color ? `color:${safeColor(color)}` : ''}">${v}</span></div>`;
-  const links = (d.links || []).map(l => ({ href: safeUrl(l.href), label: l.label })).filter(l => l.href);
-  const spark = (d.spark || []).map(s => {
+  const row = ([k, v, color]) =>
+    html`<div class="dossier-row"><span class="dossier-k">${k}</span><span class="dossier-v" style="${color ? `color:${safeColor(color)}` : ''}">${v}</span></div>`;
+  const links = (d.links || []).map((l) => ({ href: safeUrl(l.href), label: l.label })).filter((l) => l.href);
+  const spark = (d.spark || []).map((s) => {
     const svg = sparkline(s.values, { color: s.color });
     return svg ? html`<div class="dossier-spark"><div class="spark-lbl"><span>${s.label}</span><b>${s.now}</b></div>${raw(svg)}</div>` : '';
   });
@@ -35,11 +36,13 @@ function renderBody(d, expanded) {
     <div class="dossier-hdr">${d.badge ? html`<span class="dossier-badge">${d.badge}</span>` : ''}<span>${d.title}</span></div>
     ${(d.rows || []).map(row)}
     ${spark}
-    ${expanded && d.extra
-      ? html`<div class="dossier-extra">${d.extra.map(row)}${d.alert ? html`<div class="dossier-alert">⚠ ${d.alert}</div>` : ''}${links.length ? html`<div class="gdelt-links">${links.map(l => html`<a href="${l.href}" target="_blank" rel="noopener noreferrer">${l.label} ↗</a>`)}</div>` : ''}</div>`
-      : ''}
+    ${
+      expanded && d.extra
+        ? html`<div class="dossier-extra">${d.extra.map(row)}${d.alert ? html`<div class="dossier-alert">⚠ ${d.alert}</div>` : ''}${links.length ? html`<div class="gdelt-links">${links.map((l) => html`<a href="${l.href}" target="_blank" rel="noopener noreferrer">${l.label} ↗</a>`)}</div>` : ''}</div>`
+        : ''
+    }
     ${d.body ? html`<div class="gdelt-links">${d.body}</div>` : ''}
-    ${d.actions?.length ? html`<div class="dossier-actions">${d.actions.map(a => html`<button type="button" class="dossier-btn ${a.active ? 'active' : ''}" data-action="${a.id}">${a.label}</button>`)}</div>` : ''}
+    ${d.actions?.length ? html`<div class="dossier-actions">${d.actions.map((a) => html`<button type="button" class="dossier-btn ${a.active ? 'active' : ''}" data-action="${a.id}">${a.label}</button>`)}</div>` : ''}
   `;
 }
 
@@ -88,7 +91,7 @@ export function openDossier(spec) {
     },
     popup: {
       getLngLat: () => ({ lng: coords[0], lat: coords[1] }),
-      setLngLat: c => ctl.setLngLat(c),
+      setLngLat: (c) => ctl.setLngLat(c),
       remove: closeDossier,
       getElement: () => $('dossier-card')
     }
@@ -103,7 +106,7 @@ export function openDossier(spec) {
 
 export function initDossier() {
   $('dossier-close').addEventListener('click', closeDossier);
-  $('dossier-body').addEventListener('click', e => {
+  $('dossier-body').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-action]');
     if (!btn || !active) return;
     e.stopPropagation();
@@ -111,4 +114,4 @@ export function initDossier() {
   });
 }
 
-export const expandAction = expanded => ({ id: 'expand', label: expanded ? 'RIDUCI' : 'ESPANDI', active: expanded });
+export const expandAction = (expanded) => ({ id: 'expand', label: expanded ? 'RIDUCI' : 'ESPANDI', active: expanded });

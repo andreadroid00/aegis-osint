@@ -38,8 +38,14 @@ export function normalizeItem(feed, raw, now = Date.now()) {
 async function loadFeed(feed) {
   if (!canCall(`rss:${feed.name}`)) return null; // cooling down after 429/5xx/timeouts
   try {
-    const xml = await guarded(`rss:${feed.name}`, () => fetchText(feed.url, { timeout: FEED_TIMEOUT_MS, headers: { Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*' } }), log);
-    const items = parseFeed(xml).slice(0, 15).map(r => normalizeItem(feed, r));
+    const xml = await guarded(
+      `rss:${feed.name}`,
+      () => fetchText(feed.url, { timeout: FEED_TIMEOUT_MS, headers: { Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*' } }),
+      log
+    );
+    const items = parseFeed(xml)
+      .slice(0, 15)
+      .map((r) => normalizeItem(feed, r));
     feedCache.set(feed.name, { items, ts: Date.now() });
     return items;
   } catch {
@@ -51,8 +57,8 @@ async function loadFeed(feed) {
 export async function collectFeeds(feeds, load, deadlineMs = DEADLINE_MS) {
   const late = Symbol('late');
   let timer;
-  const deadline = new Promise(r => (timer = setTimeout(() => r(late), deadlineMs)));
-  const results = await Promise.all(feeds.map(f => Promise.race([load(f), deadline])));
+  const deadline = new Promise((r) => (timer = setTimeout(() => r(late), deadlineMs)));
+  const results = await Promise.all(feeds.map((f) => Promise.race([load(f), deadline])));
   clearTimeout(timer);
   let fresh = 0;
   let stale = 0;
@@ -65,7 +71,7 @@ export async function collectFeeds(feeds, load, deadlineMs = DEADLINE_MS) {
     if (prev) stale++;
     return prev?.items || [];
   });
-  return { items: items.flat(), fresh, stale, late: results.filter(r => r === late).length };
+  return { items: items.flat(), fresh, stale, late: results.filter((r) => r === late).length };
 }
 
 /** Fetch all feeds, normalise, dedupe. Cached in memory (2 min) with stale fallback. */

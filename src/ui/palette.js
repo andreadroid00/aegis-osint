@@ -20,7 +20,15 @@ import { exportAiMarkdown } from './aiPanel.js';
 import { toggleLayers } from './layerDock.js';
 
 const PLACES = [
-  ['Italia / Mediterraneo', 14.5, 38.5, 6.2], ['Europa orientale', 31.5, 48.5, 5.5], ['Medio Oriente', 35.2, 31.8, 6.2], ['Stretto di Taiwan', 121, 24.2, 6.5], ['Mar Rosso', 42.5, 15, 6], ['Stretto di Hormuz', 56.3, 26.5, 7], ['Baltico', 19, 58, 5.2], ['Mar Cinese Meridionale', 114, 14, 4.8], ['Globo intero', 15, 20, 1.6]
+  ['Italia / Mediterraneo', 14.5, 38.5, 6.2],
+  ['Europa orientale', 31.5, 48.5, 5.5],
+  ['Medio Oriente', 35.2, 31.8, 6.2],
+  ['Stretto di Taiwan', 121, 24.2, 6.5],
+  ['Mar Rosso', 42.5, 15, 6],
+  ['Stretto di Hormuz', 56.3, 26.5, 7],
+  ['Baltico', 19, 58, 5.2],
+  ['Mar Cinese Meridionale', 114, 14, 4.8],
+  ['Globo intero', 15, 20, 1.6]
 ];
 const SHORTCUTS = [
   ['Ctrl/⌘ + K', 'Apri la palette comandi'],
@@ -46,7 +54,7 @@ const fly = (lon, lat, zoom) => ctx.map.flyTo({ center: [lon, lat], zoom, speed:
 
 function staticItems() {
   const out = [];
-  for (const l of registry.all().filter(x => !x.hidden)) {
+  for (const l of registry.all().filter((x) => !x.hidden)) {
     const on = registry.isVisible(l.id);
     out.push({ group: 'LAYER', label: `${on ? 'Disattiva' : 'Attiva'} ${l.label}`, hint: on ? 'ON' : 'OFF', run: () => registry.setLayerVisible(l.id, !on) });
   }
@@ -86,13 +94,20 @@ function compute() {
     if (s !== null) scored.push([s, it]);
   }
   scored.sort((a, b) => a[0] - b[0]);
-  const out = scored.slice(0, q ? 9 : 12).map(x => x[1]);
+  const out = scored.slice(0, q ? 9 : 12).map((x) => x[1]);
   if (q.length >= 2) {
     const up = q.toUpperCase();
     for (const t of [...aircraftTools.find(up), ...satTools.find(up), ...shipTools.find(up)].slice(0, 6)) {
-      out.push({ group: 'BERSAGLI', label: t.title, hint: t.badge, run: () => (ctx.map.flyTo({ center: [t.lon, t.lat], zoom: t.kind === 'sat' ? 3.5 : Math.max(ctx.map.getZoom(), 8.2), speed: 1.5 }), t.open?.()) });
+      out.push({
+        group: 'BERSAGLI',
+        label: t.title,
+        hint: t.badge,
+        run: () => (ctx.map.flyTo({ center: [t.lon, t.lat], zoom: t.kind === 'sat' ? 3.5 : Math.max(ctx.map.getZoom(), 8.2), speed: 1.5 }), t.open?.())
+      });
     }
-    for (const a of store.get().fusion || []) if (matchScore(q, a.place) !== null) out.push({ group: 'FUSION', label: `${a.place} · ${a.score}/100`, hint: a.severity, run: () => (fly(a.lon, a.lat, 4.6), openFusionDossier(a)) });
+    for (const a of store.get().fusion || [])
+      if (matchScore(q, a.place) !== null)
+        out.push({ group: 'FUSION', label: `${a.place} · ${a.score}/100`, hint: a.severity, run: () => (fly(a.lon, a.lat, 4.6), openFusionDossier(a)) });
     for (const p of places) out.push({ group: 'LUOGHI', label: p.display_name, hint: 'GEO', run: () => fly(Number(p.lon), Number(p.lat), 9) });
   }
   items = out;
@@ -104,10 +119,12 @@ function compute() {
     // Nominatim usage policy: debounced, max 1 request/s, no autocomplete-style flooding.
     timer = setTimeout(async () => {
       try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=4&accept-language=it&q=${encodeURIComponent(q)}`, { headers: { Accept: 'application/json' } });
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=4&accept-language=it&q=${encodeURIComponent(q)}`, {
+          headers: { Accept: 'application/json' }
+        });
         const j = await res.json();
         if (mySeq !== seq) return;
-        places = (Array.isArray(j) ? j : []).filter(i => Number.isFinite(Number(i.lat)) && Number.isFinite(Number(i.lon)));
+        places = (Array.isArray(j) ? j : []).filter((i) => Number.isFinite(Number(i.lat)) && Number.isFinite(Number(i.lon)));
         compute();
       } catch {
         /* geocoder unavailable: local results remain */
@@ -198,28 +215,29 @@ export function initPalette() {
   root = document.createElement('div');
   root.id = 'palette';
   root.hidden = true;
-  root.innerHTML = '<div class="pal-box glass" role="dialog" aria-modal="true" aria-label="Palette comandi"><input class="pal-input" type="text" role="combobox" aria-expanded="true" aria-controls="pal-list" autocomplete="off" spellcheck="false" /><div class="pal-list" id="pal-list" role="listbox"></div><div class="pal-foot"><span><kbd>↑↓</kbd> naviga</span><span><kbd>Invio</kbd> esegui</span><span><kbd>Esc</kbd> chiudi</span><span><kbd>?</kbd> scorciatoie</span></div></div>';
+  root.innerHTML =
+    '<div class="pal-box glass" role="dialog" aria-modal="true" aria-label="Palette comandi"><input class="pal-input" type="text" role="combobox" aria-expanded="true" aria-controls="pal-list" autocomplete="off" spellcheck="false" /><div class="pal-list" id="pal-list" role="listbox"></div><div class="pal-foot"><span><kbd>↑↓</kbd> naviga</span><span><kbd>Invio</kbd> esegui</span><span><kbd>Esc</kbd> chiudi</span><span><kbd>?</kbd> scorciatoie</span></div></div>';
   document.body.appendChild(root);
   input = root.querySelector('input');
   listEl = root.querySelector('.pal-list');
-  root.addEventListener('mousedown', e => e.target === root && close());
+  root.addEventListener('mousedown', (e) => e.target === root && close());
   input.addEventListener('input', () => {
     help = false;
     active = 0;
     compute();
   });
-  input.addEventListener('keydown', e => {
+  input.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown') (e.preventDefault(), items.length && setActive((active + 1) % items.length));
     else if (e.key === 'ArrowUp') (e.preventDefault(), items.length && setActive((active - 1 + items.length) % items.length));
     else if (e.key === 'Enter') (e.preventDefault(), run(active));
     else if (e.key === 'Escape') (e.stopPropagation(), close());
     else if (e.key === '?' && !input.value) (e.preventDefault(), showHelp());
   });
-  document.addEventListener('keydown', e => {
+  document.addEventListener('keydown', (e) => {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
-      root.hidden ? (help = false, open()) : close();
+      root.hidden ? ((help = false), open()) : close();
     } else if (!typing && root.hidden && e.key === '?') {
       e.preventDefault();
       showHelp();
@@ -229,5 +247,5 @@ export function initPalette() {
     }
   });
   const btn = document.getElementById('btn-palette');
-  btn?.addEventListener('click', () => (help = false, open()));
+  btn?.addEventListener('click', () => ((help = false), open()));
 }

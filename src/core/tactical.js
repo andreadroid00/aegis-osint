@@ -18,13 +18,31 @@ export function ensureTacticalLayers() {
   if (!deckReady) {
     deckReady = true;
     // fading gradient trail via deck.gl; the plain MapLibre line below is the performance-mode fallback
-    registerDeck('tactical-trail', { visible: true, build: f => (f.perf ? [] : trailViz(trailLine, trailColor)) });
+    registerDeck('tactical-trail', { visible: true, build: (f) => (f.perf ? [] : trailViz(trailLine, trailColor)) });
     store.subscribe((_s, patch) => patch.perf !== undefined && render());
   }
   upsertGeoJson(map, 'tactical-trail', EMPTY_FC);
   upsertGeoJson(map, 'tactical-projection', EMPTY_FC);
-  addLayer(map, { id: 'tactical-trail-layer', type: 'line', source: 'tactical-trail', paint: { 'line-color': ['coalesce', ['get', 'color'], '#00ff66'], 'line-width': 3, 'line-opacity': store.get().perf ? 0.95 : 0 } }, 'tactical');
-  addLayer(map, { id: 'tactical-projection-layer', type: 'line', source: 'tactical-projection', paint: { 'line-color': ['coalesce', ['get', 'color'], '#ffb800'], 'line-width': 2.6, 'line-dasharray': [2, 1.5], 'line-opacity': 0.94 } }, 'tactical');
+  addLayer(
+    map,
+    {
+      id: 'tactical-trail-layer',
+      type: 'line',
+      source: 'tactical-trail',
+      paint: { 'line-color': ['coalesce', ['get', 'color'], '#00ff66'], 'line-width': 3, 'line-opacity': store.get().perf ? 0.95 : 0 }
+    },
+    'tactical'
+  );
+  addLayer(
+    map,
+    {
+      id: 'tactical-projection-layer',
+      type: 'line',
+      source: 'tactical-projection',
+      paint: { 'line-color': ['coalesce', ['get', 'color'], '#ffb800'], 'line-width': 2.6, 'line-dasharray': [2, 1.5], 'line-opacity': 0.94 }
+    },
+    'tactical'
+  );
   render();
 }
 
@@ -47,7 +65,7 @@ export function render(live = null) {
   const proj = [];
 
   if (sel.kind === 'air' && coords) {
-    let line = history.get(sel.id).map(p => [p[0], p[1]]);
+    let line = history.get(sel.id).map((p) => [p[0], p[1]]);
     if (line.length >= 2) {
       const last = line[line.length - 1];
       if (Math.hypot(last[0] - coords[0], last[1] - coords[1]) > 0.0005) line.push(coords);
@@ -82,7 +100,7 @@ export function toggleTrack(target) {
   store.set({ tracked: target });
   if (target.kind === 'air') {
     history.record(target.id, target.coords[0], target.coords[1]);
-    if (target.hex) history.fetchTrace(target.hex, target.id).then(ok => ok && render());
+    if (target.hex) history.fetchTrace(target.hex, target.id).then((ok) => ok && render());
   }
   render();
   ctx.log(`SCIA ATTIVA: ${target.label}`);

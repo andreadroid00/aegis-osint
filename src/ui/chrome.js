@@ -10,7 +10,7 @@ import { utcClock, fmtCoord } from '../lib/format.js';
 import { closeDossier } from './dossier.js';
 import { resetLayout, setOpen, isMobile } from './panels.js';
 
-const $ = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 const toggleMode = (btn, on) => btn.classList.toggle('active', on);
 
 function setExpanded(v) {
@@ -46,7 +46,7 @@ function initAutoPerf() {
   let n = 0;
   let slow = 0;
   let done = false;
-  const loop = t => {
+  const loop = (t) => {
     if (done) return;
     const dt = t - last;
     last = t;
@@ -79,7 +79,7 @@ function initFps() {
   let t0 = performance.now();
   const win = [];
   const frameMs = [];
-  const loop = t => {
+  const loop = (t) => {
     frames++;
     if (t - t0 >= 1000) {
       const fps = Math.round((frames * 1000) / (t - t0));
@@ -128,7 +128,7 @@ export function initChrome() {
     $('btn-ai-expand').classList.toggle('active', full);
   });
 
-  document.addEventListener('keydown', e => {
+  document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (store.get().tool === 'whatif') setTool(null);
     if ($('intel-panel').classList.contains('expanded-right')) setExpanded(false);
@@ -136,7 +136,7 @@ export function initChrome() {
   });
 
   // sector jumps (delegated, only inside the layers panel)
-  $('sidebar').addEventListener('click', e => {
+  $('sidebar').addEventListener('click', (e) => {
     const f = e.target.closest('[data-fly]');
     if (f) {
       const [lon, lat, zoom] = f.dataset.fly.split(',').map(Number);
@@ -154,7 +154,7 @@ export function initChrome() {
 
   // mode buttons
   const modeLayer = { terminator: 'terminator', imagery: 'imagery', terrain: 'terrain' };
-  $('map-modes').addEventListener('click', e => {
+  $('map-modes').addEventListener('click', (e) => {
     const b = e.target.closest('[data-mode]');
     if (!b) return;
     const m = b.dataset.mode;
@@ -196,7 +196,7 @@ export function initChrome() {
   every('utc-clock', () => ($('utc-clock').textContent = utcClock()), 1000);
   let raf = 0;
   let ll = null;
-  ctx.onPointerMove = lngLat => {
+  ctx.onPointerMove = (lngLat) => {
     ll = lngLat;
     if (!raf) raf = requestAnimationFrame(() => ((raf = 0), ($('coords-display').textContent = fmtCoord(ll.lat, ll.lng))));
   };

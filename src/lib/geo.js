@@ -1,6 +1,6 @@
 const R_EARTH = 6371.0088;
-const rad = d => (d * Math.PI) / 180;
-const deg = r => (r * 180) / Math.PI;
+const rad = (d) => (d * Math.PI) / 180;
+const deg = (r) => (r * 180) / Math.PI;
 
 export function haversineKm(lat1, lon1, lat2, lon2) {
   const dLat = rad(lat2 - lat1);
@@ -48,7 +48,7 @@ function unwrap(coords) {
 
 function clipX(poly, x, keepGreater) {
   const out = [];
-  const inside = p => (keepGreater ? p[0] >= x : p[0] <= x);
+  const inside = (p) => (keepGreater ? p[0] >= x : p[0] <= x);
   for (let i = 0; i < poly.length; i++) {
     const a = poly[i];
     const b = poly[(i + 1) % poly.length];
@@ -69,8 +69,8 @@ function clipX(poly, x, keepGreater) {
  */
 export function splitRingAtAntimeridian(ring) {
   const pts = unwrap(ring.length && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1] ? ring.slice(0, -1) : ring);
-  const minL = Math.min(...pts.map(p => p[0]));
-  const maxL = Math.max(...pts.map(p => p[0]));
+  const minL = Math.min(...pts.map((p) => p[0]));
+  const maxL = Math.max(...pts.map((p) => p[0]));
   const out = [];
   for (let k = Math.floor((minL + 180) / 360); k <= Math.floor((maxL + 180) / 360); k++) {
     const lo = -180 + 360 * k;
@@ -100,7 +100,7 @@ export function circleGeometry(lon, lat, radiusKm, steps = 64) {
   }
   const rings = splitRingAtAntimeridian(pts);
   if (rings.length === 1) return { type: 'Polygon', coordinates: rings };
-  return { type: 'MultiPolygon', coordinates: rings.map(r => [r]) };
+  return { type: 'MultiPolygon', coordinates: rings.map((r) => [r]) };
 }
 
 export const circleFeature = (lon, lat, radiusKm, props = {}, steps = 64) => ({
@@ -129,7 +129,7 @@ export function splitLineAtAntimeridian(coords) {
     cur.push(p);
   }
   if (cur.length) lines.push(cur);
-  return lines.filter(l => l.length >= 2);
+  return lines.filter((l) => l.length >= 2);
 }
 
 export function lineFeature(coords, props = {}) {

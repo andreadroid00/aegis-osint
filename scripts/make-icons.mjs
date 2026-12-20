@@ -8,7 +8,9 @@ const browser = await chromium.launch();
 async function render(size, file, pad = 0) {
   const page = await browser.newPage({ viewport: { width: size, height: size } });
   const inner = size - pad * 2;
-  await page.setContent(`<body style="margin:0;background:#02050b"><div style="width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center"><div style="width:${inner}px;height:${inner}px">${svg.replace('<svg', `<svg width="${inner}" height="${inner}"`)}</div></div></body>`);
+  await page.setContent(
+    `<body style="margin:0;background:#02050b"><div style="width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center"><div style="width:${inner}px;height:${inner}px">${svg.replace('<svg', `<svg width="${inner}" height="${inner}"`)}</div></div></body>`
+  );
   await page.screenshot({ path: file });
   await page.close();
 }

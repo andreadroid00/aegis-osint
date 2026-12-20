@@ -7,7 +7,7 @@ export function createStore(initial) {
     set(patch) {
       const next = typeof patch === 'function' ? patch(state) : patch;
       state = { ...state, ...next };
-      subs.forEach(fn => fn(state, next));
+      subs.forEach((fn) => fn(state, next));
     },
     subscribe(fn) {
       subs.add(fn);
@@ -36,17 +36,17 @@ export const store = createStore({
 export function setLayerStatus(id, state, text) {
   const cur = store.get().layerStatus[id];
   if (cur && cur.state === state && cur.text === text) return;
-  store.set(s => ({ layerStatus: { ...s.layerStatus, [id]: { state, text, ts: Date.now() } } }));
+  store.set((s) => ({ layerStatus: { ...s.layerStatus, [id]: { state, text, ts: Date.now() } } }));
 }
 
 const sameShallow = (a, b) => {
   if (a === b) return true;
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
   const ka = Object.keys(a);
-  return ka.length === Object.keys(b).length && ka.every(k => Object.is(a[k], b[k]));
+  return ka.length === Object.keys(b).length && ka.every((k) => Object.is(a[k], b[k]));
 };
 
 export function setStats(id, stats) {
   if (sameShallow(store.get().stats[id], stats)) return;
-  store.set(s => ({ stats: { ...s.stats, [id]: stats } }));
+  store.set((s) => ({ stats: { ...s.stats, [id]: stats } }));
 }
