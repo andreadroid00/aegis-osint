@@ -2,7 +2,7 @@
 
 ## Comandi
 - `npm run dev` — Vite + le funzioni `api/` eseguite da `scripts/dev-api.js` (nessun login Vercel)
-- `npm test` — Vitest (`tests/`) · `npm run lint` — ESLint · `npm run build` — output `dist/`
+- `npm test` — Vitest (`tests/`) · `npm run test:coverage` — copertura solo di `src/lib` e `api/_lib` · `npm run lint` — ESLint · `npm run format:check` / `format` — Prettier (template `html``` non riformattati) · `npm run check:edge` — le funzioni `api/` non importano moduli Node · `npm run build` — output `dist/`
 - `PLAYWRIGHT_MODULE=/opt/node-tools/node_modules/playwright/index.js node scripts/make-icons.mjs` — rigenera le icone PNG PWA
 
 ## Architettura
@@ -34,6 +34,7 @@ Fusion: `lib/fusion.js` (motore puro) + `core/fusionConfig.js` (regole/pesi) + `
 3. Icone: `defineIcon(name, svg)` in `core/icons.js` (registrate su `styleimagemissing`).
 4. Click: `registerInteractive(layerId, { click(feature, e) })`; dossier con `openDossier({ coords, build(expanded) })` (dati strutturati, l'escape lo fa il renderer).
 5. Stato per la UI: `setLayerStatus(id, 'live'|'loading'|'stale'|'error', testo)`, statistiche con `setStats(id, {...})`.
+5b. Per mostrare dati storici nella timeline, il layer factory espone `setReplay(data|null)` e `getLiveData()` (null = tornare al live); un layer custom deve ascoltare lo store `timeline.t`.
 6. Registralo in `src/main.js` (`registry.register`). La card nella sidebar è generata automaticamente (`filters`, `legend`, `actions` opzionali).
 
 ## Pipeline dati

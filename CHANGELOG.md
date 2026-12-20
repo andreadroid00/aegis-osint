@@ -2,6 +2,14 @@
 
 ## 5.0.0 — in corso
 
+### Fase 5 — qualità, CI, documentazione
+- **Qualità:** Prettier (`format`, `format:check`) applicato a tutto il codice con un solo commit di sola formattazione; ESLint senza regole disattivate globalmente.
+- **Test:** 187 test (da 150). Copertura delle funzioni pure (`src/lib`, `api/_lib`): statement 77,3 → 90,0 %, rami 64,0 → 79,2 %. Nuovo `test:coverage`. Input ostili su tutti gli 11 endpoint (`tests/api-inputs.test.js`).
+- **Codice morto** rimosso in un commit separato (export e CSS non usati).
+- **Sicurezza:** 13 punti di scrittura HTML in produzione, tutti con `html```/`escapeHtml`/`formatAiMarkdown`; URL esterni solo via `safeUrl`.
+- **CI** (`.github/workflows/ci.yml`): lint, format, test, build, `check:edge`; dimostrata con rami sonda.
+- **Documentazione:** README, CLAUDE.md, `docs/DECISIONS.md` (41–52), `docs/BACKLOG.md` (9 voci aperte), `docs/final/CHECKLIST.md` con screenshot.
+
 ### Fase 4 — timeline, viste condivisibili, export
 - **Timeline 72 h** (bottone TIMELINE): slider orario e play/pausa. FIRMS e GPS jamming dagli snapshot del branch `data` (si usa l'ultimo snapshot non successivo all'istante scelto), sismi dal feed USGS, Fusion Alerts ricalcolate sull'archivio (solo FIRMS, GPS, sismi, EONET), Tension dallo storico di questo dispositivo. Voli, navi, satelliti e notizie non sono ricostruiti e la barra lo dice. Durante il replay AOI e notifiche sono sospese e il tag in alto diventa ARCHIVIO.
 - **Viste condivisibili:** `?v=` (base64url, validato) con centro, zoom, rotazione, inclinazione, globo/piano, layer attivi, bersaglio aperto (voli e Fusion Alerts) e istante della timeline; la barra degli indirizzi segue la vista; pulsante CONDIVIDI. I vecchi link `#c=lon,lat,zoom` funzionano ancora.

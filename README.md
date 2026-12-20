@@ -2,7 +2,7 @@
 
 Dashboard di *situational awareness* geopolitica su globo 3D (MapLibre GL): aerei ADS-B, navi AIS, satelliti con previsione dei passaggi, GPS jamming, anomalie termiche, conflitti, sismi, meteo, cavi sottomarini, webcam, notizie e briefing AI. Solo dati pubblici aggregati su infrastrutture, eventi e mezzi; nessuna funzione di profilazione di persone.
 
-> **Stato:** Fasi 1–3 (fondamenta, grafica "Cinematic 3D", Fusion Alerts e strumenti di analisi) completate. Timeline/replay, condivisione ed export e la chiusura qualità sono le fasi 4–5 (vedi `docs/DECISIONS.md`).
+> **Stato:** v5 completa (fasi 1–5): fondamenta, grafica "Cinematic 3D", Fusion Alerts e strumenti di analisi, timeline 72 h, viste condivisibili, export, ottimizzazione, CI. Il merge su `main` pubblica la v5 e lo decide il proprietario. Bug e lacune note: `docs/BACKLOG.md`. Verifica finale: `docs/final/CHECKLIST.md`.
 
 ![Desktop](docs/screenshots/desktop.png)
 ![Dossier](docs/screenshots/desktop-dossier.png)
@@ -11,6 +11,8 @@ Dashboard di *situational awareness* geopolitica su globo 3D (MapLibre GL): aere
 ![Fusion Alerts](docs/screenshots/fusion.png)
 ![WHAT-IF](docs/screenshots/whatif.png)
 ![Aree di interesse](docs/screenshots/aoi.png)
+
+<img src="docs/final/mobile-timeline-replay.png" width="260"> Timeline 72 h (replay).
 
 *Gli screenshot usano dati di prova, non dati live.*
 
@@ -39,26 +41,38 @@ Se una fonte è giù la UI lo dice (pallino di stato + motivo su ogni card); non
 npm ci
 npm run dev        # http://localhost:5173 (le funzioni di api/ girano nel dev server)
 npm test           # Vitest
+npm run test:coverage  # copertura delle sole funzioni pure (src/lib, api/_lib)
 npm run lint
+npm run format:check   # Prettier (npm run format per applicarlo)
 npm run check:edge # funzioni Edge senza moduli Node
+npm run bench:api  # benchmark delle API con upstream simulati
 npm run build && npm run preview
 ```
 
 ## Variabili d'ambiente (Vercel)
 
-| Nome | Uso |
-|---|---|
-| `GEMINI_API_KEY` | briefing AI (opzionale) |
-| `GEMINI_MODELS` | lista di modelli separati da virgola (opzionale) |
-| `WINDY_API_KEY` | webcam (opzionale) |
-| `DATA_REPO` | `owner/repo` da cui leggere il branch `data` (default: questo repo) |
-| `FIRMS_MAP_KEY` | *secret GitHub* per la pipeline FIRMS (opzionale) |
+Vanno impostate **per ogni ambiente che le usa**: Production *e* Preview (Vercel → Settings → Environment Variables). Senza una chiave la funzione corrispondente lo dice nella UI, non inventa dati.
+
+| Nome | Ruolo | Obbligatoria |
+|---|---|---|
+| `GEMINI_API_KEY` | briefing AI (recap, info-war, domande, area, what-if) in `api/intel-ai` | no |
+| `GEMINI_MODELS` | modelli Gemini separati da virgola, in ordine di fallback | no |
+| `WINDY_API_KEY` | webcam in `api/cam` | no |
+| `DATA_REPO` | `owner/repo` da cui `api/data/*` legge il branch `data` (default: questo repo) | no |
+| `FIRMS_MAP_KEY` | *secret GitHub Actions* (non Vercel) per scaricare NASA FIRMS nella pipeline | no |
+
+Nessuna chiave viene mai inviata al client o scritta nei log.
 
 ## Deploy
 
-1. Importa il repo su Vercel (Vite viene rilevato; output `dist/`, funzioni in `api/`).
-2. Imposta le variabili sopra.
-3. Lancia **una volta** a mano il workflow *Update data* (Actions → Run workflow): crea il branch orfano `data`. Poi gira ogni 6 ore e non genera deploy.
+1. Importa il repo su Vercel (Vite viene rilevato; output `dist/`, funzioni Edge in `api/`).
+2. Imposta le variabili sopra (Production e Preview).
+3. Lancia **una volta** a mano i workflow *Update …* (Actions → Run workflow): creano il branch orfano `data`. Poi girano ogni 6 ore e non generano deploy (`ignoreCommand` in `vercel.json`).
+4. Ogni pull request verso `main` esegue la CI (`.github/workflows/ci.yml`): `npm ci`, lint, format check, test, build, `check:edge`. Non servono segreti.
+
+## Pipeline dati e branch `data`
+
+`update-gpsjam.yml` (GPS jamming, TLE, storia) e `update-firms.yml` (FIRMS, storia) chiamano `_data-pipeline.yml`, che ripristina il branch orfano `data`, rigenera i propri file, aggiorna `meta.json` e fa force-push di **un solo commit** (la storia non cresce). Contiene `gpsjam.geojson`, `firms.geojson`, `tle.txt`, `meta.json` e gli snapshot `hist_*` delle ultime 72 h. Il client li legge da `/api/data/<nome>` (lista bianca di nomi, cache CDN). Non si committano file dati su `main`.
 
 ## Timeline, viste condivisibili ed export
 
