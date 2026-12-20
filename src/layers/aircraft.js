@@ -13,7 +13,7 @@ import { parseAircraft, interpolate, isEmergencySquawk, EMERGENCY_LABEL } from '
 import { quantizeCenter } from '../../api/_lib/airGrid.js';
 import { every, cancel } from '../core/scheduler.js';
 import { shareView, askAi } from '../ui/targetActions.js';
-import { isVisible } from '../core/layerRegistry.js';
+import { isVisible, isShown } from '../core/layerRegistry.js';
 
 const aircraftViz = lazyViz('aircraftViz');
 let raw = []; // parsed properties of the latest report
@@ -239,7 +239,7 @@ function rebuild(reason = 'data') {
 
 /** Dead-reckoning step: only the position attribute is refreshed; tracked/locked/dossier targets follow. */
 function advance(force = false) {
-  if (!isVisible('aircraft') || !raw.length) return;
+  if (!isShown('aircraft') || !raw.length) return; // hidden or suspended (timeline replay): nothing to move
   if (moving && !force && !store.get().locked) return;
   posDt = (Date.now() - lastTs) / 1000;
   posKey++;

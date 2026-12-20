@@ -17,12 +17,26 @@ export function isVisible(id) {
   return v === undefined ? layers.get(id)?.defaultVisible !== false : v;
 }
 
+// Layers hidden for a while without touching the user's choice (e.g. live-only feeds during a timeline replay).
+const suspended = new Set();
+/** Visible on screen right now: chosen by the user AND not suspended. */
+export const isShown = (id) => isVisible(id) && !suspended.has(id);
+
+/** Hides (`on`) or restores the given layers; their visibility preference and the `?v=` link are unchanged. */
+export function suspendLayers(ids, on) {
+  for (const id of ids) {
+    if (on) suspended.add(id);
+    else suspended.delete(id);
+    layers.get(id)?.setVisible?.(ctx, isShown(id));
+  }
+}
+
 export async function initAll() {
   for (const l of layers.values()) {
     try {
       store.set((s) => ({ layerVisible: { ...s.layerVisible, [l.id]: s.layerVisible[l.id] ?? l.defaultVisible !== false } }));
       await l.init?.(ctx);
-      l.setVisible?.(ctx, isVisible(l.id));
+      l.setVisible?.(ctx, isShown(l.id));
     } catch (e) {
       console.error(`layer ${l.id} init failed`, e);
       setLayerStatus(l.id, 'error', `INIT ERROR: ${e.message}`);
@@ -35,7 +49,7 @@ export function reloadAll() {
   for (const l of layers.values()) {
     try {
       l.onStyleReload?.(ctx);
-      l.setVisible?.(ctx, isVisible(l.id));
+      l.setVisible?.(ctx, isShown(l.id));
     } catch (e) {
       console.error(`layer ${l.id} reload failed`, e);
     }
@@ -61,7 +75,7 @@ export function setLayerVisible(id, visible) {
   const l = layers.get(id);
   if (!l) return;
   store.set((s) => ({ layerVisible: { ...s.layerVisible, [id]: visible } }));
-  l.setVisible?.(ctx, visible);
+  l.setVisible?.(ctx, isShown(id));
   if (visible && l.refreshEvery) trigger(`layer:${id}`);
 }
 

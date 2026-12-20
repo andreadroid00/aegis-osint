@@ -34,9 +34,9 @@ export function setPerf(on) {
   }
 }
 
-// Automatic performance mode: if the average frame time stays above 40 ms for 3 consecutive seconds
-// (visible tab, after the first 8 s of boot), switch glow/trails/pulses off and say so. Once per
-// session; the user can switch it back with PERF. Opt out: localStorage aegis_autoperf = '0'.
+// Performance SUGGESTION (not automatic any more, see docs/DECISIONS.md): if the average frame time stays above
+// 40 ms for 3 consecutive seconds (visible tab, after the first 8 s of boot), a toast offers performance mode;
+// one tap switches it on. Once per session; nothing changes unless the user asks. Opt out: aegis_autoperf = '0'.
 export const AUTO_PERF = { frameMs: 40, seconds: 3, graceMs: 8000 };
 function initAutoPerf() {
   if (localStorage.getItem('aegis_autoperf') === '0') return;
@@ -59,9 +59,11 @@ function initAutoPerf() {
         n = 0;
         if (slow >= AUTO_PERF.seconds && !store.get().perf) {
           done = true;
-          setPerf(true);
-          ctx.toast?.('Modalità prestazioni attivata: il rendering era lento (frame > 40 ms). Premi PERF per disattivarla.', { ms: 8000 });
-          ctx.log?.('AUTO-PERF: frame time > 40 ms per 3 s, modalità prestazioni attivata', 'warn');
+          ctx.toast?.('Rendering lento (frame > 40 ms). Tocca qui per attivare la modalità prestazioni (meno effetti, mappa più fluida).', {
+            ms: 12000,
+            onClick: () => setPerf(true)
+          });
+          ctx.log?.('PERF: frame time > 40 ms per 3 s, suggerita la modalità prestazioni', 'warn');
           return;
         }
       }

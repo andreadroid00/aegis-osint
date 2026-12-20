@@ -1,7 +1,8 @@
 // 72 h timeline: scrub or play the last three days. FIRMS and GPS jamming come from the hourly snapshots of the data
 // pipeline, earthquakes from the USGS week feed, Fusion Alerts are recomputed on that archive and the Tension
-// Score is read from this device's own history. Live-only feeds (aircraft, ships, satellites, news) are NOT
-// reconstructed: the bar says so instead of inventing them.
+// Score is read from this device's own history. Live-only feeds are NOT reconstructed: aircraft, ships and
+// satellites are hidden while replaying (they would show today's positions at a past instant), the other live
+// layers and the news stay and the bar says so.
 import { store } from './store.js';
 import { ctx } from './ctx.js';
 import * as registry from './layerRegistry.js';
@@ -44,6 +45,10 @@ async function loadSnapshot(kind, ms) {
   return snap;
 }
 
+// Live-only map layers: they have no archive, so a past instant would show TODAY's positions. Hidden in replay.
+export const LIVE_ONLY = ['aircraft', 'ships', 'satellites'];
+const LIVE_NOTE = 'voli, navi e satelliti nascosti (nessun archivio) · notizie, conflitti, outage, meteo e webcam restano live';
+
 const hoursToTime = (h) => (h >= WINDOW_H ? null : range.min + h * HOUR);
 
 function paintReadout(t, notes) {
@@ -70,12 +75,13 @@ async function apply(t) {
   const mine = ++token;
   if (t == null) {
     for (const id of ['firms', 'gpsjam', 'earthquakes']) registry.get(id)?.setReplay?.(null);
+    registry.suspendLayers(LIVE_ONLY, false);
     store.set({ timeline: { t: null } });
-    paintReadout(null, 'voli, navi, satelliti e notizie sono solo live');
+    paintReadout(null, 'voli, navi e satelliti sono solo live: in archivio vengono nascosti');
     return;
   }
   if (index === 'error') {
-    paintReadout(t, 'archivio non raggiungibile: solo sismi');
+    paintReadout(t, `archivio non raggiungibile: solo sismi · ${LIVE_NOTE}`);
   }
   const fT = index && index !== 'error' ? snapshotAt(index.firms, t) : null;
   const gT = index && index !== 'error' ? snapshotAt(index.gpsjam, t) : null;
@@ -88,12 +94,10 @@ async function apply(t) {
   registry.get('firms')?.setReplay?.(fFc, label('HOTSPOT', fSnap, fT, fFc.features.length));
   registry.get('gpsjam')?.setReplay?.(gFc, label('CELLE', gSnap, gT, gFc.features.length));
   applyQuakes(t);
+  registry.suspendLayers(LIVE_ONLY, true);
   store.set({ timeline: { t } });
   const tn = tensionAt(tensionHistory(), t);
-  paintReadout(
-    t,
-    `${tn ? `TENSION ${tn.score}/100 (storico di questo dispositivo)` : 'TENSION non registrata in questo istante'} · voli, navi, satelliti e notizie non sono ricostruiti`
-  );
+  paintReadout(t, `${tn ? `TENSION ${tn.score}/100 (storico di questo dispositivo)` : 'TENSION non registrata in questo istante'} · ${LIVE_NOTE}`);
 }
 
 function seekHours(h, { immediate = false } = {}) {
