@@ -16,3 +16,9 @@ export function quantizeCenter(lat, lon, zoom) {
     zoomBucket: zoom <= 4.5 ? 4 : zoom <= 6.5 ? 6 : zoom <= 8.5 ? 8 : 10
   };
 }
+
+// Cache key for an area briefing. Replaces h3-js (its Node-only modules break Vercel Edge builds).
+// A 1-degree grid is close enough for a cache key: it only groups nearby requests, it is never shown to users.
+export function areaCellKey(lat, lon) {
+  return `${Math.floor(lat)}_${Math.floor(lon)}`;
+}

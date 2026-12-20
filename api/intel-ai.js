@@ -4,8 +4,8 @@ import { createCache } from './_lib/cache.js';
 import { clientIp, takeToken } from './_lib/rateLimit.js';
 import { loadNews } from './_lib/newsService.js';
 import { SYSTEM_INSTRUCTION, buildDigest, pickRecapItems, buildPrompt, validateSim, validateArea } from './_lib/prompts.js';
-import { latLngToCell } from 'h3-js';
 import { haversineKm } from './_lib/geoMath.js';
+import { areaCellKey } from './_lib/airGrid.js';
 
 export const config = { runtime: 'edge' };
 
@@ -91,7 +91,7 @@ export default async function handler(request) {
     if (hit) return ok(hit, { source: 'GEMINI_CACHE', cache: CDN_SHARED });
   } else {
     if (mode === 'area') {
-      const hitA = areaCache.get(latLngToCell(area.lat, area.lon, 3), SHARED_TTL);
+      const hitA = areaCache.get(areaCellKey(area.lat, area.lon), SHARED_TTL);
       if (hitA) return ok({ ...hitA, cached: true }, { source: 'GEMINI_CACHE', cache: 'no-store' });
     }
     const rl = takeToken(`${mode}:${clientIp(request)}`, { capacity: 6, refillPerSec: 1 / 20 });
@@ -116,7 +116,7 @@ export default async function handler(request) {
       sharedCache.set(mode, value);
       return ok(value, { source: 'GEMINI', cache: CDN_SHARED });
     }
-    if (mode === 'area') areaCache.set(latLngToCell(area.lat, area.lon, 3), value);
+    if (mode === 'area') areaCache.set(areaCellKey(area.lat, area.lon), value);
     return ok(value, { source: 'GEMINI', cache: 'no-store' });
   } catch (e) {
     if (e.code === 'GEMINI_QUOTA_OR_MODEL') return fail(429, 'GEMINI_QUOTA_OR_MODEL', e.message);
