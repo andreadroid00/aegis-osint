@@ -2,6 +2,16 @@
 
 ## 5.0.0 — in corso
 
+### Debug completo
+- **Offline:** un link `?v=` mai visitato si apre anche senza rete (app shell unica precaricata con gli asset); banner OFFLINE con ora ed età della cache, layer marcati `stale`.
+- **Aerei:** icone non più tagliate o schiacciate da globo, rilievo, inclinazione o aloni delle etichette; voli oltre l'orizzonte esclusi.
+- **Tension Score:** misura l'eccesso sopra il normale (una giornata ordinaria passa da 93 a 0/100); la scheda mostra valore, livello normale e peso.
+- **Stati:** `DATI VECCHI · 7 MIN FA · motivo`; `retryAfter` nullo se assente.
+- **Timeline:** voli, navi e satelliti nascosti in archivio (nessun dato storico), la barra elenca cosa resta live.
+- **Modalità prestazioni:** suggerita con un avviso, non più attivata da sola.
+- **Ricerca:** testo dei risultati sui token (10,5 px su mobile).
+- **GitHub:** `main` unito nel branch (solo commit di dati, rimossi); PR senza conflitti.
+
 ### Fase 5 — qualità, CI, documentazione
 - **Qualità:** Prettier (`format`, `format:check`) applicato a tutto il codice con un solo commit di sola formattazione; ESLint senza regole disattivate globalmente.
 - **Test:** 187 test (da 150). Copertura delle funzioni pure (`src/lib`, `api/_lib`): statement 77,3 → 90,0 %, rami 64,0 → 79,2 %. Nuovo `test:coverage`. Input ostili su tutti gli 11 endpoint (`tests/api-inputs.test.js`).
