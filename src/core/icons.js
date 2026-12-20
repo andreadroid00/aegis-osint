@@ -22,6 +22,27 @@ function rasterise(svg, size = 32) {
   });
 }
 
+/**
+ * Pack rasterised icons into one canvas atlas for deck.gl (no fetch of data: URLs, which the CSP's
+ * connect-src forbids). Returns { atlas, mapping } or null before preloadIcons() has run.
+ */
+export function iconAtlas(names) {
+  const imgs = names.map(n => cache.get(n));
+  if (imgs.some(i => !i)) return null;
+  const c = document.createElement('canvas');
+  c.width = imgs.reduce((w, i) => w + i.width, 0);
+  c.height = Math.max(...imgs.map(i => i.height));
+  const g = c.getContext('2d');
+  const mapping = {};
+  let x = 0;
+  imgs.forEach((img, k) => {
+    g.putImageData(img.data, x, 0);
+    mapping[names[k]] = { x, y: 0, width: img.width, height: img.height, mask: false };
+    x += img.width;
+  });
+  return { atlas: c, mapping };
+}
+
 /** Raw SVG strings of every registered icon (used by the dev styleguide). */
 export const iconSvgs = () => [...defs];
 

@@ -25,6 +25,7 @@ import { initCctv } from './ui/cctv.js';
 import { initPanels } from './ui/panels.js';
 import { initDossier } from './ui/dossier.js';
 import { initDeck, pickDeck } from './core/deck.js';
+import { perfCounters } from './core/perfCounters.js';
 import { probeBasemap } from './core/mapStyle.js';
 import { shouldRunIntro, introStartView, runIntro, initAutoRotate, isRotating } from './core/cinematic.js';
 import { initTension } from './core/tension.js';
@@ -141,7 +142,15 @@ function boot(basemap) {
       setLayerStatus('ships', 'error', 'TILE AIS NON RAGGIUNGIBILI');
     }
   });
-  window.__aegis = import.meta.env.DEV || location.search.includes('debug') ? { ctx, store, registry, setTheme, pickDeck } : undefined;
+  const debug = import.meta.env.DEV || location.search.includes('debug');
+  window.__aegis = debug ? { ctx, store, registry, setTheme, pickDeck, perfCounters } : undefined;
+  if (debug) {
+    // dev counter for the performance criteria: aircraft rebuilds must track NEW reports, not polls
+    setInterval(() => {
+      const c = perfCounters();
+      ctx.log(`PERF · ADS-B poll ${c.airPolls} (nuovi ${c.airNewReports}, ripetuti ${c.airSameReports}) · rebuild aerei ${c.airRebuilds} · tick posizione ${c.airPositionTicks} · ${ctx.fpsSummary || ''}`);
+    }, 60_000);
+  }
 }
 
 // Rasterise icons before the map exists so the very first style load already finds them.

@@ -1,5 +1,5 @@
 // deck.gl visuals ("data as light"). Pure builders: (features, frame) => deck layers. `frame` comes from core/deck.js.
-import { ScatterplotLayer, ColumnLayer, PathLayer, ArcLayer } from '@deck.gl/layers';
+import { ScatterplotLayer, ColumnLayer, PathLayer, ArcLayer, IconLayer, TextLayer } from '@deck.gl/layers';
 import { H3HexagonLayer, TripsLayer } from '@deck.gl/geo-layers';
 
 const hex = (h, a = 255) => {
@@ -208,4 +208,63 @@ export function auroraViz(features, f) {
 export function ringViz({ id, center, radiusKm, color = '#ffb020' }) {
   const [r, g, b] = hex(color);
   return [new ScatterplotLayer({ id, data: [{ c: center }], getPosition: d => d.c, radiusUnits: 'meters', getRadius: radiusKm * 1000, stroked: true, filled: false, lineWidthUnits: 'pixels', getLineWidth: 2, getLineColor: [r, g, b, 240], pickable: false })];
+}
+
+/**
+ * Aircraft: icons + military/emergency halo + callsign labels (z ≥ 7.5).
+ * `items` is rebuilt only when a NEW report arrives (or a filter changes); dead reckoning runs on
+ * the attribute: getPosition is re-evaluated only when `posKey` changes (1–2 Hz), with no GeoJSON
+ * round trip through MapLibre's worker.
+ * data = { items, halo, posKey, position(item), icons: { atlas, mapping }, light, perf }
+ */
+const lerp = (z, z0, v0, z1, v1) => v0 + ((Math.min(Math.max(z, z0), z1) - z0) / (z1 - z0)) * (v1 - v0);
+const iconSize = z => 32 * (z < 6 ? lerp(z, 3, 0.42, 6, 0.58) : lerp(z, 6, 0.58, 10, 0.85));
+export function aircraftViz({ items, posKey, position, icons, light, perf, halo }, f) {
+  if (!items?.length || !icons) return [];
+  const z = f.zoom;
+  const out = [];
+  if (!perf && halo.length) {
+    out.push(new ScatterplotLayer({ id: 'air-glow-deck', data: halo, getPosition: position, updateTriggers: { getPosition: posKey }, radiusUnits: 'pixels', getRadius: lerp(z, 3, 9, 8, 15), getFillColor: [255, 74, 94, 70], stroked: false, pickable: false, parameters: { depthWriteEnabled: false } }));
+  }
+  out.push(new IconLayer({
+    id: 'air-deck',
+    data: items,
+    getPosition: position,
+    updateTriggers: { getPosition: posKey },
+    iconAtlas: icons.atlas,
+    iconMapping: icons.mapping,
+    getIcon: d => (d.properties.mil === 1 ? 'plane-mil' : 'plane-civ'),
+    getAngle: d => -(d.properties.hdgNum || 0),
+    billboard: false,
+    sizeUnits: 'pixels',
+    getSize: iconSize(z),
+    pickable: true,
+    parameters: { depthWriteEnabled: false }
+  }));
+  if (z >= 7.5) {
+    const civ = light ? [15, 23, 42, 255] : [230, 241, 250, 255];
+    const mil = light ? [196, 21, 43, 255] : [255, 74, 94, 255];
+    out.push(new TextLayer({
+      id: 'air-labels-deck',
+      data: items,
+      getPosition: position,
+      updateTriggers: { getPosition: posKey },
+      getText: d => d.properties.labelText || '',
+      getColor: d => (d.properties.mil === 1 ? mil : civ),
+      getSize: lerp(z, 7.5, 9.5, 11, 11.5),
+      sizeUnits: 'pixels',
+      getTextAnchor: 'start',
+      getAlignmentBaseline: 'center',
+      getPixelOffset: [iconSize(z) * 0.6, 0],
+      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+      characterSet: 'auto',
+      fontSettings: { sdf: true },
+      outlineWidth: 3,
+      outlineColor: light ? [248, 251, 255, 235] : [5, 13, 23, 230],
+      billboard: true,
+      pickable: false,
+      parameters: { depthWriteEnabled: false }
+    }));
+  }
+  return out;
 }

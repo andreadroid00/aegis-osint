@@ -39,11 +39,19 @@ function initFps() {
   el.hidden = false;
   let frames = 0;
   let t0 = performance.now();
+  const win = [];
   const loop = t => {
     frames++;
     if (t - t0 >= 1000) {
-      el.textContent = `${Math.round((frames * 1000) / (t - t0))} fps`;
-      ctx.fps = Math.round((frames * 1000) / (t - t0));
+      const fps = Math.round((frames * 1000) / (t - t0));
+      win.push(fps);
+      if (win.length > 30) win.shift();
+      const avg = Math.round(win.reduce((a, b) => a + b, 0) / win.length);
+      const min = Math.min(...win);
+      el.textContent = `${fps} fps · media ${avg} · min ${min}`;
+      el.title = 'Ultimi 30 s';
+      ctx.fps = fps;
+      ctx.fpsSummary = `FPS media ${avg} min ${min} (30 s)`;
       frames = 0;
       t0 = t;
     }

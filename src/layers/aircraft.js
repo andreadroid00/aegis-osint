@@ -1,6 +1,9 @@
 import { ctx } from '../core/ctx.js';
 import { store, setLayerStatus, setStats } from '../core/store.js';
-import { addLayer, upsertGeoJson, setVisibility } from '../core/layerKit.js';
+import { registerDeck, setDeckVisible, requestDeck } from '../core/deck.js';
+import { lazyViz } from './deckLazy.js';
+import { iconAtlas } from '../core/icons.js';
+import { bump } from '../core/perfCounters.js';
 import { registerInteractive } from '../core/events.js';
 import { openDossier, activeDossier, expandAction } from '../ui/dossier.js';
 import * as tactical from '../core/tactical.js';
@@ -10,10 +13,17 @@ import { quantizeCenter } from '../../api/_lib/airGrid.js';
 import { trigger } from '../core/scheduler.js';
 import { shareView, askAi } from '../ui/targetActions.js';
 import { isVisible } from '../core/layerRegistry.js';
-import { labelFont } from '../core/map.js';
 
-const IDS = ['air-glow-layer', 'air-layer', 'air-labels-layer'];
+const aircraftViz = lazyViz('aircraftViz');
 let raw = []; // parsed properties of the latest report
+let all = []; // feature-like wrappers of `raw`, created once per NEW report
+let items = []; // `all` after filters (what is drawn)
+let halo = []; // military + emergency subset of `items`
+let posKey = 0; // bumped by the dead-reckoning tick: deck re-evaluates getPosition only then
+let posDt = 0;
+let lastReportTs = 0;
+let lastStatus = '';
+let icons = null;
 let byId = new Map();
 let lastTs = Date.now();
 let provider = 'RADAR';
@@ -74,10 +84,19 @@ function openAir(p, coords) {
   });
 }
 
-const labelPaint = light => ({
-  'text-color': ['case', ['==', ['get', 'mil'], 1], light ? '#c4152b' : '#ff4a5e', light ? '#0f172a' : '#e6f1fa'],
-  'text-halo-color': light ? 'rgba(248,251,255,0.92)' : 'rgba(5,13,23,0.9)'
-});
+const position = w => interpolate(w.properties, posDt);
+
+function iconDefs() {
+  return (icons ||= iconAtlas(['plane-civ', 'plane-mil']));
+}
+
+function status(state, text) {
+  const key = `${state}|${text}`;
+  if (key === lastStatus) return; // no store patch (and no UI repaint) when nothing changed
+  lastStatus = key;
+  bump('statusWrites');
+  setLayerStatus('aircraft', state, text);
+}
 
 function passesFilter(p) {
   const emg = isEmergencySquawk(p.squawk);
@@ -94,44 +113,42 @@ function passesFilter(p) {
 
 let moving = false;
 
-/** Re-position (dead reckoning) + filter + push to the map. Statistics are NOT recomputed here. */
-function renderFrame(force = false) {
-  const map = ctx.map;
-  if (!map?.getSource('aircraft') || !isVisible('aircraft')) return;
+/** Filter the current report into the drawn set. Runs on NEW data or a filter change only. */
+function rebuild() {
+  items = all.filter(w => passesFilter(w.properties));
+  halo = items.filter(w => w.properties.mil === 1 || isEmergencySquawk(w.properties.squawk));
+  bump('airRebuilds');
+  const mil = items.reduce((n, w) => n + (w.properties.mil ? 1 : 0), 0);
+  status('live', `${items.length} VOLI (${mil} MIL)${store.get().anomaliesOnly ? ' [ANOM]' : ` [${provider}]`}`);
+  requestDeck();
+}
+
+/** Dead-reckoning step: only the position attribute is refreshed; tracked/locked/dossier targets follow. */
+function advance(force = false) {
+  if (!isVisible('aircraft') || !raw.length) return;
   if (moving && !force && !store.get().locked) return;
-  const dt = (Date.now() - lastTs) / 1000;
-  const feats = [];
-  let mil = 0;
-  let lockedCoords = null;
+  posDt = (Date.now() - lastTs) / 1000;
+  posKey++;
+  bump('airPositionTicks');
+  requestDeck();
   const trk = store.get().tracked;
   const lock = store.get().locked;
-  let liveTracked = null;
   const dossier = activeDossier();
-
-  for (const p of raw) {
-    const [lon, lat] = interpolate(p, dt);
-    if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue;
-    if (trk?.kind === 'air' && trk.id === p.trackId) {
-      history.record(p.trackId, lon, lat);
-      liveTracked = { coords: [lon, lat], hdg: p.hdgNum, speedKn: p.gsKnots };
-    }
-    if (lock?.kind === 'air' && lock.id === p.trackId) lockedCoords = [lon, lat];
-    if (dossier?.id === p.trackId) dossier.setLngLat([lon, lat]);
-    if (!passesFilter(p)) continue;
-    if (p.mil) mil++;
-    feats.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: p });
+  if (trk?.kind === 'air' && byId.has(trk.id)) {
+    const p = byId.get(trk.id);
+    const [lon, lat] = interpolate(p, posDt);
+    history.record(p.trackId, lon, lat);
+    tactical.render({ coords: [lon, lat], hdg: p.hdgNum, speedKn: p.gsKnots });
   }
-  map.getSource('aircraft').setData({ type: 'FeatureCollection', features: feats });
-  setLayerStatus('aircraft', 'live', `${feats.length} VOLI (${mil} MIL)${store.get().anomaliesOnly ? ' [ANOM]' : ` [${provider}]`}`);
-  if (liveTracked) tactical.render(liveTracked);
-  if (lockedCoords && !moving) tactical.followLock(lockedCoords);
+  if (lock?.kind === 'air' && byId.has(lock.id) && !moving) tactical.followLock(interpolate(byId.get(lock.id), posDt));
+  if (dossier && byId.has(dossier.id)) dossier.setLngLat(interpolate(byId.get(dossier.id), posDt));
 }
 
 function startRenderLoop() {
-  clearInterval(renderTimer);
-  // Dead-reckoning step: 450 kn moves ~60 m in 0.5 s, so 1 Hz is invisible below z10 and saves CPU.
+  clearTimeout(renderTimer);
+  // 450 kn moves ~60 m in 0.5 s, so 1 Hz is invisible below z10 and saves CPU.
   const tick = () => {
-    if (!document.hidden) renderFrame(false);
+    if (!document.hidden) advance(false);
     const z = ctx.map.getZoom();
     renderTimer = setTimeout(tick, z > 9 ? 500 : 1000);
   };
@@ -179,75 +196,41 @@ export default {
     this.onStyleReload();
     if (inited) return;
     inited = true;
-    registerInteractive('air-layer', { click: f => openAir(f.properties, f.geometry.coordinates.slice()) });
+    registerDeck('aircraft', {
+      visible: isVisible('aircraft'),
+      build: f => aircraftViz({ items, halo, posKey, position, icons: iconDefs(), light: store.get().theme === 'light', perf: f.perf }, f)
+    });
+    registerInteractive('air-deck', { click: f => openAir(f.properties, interpolate(f.properties, (Date.now() - lastTs) / 1000)) });
+    store.subscribe((_s, patch) => patch.anomaliesOnly !== undefined && rebuild());
     const map = ctx.map;
     map.on('movestart', () => {
       moving = true;
     });
     map.on('moveend', () => {
       moving = false;
-      renderFrame(true);
+      advance(true);
       clearTimeout(moveTimer);
       moveTimer = setTimeout(() => isVisible('aircraft') && this.refresh().catch(() => {}), 350);
     });
     startRenderLoop();
   },
 
-  onStyleReload() {
-    const map = ctx.map;
-    upsertGeoJson(map, 'aircraft', { type: 'FeatureCollection', features: [] });
-    // soft red halo ONLY where it carries information: military and emergency squawks
-    addLayer(map, {
-      id: 'air-glow-layer',
-      type: 'circle',
-      source: 'aircraft',
-      filter: ['any', ['==', ['get', 'mil'], 1], ['in', ['get', 'squawk'], ['literal', ['7500', '7600', '7700']]]],
-      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 9, 8, 15], 'circle-color': '#ff4a5e', 'circle-blur': 0.9, 'circle-opacity': store.get().perf ? 0 : 0.42 }
-    }, 'air');
-    addLayer(map, {
-      id: 'air-layer',
-      type: 'symbol',
-      source: 'aircraft',
-      layout: {
-        'icon-image': ['case', ['==', ['get', 'mil'], 1], 'plane-mil', 'plane-civ'],
-        'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.42, 6, 0.58, 10, 0.85],
-        'icon-rotate': ['get', 'hdgNum'],
-        'icon-rotation-alignment': 'map',
-        'icon-allow-overlap': true,
-        'icon-ignore-placement': true
-      }
-    }, 'air');
-    const light = store.get().theme === 'light';
-    addLayer(map, {
-      id: 'air-labels-layer',
-      type: 'symbol',
-      source: 'aircraft',
-      minzoom: 7.5,
-      layout: {
-        'text-field': ['get', 'labelText'],
-        'text-font': labelFont(),
-        'text-size': ['interpolate', ['linear'], ['zoom'], 7.5, 9.5, 11, 11.5],
-        'text-offset': [1.25, 0],
-        'text-anchor': 'left',
-        'text-optional': true
-      },
-      paint: {
-        ...labelPaint(light),
-        'text-halo-width': 1.5
-      }
-    }, 'labels');
-    renderFrame(true);
-  },
+  // deck.gl layers survive map.setStyle(): nothing to recreate
+  onStyleReload() {},
 
   setFilter(key, value) {
     filters[key] = key === 'search' ? String(value).trim().toUpperCase() : value;
-    renderFrame(true);
+    rebuild();
   },
-  refilter: () => renderFrame(true),
+  refilter: () => rebuild(),
 
   setVisible(_c, v) {
-    setVisibility(ctx.map, IDS, v);
-    if (!v) setLayerStatus('aircraft', 'idle', 'LAYER OFF');
+    setDeckVisible('aircraft', v);
+    if (!v) status('idle', 'LAYER OFF');
+    else if (all.length) {
+      lastStatus = '';
+      rebuild();
+    }
   },
 
   async refresh() {
@@ -260,11 +243,22 @@ export default {
       const res = await fetch(`/api/airspace?lat=${q.lat}&lon=${q.lon}&zoom=${z.toFixed(1)}`, { signal: ctrl.signal });
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'ADS-B');
+      bump('airPolls');
+      // same report as last poll (CDN-cached response): nothing to rebuild, positions keep extrapolating
+      if (json.ts && json.ts === lastReportTs) {
+        bump('airSameReports');
+        return;
+      }
+      lastReportTs = json.ts || 0;
+      bump('airNewReports');
       lastTs = Date.now();
       provider = json.data.provider || provider;
       const parsed = json.data.ac.map(parseAircraft).filter(Boolean);
       raw = parsed;
       byId = new Map(parsed.map(p => [p.trackId, p]));
+      all = parsed.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.baseLon, p.baseLat] }, properties: p }));
+      posDt = 0;
+      posKey++;
       for (const p of parsed) {
         history.record(p.trackId, p.baseLon, p.baseLat, lastTs);
         history.recordMetric(p.trackId, p.altNum, p.gsKnots);
@@ -273,21 +267,16 @@ export default {
       const emg = parsed.filter(p => isEmergencySquawk(p.squawk)).length;
       setStats('aircraft', { total: parsed.length, mil: parsed.filter(p => p.mil).length, emergency: emg, ts: lastTs, provider });
       activeDossier()?.update();
-      renderFrame(true);
+      rebuild();
     } catch (e) {
       if (e.name === 'AbortError') return;
-      setLayerStatus('aircraft', raw.length ? 'stale' : 'error', raw.length ? `DATI VECCHI (${Math.round((Date.now() - lastTs) / 1000)}s) · ${e.message}` : `ERRORE ADS-B: ${e.message}`);
+      status(raw.length ? 'stale' : 'error', raw.length ? `DATI VECCHI (${Math.round((Date.now() - lastTs) / 1000)}s) · ${e.message}` : `ERRORE ADS-B: ${e.message}`);
       throw e;
     }
   },
 
-  onPerf(perf) {
-    if (ctx.map.getLayer('air-glow-layer')) ctx.map.setPaintProperty('air-glow-layer', 'circle-opacity', perf ? 0 : 0.42);
-  },
-  onTheme() {
-    if (!ctx.map.getLayer('air-labels-layer')) return;
-    for (const [k, v] of Object.entries(labelPaint(store.get().theme === 'light'))) ctx.map.setPaintProperty('air-labels-layer', k, v);
-  },
+  onPerf: () => requestDeck(),
+  onTheme: () => requestDeck(),
   getStats: () => store.get().stats.aircraft,
   popup: p => dossierData(p, false),
   destroy() {
