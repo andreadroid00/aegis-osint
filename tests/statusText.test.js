@@ -11,6 +11,6 @@ describe('humanizeStatus', () => {
   });
   it('leaves healthy lines alone', () => {
     expect(humanizeStatus('live', '12 NAVI IN VISTA')).toBe('12 NAVI IN VISTA');
-    expect(humanizeStatus('live', 'DATA_BRANCH')).toBe('DATA_BRANCH');
+    expect(humanizeStatus('live', 'DATA_BRANCH')).toBe('archivio dati');
   });
 });

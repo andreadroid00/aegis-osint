@@ -94,7 +94,7 @@ function paint(s) {
   const health = $('dock-health');
   if (health) {
     const total = document.querySelectorAll('.dock-layer').length;
-    health.textContent = `${on}/${total}`;
+    health.textContent = err ? `${err} errori` : `${on}/${total} ok`;
     health.dataset.err = String(err);
     health.title = `${on} layer attivi su ${total}${err ? `, ${err} in errore` : ''}`;
   }

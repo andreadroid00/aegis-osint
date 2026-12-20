@@ -11,7 +11,8 @@ const KNOWN = [
 ];
 
 export function humanizeStatus(state, text) {
-  if (typeof text !== 'string' || (state !== 'error' && state !== 'stale')) return text;
+  if (typeof text !== 'string') return text;
+  if (state !== 'error' && state !== 'stale') return text.replace(/\bDATA_BRANCH\b/g, 'archivio dati'); // source label on healthy lines
   let out = text;
   for (const [re, to] of KNOWN) out = out.replace(re, to);
   // any remaining UPPER_SNAKE_CASE token becomes plain lowercase words

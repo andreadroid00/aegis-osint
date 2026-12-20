@@ -25,7 +25,8 @@
     <div class="brand">
       <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>
       <span class="brand-title">AEGIS</span>
-      <span class="sys-tag" id="sys-tag" role="status" title="Stato dei feed dati">LIVE</span>
+      <button type="button" class="sys-tag" id="sys-tag" aria-haspopup="true" aria-expanded="false" aria-controls="feed-status" title="Stato dei feed: tocca per il dettaglio">LIVE</button>
+      <div id="feed-status" class="feed-status glass" role="region" aria-label="Stato dei feed" hidden></div>
       <div class="tension-wrap">
         <button type="button" class="tension-pill" id="tension-pill" aria-expanded="false" aria-controls="tension-card" title="Indice euristico di tensione globale: tocca o passa il mouse per la scomposizione">
           <span class="tension-lbl">TENSIONE</span>
@@ -33,7 +34,7 @@
         </button>
         <div id="tension-card" class="tension-card glass" role="region" aria-label="Scomposizione indice di tensione" hidden></div>
       </div>
-      <span class="space-badge" id="space-badge" hidden title="Meteo spaziale NOAA" role="status"></span>
+      <button type="button" class="fusion-chip" id="fusion-chip" hidden></button>
     </div>
 
     <div class="search-box">
@@ -89,7 +90,7 @@
     <div id="dock-layers" class="dock-layers" role="group" aria-label="Layer: stato e impostazioni"></div>
     <div class="dock-spacer"></div>
     <button type="button" class="dock-btn" id="btn-perf" title="Modalità prestazioni: spegne glow, scie, estrusioni e animazioni" aria-pressed="false">
-      <svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg><span>PRESTAZIONI</span>
+      <svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg><span>PERF</span>
     </button>
   </nav>
 
@@ -206,6 +207,7 @@
   <!-- STATUS BAR: telemetry, performance, timeline (phase 4) -->
   <footer id="statusbar" class="glass">
     <div class="tele"><span class="tele-label">CURSORE</span><span class="tele-val" id="coords-display">38.5000° N, 14.5000° E</span></div>
+    <span class="space-badge" id="space-badge" hidden title="Meteo spaziale NOAA" role="status"></span>
     <div class="tele"><span class="tele-label">ZULU</span><span class="tele-val live" id="utc-clock">00:00:00 Z</span></div>
     <div id="timeline-slot"></div>
     <span id="fps-display" class="num" hidden>-- fps</span>

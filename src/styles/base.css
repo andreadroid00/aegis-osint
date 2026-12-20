@@ -877,9 +877,6 @@ body.perf .target-ring {
     --panel-w: 310px;
     --intel-w: 380px;
   }
-  .sys-tag {
-    display: none;
-  }
 }
 .maplibregl-canvas:focus-visible {
   outline: 2px solid var(--accent) !important;

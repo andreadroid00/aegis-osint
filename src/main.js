@@ -37,6 +37,7 @@ import { probeBasemap } from './core/mapStyle.js';
 import { shouldRunIntro, introStartView, runIntro, initAutoRotate, isRotating } from './core/cinematic.js';
 import { initTension } from './core/tension.js';
 import { initSpaceBadge } from './ui/spaceBadge.js';
+import { initFeedStatus } from './ui/feedStatus.js';
 import { initFusionPanel } from './ui/fusionPanel.js';
 import { initAoiPanel } from './ui/aoiPanel.js';
 import { initContextMenu } from './ui/contextMenu.js';
@@ -114,6 +115,7 @@ async function boot(basemap) {
   initCctv();
   initTension();
   initSpaceBadge();
+  initFeedStatus();
   initFusionPanel();
   initToast();
   initPalette();

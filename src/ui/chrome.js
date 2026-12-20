@@ -60,7 +60,7 @@ function initAutoPerf() {
         n = 0;
         if (slow >= AUTO_PERF.seconds && !store.get().perf) {
           done = true;
-          ctx.toast?.('Rendering lento (frame > 40 ms). Tocca qui per attivare la modalità prestazioni (meno effetti, mappa più fluida).', {
+          ctx.toast?.('Mappa lenta. Tocca qui per la modalità prestazioni: spegne glow, scie ed estrusioni.', {
             ms: 12000,
             onClick: () => setPerf(true)
           });
@@ -141,6 +141,9 @@ function initModeMenu() {
     more.textContent = open ? 'Altro ▴' : 'Altro ▾';
   };
   more.addEventListener('click', () => set(!$('map-modes').classList.contains('open')));
+  // the menu is a popover: outside press, Escape, or opening a panel dismisses it
+  document.addEventListener('pointerdown', (e) => $('map-modes').classList.contains('open') && !e.target.closest('#map-modes') && set(false));
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && $('map-modes').classList.contains('open') && (set(false), more.focus()));
   $('btn-palette').textContent = matchMedia('(pointer: coarse)').matches ? 'Comandi' : /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent) ? '⌘K' : 'Ctrl K';
 }
 

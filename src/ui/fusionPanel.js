@@ -8,12 +8,25 @@ export function initFusionPanel() {
   const list = document.getElementById('fusion-list');
   const count = document.getElementById('fusion-count');
   const badge = document.getElementById('dock-fusion');
+  const chip = document.getElementById('fusion-chip');
   let alerts = [];
 
   const render = () => {
     count.textContent = alerts.length ? `(${alerts.length})` : '';
     badge.textContent = alerts.length || '';
     badge.classList.toggle('on', alerts.length > 0);
+    // the strongest open alert, named, in the top bar: the one actionable item on the screen
+    const top = alerts[0];
+    chip.hidden = !top;
+    if (top) {
+      chip.dataset.sev = top.severity;
+      chip.title = `Allerta Fusion più grave: ${top.place}, punteggio ${top.score}. Tocca per aprirla.`;
+      const b = document.createElement('b');
+      b.textContent = String(top.score);
+      const t = document.createElement('span');
+      t.textContent = top.place;
+      chip.replaceChildren(b, t);
+    }
     list.innerHTML = alerts.length
       ? String(
           html`${alerts.map(
@@ -27,6 +40,12 @@ export function initFusionPanel() {
           html`<div class="fusion-empty">NESSUNA CONVERGENZA DI SEGNALI INDIPENDENTI AL MOMENTO.<br>Le allerte compaiono quando ≥2 fonti diverse coincidono nella stessa area.</div>`
         );
   };
+  chip.addEventListener('click', () => {
+    const a = alerts[0];
+    if (!a) return;
+    ctx.map.flyTo({ center: [a.lon, a.lat], zoom: Math.max(ctx.map.getZoom(), 4.6), speed: 1.2, curve: 1.5 });
+    openFusionDossier(a);
+  });
   list.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-i]');
     if (!b) return;
