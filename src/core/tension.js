@@ -33,15 +33,15 @@ function cardHtml(t) {
   );
   const span = history.length > 1 ? Math.round((history[history.length - 1].t - history[0].t) / 3600_000) : 0;
   return html`
-    <div class="tension-card-hdr"><b>TENSION ${t.score}/100</b><span>INDICE EURISTICO</span></div>
+    <div class="tension-card-hdr"><b>TENSION ${t.score}/100</b><span>INDICE EURISTICO · PUNTI SOPRA IL LIVELLO NORMALE</span></div>
     ${t.parts.map(
       (
         p
       ) => html`<div class="tension-row"><span>${p.label}</span><i style="--w:${Math.round((p.points / p.cap) * 100)}%"></i><b>${p.raw === null ? 'N/D' : `+${p.points.toFixed(1)}`}<small>/${p.cap}</small></b></div>
-      <div class="tension-src">${p.raw === null ? 'dato non ancora disponibile' : `${p.raw} ${p.unit}`}</div>`
+      <div class="tension-src">${p.raw === null ? 'dato non ancora disponibile' : `${p.shown} ${p.unit}`} · normale ≤ ${p.normal} · peso ${p.cap}</div>`
     )}
     <div class="tension-hist"><span>ULTIME ${span || 0}H (max 72H, accumulate su questo dispositivo)</span>${spark ? raw(spark) : html`<em>storico in accumulo…</em>`}</div>
-    <p class="tension-note">Indice euristico, non una previsione: somma di contributi con soglie fisse, calcolata solo su dati globali. I voli sono esclusi perché il feed ADS-B copre solo l'area visibile.${t.complete ? '' : ` Fonti mancanti: ${t.parts.filter((p) => p.raw === null).length}.`}</p>`;
+    <p class="tension-note">Indice euristico, non una previsione: somma di contributi: ogni fonte aggiunge punti solo sopra il suo livello normale, fino al suo peso. Calcolata solo su dati globali. I voli sono esclusi perché il feed ADS-B copre solo l'area visibile.${t.complete ? '' : ` Fonti mancanti: ${t.parts.filter((p) => p.raw === null).length}.`}</p>`;
 }
 
 export function initTension() {

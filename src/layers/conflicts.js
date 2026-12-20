@@ -16,7 +16,11 @@ export default defineGeoJsonLayer({
     const json = await fetchEnvelope('/api/conflicts');
     const data = json.data;
     // properties.links arrives as an array of plain data; MapLibre stringifies nested values in feature props.
-    return { data, stats: { total: data.features.length }, text: `${data.features.length} HOTSPOTS (${json.source})` };
+    return {
+      data,
+      stats: { total: data.features.length, strong: data.features.filter((f) => Number(f.properties?.count) >= 20).length },
+      text: `${data.features.length} HOTSPOTS (${json.source})`
+    };
   },
   popup: (p) => {
     let links = [];
