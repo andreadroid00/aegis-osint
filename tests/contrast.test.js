@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { AIR_LABEL } from '../src/lib/labels.js';
 
 // Parses src/styles/tokens.css and checks WCAG AA (4.5:1) for every text colour against the panel surface, in both themes.
 const css = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8');
@@ -39,5 +40,13 @@ describe('design tokens: text contrast (WCAG AA 4.5:1)', () => {
     it(`${name}: accent ink on an accent fill`, () => {
       expect(ratio(vars['--accent-ink'], vars['--accent'])).toBeGreaterThanOrEqual(4.5);
     });
+  }
+});
+
+describe('flight labels: text vs halo (WCAG AA 4.5:1)', () => {
+  for (const [theme, c] of Object.entries(AIR_LABEL)) {
+    for (const k of ['civ', 'mil']) {
+      it(`${theme}: ${k} label on its halo`, () => expect(ratio(c[k], c.halo)).toBeGreaterThanOrEqual(4.5));
+    }
   }
 });

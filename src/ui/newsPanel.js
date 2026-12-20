@@ -1,6 +1,6 @@
 import { ctx } from '../core/ctx.js';
 import { store, setStats } from '../core/store.js';
-import { schedule, trigger } from '../core/scheduler.js';
+import { schedule, trigger, every } from '../core/scheduler.js';
 import { html, safeUrl } from '../lib/escape.js';
 import { formatRelativeTime } from '../lib/format.js';
 
@@ -9,6 +9,36 @@ const BREAKING_MS = 2 * 3600_000;
 const $ = id => document.getElementById(id);
 
 const isBreaking = n => Date.now() - n.ts <= BREAKING_MS;
+
+// Cards are keyed by id + a signature of what they show: an update touches only cards that changed,
+// existing nodes are moved (not rebuilt), so thumbnails are not re-requested.
+const cards = new Map(); // id -> { sig, el }
+
+function cardHtml(a, exp, brk, rel) {
+  const img = safeUrl(a.imgUrl);
+  const link = safeUrl(a.link);
+  return html`
+      <div class="news-card ${a.critical ? 'is-critical' : brk ? 'is-breaking' : ''} ${exp ? 'expanded' : ''}" data-id="${a.id}">
+        <div class="news-card-top" data-toggle-id="${a.id}">
+          ${img ? html`<img class="news-thumb" src="${img}" width="84" height="64" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" />` : ''}
+          <div class="news-body">
+            <div class="news-meta">
+              <div class="news-pills"><span class="news-src">${a.src}</span>${a.critical ? html`<span class="news-pill crit">CRITICA</span>` : ''}${brk ? html`<span class="news-pill brk">ULTIMA ORA</span>` : ''}</div>
+              <span class="news-time">${rel}</span>
+            </div>
+            <div class="news-title">${a.title}</div>
+            ${a.desc ? html`<div class="news-desc">${a.desc}</div>` : ''}
+          </div>
+        </div>
+        <div class="news-card-actions">
+          <div class="news-actions-left">
+            <button type="button" class="news-mini-btn" data-toggle-id="${a.id}" aria-expanded="${exp ? 'true' : 'false'}">${exp ? 'RIDUCI' : 'ESPANDI'}</button>
+            ${a.geo ? html`<button type="button" class="news-mini-btn map-btn" data-fly="${a.geo.lon},${a.geo.lat},${a.geo.zoom}">📍 ${a.geo.label}</button>` : ''}
+          </div>
+          ${link ? html`<a class="news-mini-btn" href="${link}" target="_blank" rel="noopener noreferrer">APRI FONTE ↗</a>` : ''}
+        </div>
+      </div>`;
+}
 
 function render() {
   const list = $('news-list');
@@ -20,38 +50,30 @@ function render() {
   if (q) items = items.filter(n => `${n.title} ${n.desc} ${n.src}`.toLowerCase().includes(q));
 
   if (!items.length) {
-    list.innerHTML = String(html`<div style="font-size:10px;color:var(--text-dim);text-align:center;margin-top:20px;">${store.get().news.items.length ? 'NESSUNA NOTIZIA IN QUESTA CATEGORIA' : 'IN ATTESA DEI FEED...'}</div>`);
+    cards.clear();
+    list.innerHTML = String(html`<div class="news-empty">${store.get().news.items.length ? 'NESSUNA NOTIZIA IN QUESTA CATEGORIA' : 'IN ATTESA DEI FEED...'}</div>`);
     return;
   }
-  list.innerHTML = String(
-    html`${items.slice(0, 45).map(a => {
-      const exp = ui.expanded.has(a.id);
-      const brk = isBreaking(a);
-      const img = safeUrl(a.imgUrl);
-      const link = safeUrl(a.link);
-      return html`
-      <div class="news-card ${a.critical ? 'is-critical' : brk ? 'is-breaking' : ''} ${exp ? 'expanded' : ''}">
-        <div class="news-card-top" data-toggle-id="${a.id}">
-          ${img ? html`<img class="news-thumb" src="${img}" loading="lazy" referrerpolicy="no-referrer" alt="" />` : ''}
-          <div class="news-body">
-            <div class="news-meta">
-              <div class="news-pills"><span>${a.src}</span>${a.critical ? html`<span class="news-pill crit">CRITICA</span>` : ''}${brk ? html`<span class="news-pill brk">ULTIMA ORA</span>` : ''}</div>
-              <span>${formatRelativeTime(a.ts)}</span>
-            </div>
-            <div class="news-title">${a.title}</div>
-            ${a.desc ? html`<div class="news-desc">${a.desc}</div>` : ''}
-          </div>
-        </div>
-        <div class="news-card-actions">
-          <div style="display:flex;gap:5px;align-items:center;">
-            <button type="button" class="news-mini-btn" data-toggle-id="${a.id}">${exp ? 'RIDUCI' : 'ESPANDI'}</button>
-            ${a.geo ? html`<button type="button" class="news-mini-btn map-btn" data-fly="${a.geo.lon},${a.geo.lat},${a.geo.zoom}">📍 ${a.geo.label}</button>` : ''}
-          </div>
-          ${link ? html`<a class="news-mini-btn" href="${link}" target="_blank" rel="noopener noreferrer">APRI FONTE ↗</a>` : ''}
-        </div>
-      </div>`;
-    })}`
-  );
+  const tpl = document.createElement('template');
+  const seen = new Set();
+  const nodes = items.slice(0, 45).map(a => {
+    const exp = ui.expanded.has(a.id);
+    const brk = isBreaking(a);
+    const rel = formatRelativeTime(a.ts);
+    const sig = `${a.title}|${a.desc}|${a.imgUrl}|${a.critical}|${brk}|${exp}|${rel}|${a.geo?.label || ''}`;
+    seen.add(a.id);
+    const cur = cards.get(a.id);
+    if (cur && cur.sig === sig) return cur.el;
+    tpl.innerHTML = String(cardHtml(a, exp, brk, rel));
+    const el = tpl.content.firstElementChild;
+    cards.set(a.id, { sig, el });
+    return el;
+  });
+  for (const id of cards.keys()) if (!seen.has(id)) cards.delete(id);
+  // skip the DOM write entirely when order and nodes are unchanged
+  const kids = list.children;
+  if (kids.length === nodes.length && nodes.every((n, i) => kids[i] === n)) return;
+  list.replaceChildren(...nodes);
 }
 
 async function load() {
@@ -104,5 +126,5 @@ export function initNewsPanel() {
       throw e;
     }
   }, { interval: 120_000 });
-  setInterval(() => !document.hidden && render(), 60_000); // refresh relative times
+  every('news-relative-time', render, 60_000); // refresh relative times (only changed cards are touched)
 }

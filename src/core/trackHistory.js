@@ -1,6 +1,17 @@
-// Per-aircraft position history (bounded) used by the tactical trail.
+// Per-aircraft position history used by the tactical trail. Bounded three ways: points per aircraft,
+// total points across all aircraft, and age (an aircraft off the radar for > 10 min is dropped).
 const history = new Map();
+const lastSeen = new Map(); // id -> ms of the last report that contained it
 const fetched = new Set();
+export const LIMITS = { perAircraft: 600, totalPoints: 120_000, goneMs: 10 * 60_000 };
+let totalPoints = 0;
+
+function drop(id) {
+  totalPoints -= history.get(id)?.length || 0;
+  history.delete(id);
+  metrics.delete(id);
+  lastSeen.delete(id);
+}
 
 export function record(id, lon, lat, ts = Date.now()) {
   if (!id || !Number.isFinite(lon) || !Number.isFinite(lat)) return;
@@ -9,10 +20,29 @@ export function record(id, lon, lat, ts = Date.now()) {
   const last = pts[pts.length - 1];
   if (!last || Math.hypot(last[0] - lon, last[1] - lat) > 0.0005) {
     pts.push([Number(lon.toFixed(5)), Number(lat.toFixed(5)), ts]);
-    if (pts.length > 600) pts.shift();
+    totalPoints++;
+    if (pts.length > LIMITS.perAircraft) {
+      pts.shift();
+      totalPoints--;
+    }
   }
-  if (history.size > 1500) history.delete(history.keys().next().value);
+  // total budget: evict the least recently inserted aircraft first
+  while (totalPoints > LIMITS.totalPoints && history.size > 1) drop(history.keys().next().value);
 }
+
+/** Mark the aircraft of a new report as seen, then drop those gone for > 10 min (except `keepId`). */
+export function prune(seenIds, now = Date.now(), keepId = null) {
+  for (const id of seenIds) lastSeen.set(id, now);
+  for (const id of history.keys()) {
+    if (id === keepId) continue;
+    const seen = lastSeen.get(id);
+    if (seen === undefined) lastSeen.set(id, now);
+    else if (now - seen > LIMITS.goneMs) drop(id);
+  }
+  for (const id of metrics.keys()) if (!history.has(id) && id !== keepId && now - (lastSeen.get(id) ?? now) > LIMITS.goneMs) metrics.delete(id);
+}
+
+export const stats = () => ({ aircraft: history.size, points: totalPoints, metrics: metrics.size });
 
 export const get = id => history.get(id) || [];
 
@@ -32,7 +62,9 @@ export const getMetrics = id => metrics.get(id) || { alt: [], spd: [] };
 
 export function prepend(id, coords) {
   const existing = history.get(id) || [];
-  history.set(id, [...coords.map(c => [c[0], c[1], 0]), ...existing].slice(-600));
+  const next = [...coords.map(c => [c[0], c[1], 0]), ...existing].slice(-LIMITS.perAircraft);
+  totalPoints += next.length - existing.length;
+  history.set(id, next);
 }
 
 export async function fetchTrace(hex, id) {

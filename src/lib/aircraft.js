@@ -1,5 +1,7 @@
 export const MIL_CALLSIGN_PREFIXES = ['NATO', 'RCH', 'CNV', 'IAM', 'MM', 'BAF', 'GAF', 'FAF', 'RAF', 'USAF', 'NAVY', 'ARMY', 'PAT', 'RRR', 'ASY', 'FNY', 'HKY', 'PLF', 'SHF', 'TUAF', 'FORTE', 'HOMER', 'JAKE', 'LAGR', 'NCHO', 'QID'];
 
+import { formatAltitude } from './labels.js';
+
 export function detectMilitary(a, callsignUpper) {
   if (a.dbFlags && Number(a.dbFlags) & 1) return true;
   if (a.mil === true || Number(a.mil) === 1) return true;
@@ -43,7 +45,9 @@ export function parseAircraft(a) {
     vel: gs ? `${Math.round(gs * 1.852)} km/h` : '0 km/h',
     hdgNum: Number.isFinite(track) ? track : 0,
     hdg: Number.isFinite(track) ? `${Math.round(track)}°` : 'N/A',
-    mil: detectMilitary(a, callsign) ? 1 : 0
+    mil: detectMilitary(a, callsign) ? 1 : 0,
+    emergency: isEmergencySquawk(String(a.squawk || '')),
+    altLabel: formatAltitude(altNum, ground)
   };
 }
 

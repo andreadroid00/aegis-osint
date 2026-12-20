@@ -1,4 +1,5 @@
 // Top bar modes, sector jumps, status bar (clock, cursor, fps), performance mode, intel panel expand, AI box toggles.
+import { every } from '../core/scheduler.js';
 import { ctx } from '../core/ctx.js';
 import { store } from '../core/store.js';
 import * as registry from '../core/layerRegistry.js';
@@ -33,6 +34,43 @@ export function setPerf(on) {
   }
 }
 
+// Automatic performance mode: if the average frame time stays above 40 ms for 3 consecutive seconds
+// (visible tab, after the first 8 s of boot), switch glow/trails/pulses off and say so. Once per
+// session; the user can switch it back with PERF. Opt out: localStorage aegis_autoperf = '0'.
+export const AUTO_PERF = { frameMs: 40, seconds: 3, graceMs: 8000 };
+function initAutoPerf() {
+  if (localStorage.getItem('aegis_autoperf') === '0') return;
+  const t0 = performance.now();
+  let last = t0;
+  let acc = 0;
+  let n = 0;
+  let slow = 0;
+  let done = false;
+  const loop = t => {
+    if (done) return;
+    const dt = t - last;
+    last = t;
+    if (!document.hidden && dt < 1000 && t - t0 > AUTO_PERF.graceMs) {
+      acc += dt;
+      n++;
+      if (acc >= 1000) {
+        slow = acc / n > AUTO_PERF.frameMs ? slow + 1 : 0;
+        acc = 0;
+        n = 0;
+        if (slow >= AUTO_PERF.seconds && !store.get().perf) {
+          done = true;
+          setPerf(true);
+          ctx.toast?.('Modalità prestazioni attivata: il rendering era lento (frame > 40 ms). Premi PERF per disattivarla.', { ms: 8000 });
+          ctx.log?.('AUTO-PERF: frame time > 40 ms per 3 s, modalità prestazioni attivata', 'warn');
+          return;
+        }
+      }
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
 function initFps() {
   if (!/[?&]debug\b/.test(location.search) && !import.meta.env.DEV) return;
   const el = $('fps-display');
@@ -40,10 +78,13 @@ function initFps() {
   let frames = 0;
   let t0 = performance.now();
   const win = [];
+  const frameMs = [];
   const loop = t => {
     frames++;
     if (t - t0 >= 1000) {
       const fps = Math.round((frames * 1000) / (t - t0));
+      frameMs.push((t - t0) / frames);
+      if (frameMs.length > 30) frameMs.shift();
       win.push(fps);
       if (win.length > 30) win.shift();
       const avg = Math.round(win.reduce((a, b) => a + b, 0) / win.length);
@@ -51,7 +92,8 @@ function initFps() {
       el.textContent = `${fps} fps · media ${avg} · min ${min}`;
       el.title = 'Ultimi 30 s';
       ctx.fps = fps;
-      ctx.fpsSummary = `FPS media ${avg} min ${min} (30 s)`;
+      const sorted = [...frameMs].sort((a, b) => a - b);
+      ctx.fpsSummary = `FPS media ${avg} min ${min} · frame p95 ${Math.round(sorted[Math.floor(sorted.length * 0.95)] || 0)} ms (30 s)`;
       frames = 0;
       t0 = t;
     }
@@ -65,6 +107,7 @@ export function initChrome() {
   $('btn-perf').addEventListener('click', () => setPerf(!store.get().perf));
   $('btn-perf2').addEventListener('click', () => setPerf(!store.get().perf));
   initFps();
+  if (!store.get().perf) initAutoPerf();
 
   $('btn-expand-right').addEventListener('click', () => setExpanded(!$('intel-panel').classList.contains('expanded-right')));
   $('btn-ai-toggle').addEventListener('click', () => {
@@ -150,7 +193,7 @@ export function initChrome() {
   $('btn-theme').textContent = store.get().theme === 'dark' ? 'LIGHT' : 'DARK';
 
   // clock + cursor coordinates
-  setInterval(() => !document.hidden && ($('utc-clock').textContent = utcClock()), 1000);
+  every('utc-clock', () => ($('utc-clock').textContent = utcClock()), 1000);
   let raf = 0;
   let ll = null;
   ctx.onPointerMove = lngLat => {

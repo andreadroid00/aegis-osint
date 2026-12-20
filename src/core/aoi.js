@@ -1,4 +1,5 @@
 // Areas of interest: storage, drawing tool, map rendering, and notification dispatch.
+import { every } from './scheduler.js';
 import { ctx } from './ctx.js';
 import { store } from './store.js';
 import { registerTool } from './tools.js';
@@ -173,7 +174,7 @@ export function initAoi() {
     if (e.key === 'Enter' && draft.mode === 'polygon') finishDraw();
   });
   store.subscribe((_s, patch) => (patch.fusion || patch.stats) && check());
-  setInterval(check, 30_000);
+  every('aoi-check', check, 30_000);
   const mount = () => {
     upsertGeoJson(ctx.map, 'aoi', EMPTY_FC);
     upsertGeoJson(ctx.map, 'aoi-draft', EMPTY_FC);

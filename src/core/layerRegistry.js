@@ -74,7 +74,8 @@ export function startPolling() {
         if (!isVisible(l.id) && !l.alwaysRefresh) return;
         await l.refresh(ctx);
       },
-      { interval: l.refreshEvery }
+      // only the aircraft feed is essential during a gesture (it refreshes on moveend anyway)
+      { interval: l.refreshEvery, deferWhileMoving: !l.essential }
     );
   }
 }

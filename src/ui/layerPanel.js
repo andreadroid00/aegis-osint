@@ -61,18 +61,26 @@ export function initLayerPanel(root, { onFilter }) {
     registry.get(lid)?.actions?.find(a => a.id === aid)?.run();
   });
 
-  const paint = s => {
+  let lastPasses = null;
+  const paint = (s, patch = null) => {
+    // only the keys this panel shows; text/class are written only when they differ
+    if (patch && !patch.layerStatus && !patch.layerVisible && !patch.passes) return;
     for (const l of sorted) {
       const card = root.querySelector(`[data-layer="${l.id}"]`);
       const st = s.layerStatus[l.id];
       if (!card || !st) continue;
-      card.querySelector('[data-status]').textContent = st.text;
-      card.querySelector('[data-dot]').className = `status-dot ${st.state}`;
+      const txt = card.querySelector('[data-status]');
+      if (txt.textContent !== st.text) txt.textContent = st.text;
+      const dot = card.querySelector('[data-dot]');
+      if (dot.className !== `status-dot ${st.state}`) dot.className = `status-dot ${st.state}`;
       const cb = card.querySelector('[data-toggle]');
       if (cb.checked !== registry.isVisible(l.id)) cb.checked = registry.isVisible(l.id);
     }
     const pl = root.querySelector('[data-passes]');
-    if (pl && s.passes) pl.innerHTML = String(passesHtml(s.passes));
+    if (pl && s.passes && s.passes !== lastPasses) {
+      lastPasses = s.passes;
+      pl.innerHTML = String(passesHtml(s.passes));
+    }
   };
   store.subscribe(paint);
   paint(store.get());

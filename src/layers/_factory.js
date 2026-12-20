@@ -12,7 +12,7 @@ import { registerDeck, setDeckVisible, requestDeck } from '../core/deck.js';
  * @param o.layers    [{ spec (without source), group }]
  * @param o.popup     (props, feature) => dossier data
  * @param o.anomalyFilter  expression applied to `o.filterLayers` when ANOMALIES mode is on
- * @param o.deck      { build(features, frame) => deck layers, animated?, pickLayer, anomalyPredicate?(feature), source?: 'features'|'collection' }
+ * @param o.deck      { build(features, frame) => deck layers, animated?, pickLayer (id or ids), anomalyPredicate?(feature), source?: 'features'|'collection' }
  *                    deck.gl visuals; `layers` may then be empty (deck is the only renderer) or additive (e.g. cables)
  */
 export function defineGeoJsonLayer(o) {
@@ -48,7 +48,11 @@ export function defineGeoJsonLayer(o) {
       if (inited) return;
       inited = true;
       if (deck) registerDeck(o.id, { animated: !!deck.animated, visible: false, build: f => (deck.source === 'collection' ? deck.build(lastData, f) : deck.build(shownFeatures(), f)) });
-      if (o.popup) registerInteractive(o.popupLayer || deck?.pickLayer || ids[0], { area: !!deck?.area, click: (f, e) => openDossier({ id: o.id, coords: f.geometry.type === 'Point' ? f.geometry.coordinates.slice() : [e.lngLat.lng, e.lngLat.lat], build: () => o.popup(f.properties, f), onAction: () => {} }) });
+      if (o.popup) {
+        const handler = { area: !!deck?.area, click: (f, e) => openDossier({ id: o.id, coords: f.geometry.type === 'Point' ? f.geometry.coordinates.slice() : [e.lngLat.lng, e.lngLat.lat], build: () => o.popup(f.properties, f), onAction: () => {} }) };
+        // pickLayer may list several ids (e.g. a different layer class in performance mode)
+        for (const id of [].concat(o.popupLayer || deck?.pickLayer || ids[0])) registerInteractive(id, handler);
+      }
       if (o.anomalyFilter) store.subscribe((_s, patch) => patch.anomaliesOnly !== undefined && applyAnomaly());
     },
 

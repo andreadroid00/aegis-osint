@@ -1,11 +1,17 @@
-import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 // The worker must be bundled by Vite (its sibling file is not emitted otherwise).
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { ctx } from './ctx.js';
+import { setMapMoving } from './scheduler.js';
 import { store } from './store.js';
 import { installIcons } from './icons.js';
 import { buildAegisStyle, applyBasemapTheme, FONT_REGULAR } from './mapStyle.js';
+
+// maplibre-gl is its own chunk, fetched in parallel with the icons/basemap probe (loadMapLib) rather
+// than parsed as part of the entry bundle. `maplibregl` is a live binding for dossier/whatif markers.
+export let maplibregl = null;
+let libLoading = null;
+export const loadMapLib = () => (libLoading ||= import('maplibre-gl').then(m => (maplibregl = m)));
 
 // Fallback basemap (used only if OpenFreeMap tiles are unreachable).
 export const CARTO = {
@@ -32,7 +38,8 @@ let installAll = () => {};
 let hooks = {};
 let switchGuard = 0;
 
-export function createMap(container, { theme, view, basemap: kind = 'aegis', onFirstStyle, onStyleReload, onThemeChange }) {
+export async function createMap(container, { theme, view, basemap: kind = 'aegis', onFirstStyle, onStyleReload, onThemeChange }) {
+  await loadMapLib();
   maplibregl.setWorkerUrl(workerUrl);
   hooks = { onFirstStyle, onStyleReload, onThemeChange };
   basemap = kind;
@@ -59,6 +66,8 @@ export function createMap(container, { theme, view, basemap: kind = 'aegis', onF
   map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
   installAll = installIcons(map);
   ctx.map = map;
+  map.on('movestart', () => setMapMoving(true));
+  map.on('moveend', () => setMapMoving(false));
 
   // Basemap safety net: if our vector tiles keep failing before anything loaded, fall back to Carto once.
   let tileErrors = 0;
@@ -138,4 +147,3 @@ export function setTheme(theme) {
 }
 
 export const getMap = () => map;
-export { maplibregl };

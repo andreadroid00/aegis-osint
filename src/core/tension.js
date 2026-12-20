@@ -1,6 +1,7 @@
 import { store } from './store.js';
 import { tweenNumber } from '../lib/tween.js';
 import { computeTension, pushHistory } from '../lib/tension.js';
+import { debounce } from './scheduler.js';
 import { sparkline } from '../lib/spark.js';
 import { html, raw } from '../lib/escape.js';
 
@@ -54,8 +55,9 @@ export function initTension() {
   pill.addEventListener('blur', hide);
   pill.addEventListener('click', () => (card.hidden ? show() : hide()));
 
-  store.subscribe((s, patch) => {
-    if (!patch.stats) return;
+  // Recompute only when statistics changed, debounced (several layers often report in the same second).
+  const recompute = debounce(() => {
+    const s = store.get();
     current = computeTension(s.stats);
     if (!current.known) return;
     if (!card.hidden) card.innerHTML = String(cardHtml(current));
@@ -65,5 +67,6 @@ export function initTension() {
     save();
     tweenNumber(el, current.score, { format: n => `${Math.round(n)}/100` });
     pill.classList.toggle('high', current.score >= 70);
-  });
+  }, 250, { deferWhileMoving: true });
+  store.subscribe((_s, patch) => patch.stats && recompute());
 }

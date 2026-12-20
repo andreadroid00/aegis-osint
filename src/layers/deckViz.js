@@ -1,6 +1,7 @@
 // deck.gl visuals ("data as light"). Pure builders: (features, frame) => deck layers. `frame` comes from core/deck.js.
 import { ScatterplotLayer, ColumnLayer, PathLayer, ArcLayer, IconLayer, TextLayer } from '@deck.gl/layers';
 import { H3HexagonLayer, TripsLayer } from '@deck.gl/geo-layers';
+import { AIR_LABEL } from '../lib/labels.js';
 
 const hex = (h, a = 255) => {
   const n = parseInt(h.slice(1), 16);
@@ -16,7 +17,9 @@ const fireColor = (d, a = 235) => [...(FIRE[d.properties.sev] || FIRE.moderate).
 export function firmsViz(features, f) {
   const frp = d => Math.min(Number(d.properties.frp) || 10, 220);
   if (f.perf) {
-    return [new ScatterplotLayer({ id: 'firms-deck', data: features, getPosition: pos, getRadius: d => 2.5 + frp(d) * 0.05, radiusUnits: 'pixels', getFillColor: d => fireColor(d, 210), pickable: true })];
+    // a distinct id: reusing 'firms-deck' for a different layer class corrupts deck.gl's layer state
+    // (it broke picking of EVERY layer in performance mode)
+    return [new ScatterplotLayer({ id: 'firms-dot', data: features, getPosition: pos, getRadius: d => 2.5 + frp(d) * 0.05, radiusUnits: 'pixels', getFillColor: d => fireColor(d, 210), pickable: true })];
   }
   const pulse = 1 + 0.28 * Math.sin(f.t * 2.2);
   return [
@@ -211,15 +214,18 @@ export function ringViz({ id, center, radiusKm, color = '#ffb020' }) {
 }
 
 /**
- * Aircraft: icons + military/emergency halo + callsign labels (z ≥ 7.5).
- * `items` is rebuilt only when a NEW report arrives (or a filter changes); dead reckoning runs on
+ * Aircraft: icons + military/emergency halo + decluttered two-line labels (callsign bold / altitude).
+ * `items` is rebuilt only when a NEW report arrives (or a filter/viewport change); dead reckoning runs on
  * the attribute: getPosition is re-evaluated only when `posKey` changes (1–2 Hz), with no GeoJSON
- * round trip through MapLibre's worker.
- * data = { items, halo, posKey, position(item), icons: { atlas, mapping }, light, perf }
+ * round trip through MapLibre's worker. `labels` is already decluttered on the CPU (lib/labels.js).
+ * data = { items, halo, labels, labelOpts, posKey, position(item), icons: { atlas, mapping }, light, perf }
  */
 const lerp = (z, z0, v0, z1, v1) => v0 + ((Math.min(Math.max(z, z0), z1) - z0) / (z1 - z0)) * (v1 - v0);
 const iconSize = z => 32 * (z < 6 ? lerp(z, 3, 0.42, 6, 0.58) : lerp(z, 6, 0.58, 10, 0.85));
-export function aircraftViz({ items, posKey, position, icons, light, perf, halo }, f) {
+const FONT = '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace';
+const SDF = { sdf: true, fontSize: 64, buffer: 10, radius: 20, cutoff: 0.22 };
+
+export function aircraftViz({ items, halo, labels = [], labelOpts = {}, posKey, position, icons, light, perf }, f) {
   if (!items?.length || !icons) return [];
   const z = f.zoom;
   const out = [];
@@ -241,30 +247,40 @@ export function aircraftViz({ items, posKey, position, icons, light, perf, halo 
     pickable: true,
     parameters: { depthWriteEnabled: false }
   }));
-  if (z >= 7.5) {
-    const civ = light ? [15, 23, 42, 255] : [230, 241, 250, 255];
-    const mil = light ? [196, 21, 43, 255] : [255, 74, 94, 255];
+  if (labels.length) {
+    const pal = AIR_LABEL[light ? 'light' : 'dark'];
+    const civ = hex(pal.civ);
+    const mil = hex(pal.mil);
+    const haloC = hex(pal.halo, 240);
+    const colour = d => (d.properties.mil === 1 || d.properties.emergency ? mil : civ);
+    const { twoLine, size1, size2, offsetX } = labelOpts;
+    const common = { getPosition: position, updateTriggers: { getPosition: posKey }, sizeUnits: 'pixels', getTextAnchor: 'start', fontFamily: FONT, characterSet: 'auto', fontSettings: SDF, outlineColor: haloC, billboard: true, pickable: false, parameters: { depthWriteEnabled: false, depthCompare: 'always' } };
     out.push(new TextLayer({
+      ...common,
       id: 'air-labels-deck',
-      data: items,
-      getPosition: position,
-      updateTriggers: { getPosition: posKey },
-      getText: d => d.properties.labelText || '',
-      getColor: d => (d.properties.mil === 1 ? mil : civ),
-      getSize: lerp(z, 7.5, 9.5, 11, 11.5),
-      sizeUnits: 'pixels',
-      getTextAnchor: 'start',
-      getAlignmentBaseline: 'center',
-      getPixelOffset: [iconSize(z) * 0.6, 0],
-      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-      characterSet: 'auto',
-      fontSettings: { sdf: true },
-      outlineWidth: 3,
-      outlineColor: light ? [248, 251, 255, 235] : [5, 13, 23, 230],
-      billboard: true,
-      pickable: false,
-      parameters: { depthWriteEnabled: false }
+      data: labels,
+      getText: d => d.properties.callsign,
+      getColor: colour,
+      getSize: size1,
+      fontWeight: 700,
+      outlineWidth: 5,
+      getAlignmentBaseline: twoLine ? 'bottom' : 'center',
+      getPixelOffset: [offsetX, twoLine ? 1 : 0]
     }));
+    if (twoLine) {
+      out.push(new TextLayer({
+        ...common,
+        id: 'air-alt-deck',
+        data: labels.filter(d => d.properties.altLabel),
+        getText: d => d.properties.altLabel,
+        getColor: colour,
+        getSize: size2,
+        fontWeight: 400,
+        outlineWidth: 5,
+        getAlignmentBaseline: 'top',
+        getPixelOffset: [offsetX, 1]
+      }));
+    }
   }
   return out;
 }

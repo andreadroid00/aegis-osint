@@ -1,10 +1,13 @@
+import { every, cancel } from '../core/scheduler.js';
 import { ctx } from '../core/ctx.js';
 import { store, setLayerStatus, setStats } from '../core/store.js';
 import { addLayer, upsertGeoJson, setVisibility, EMPTY_FC } from '../core/layerKit.js';
 import { registerInteractive } from '../core/events.js';
 import { openDossier } from '../ui/dossier.js';
 import { circleFeature, lineFeature } from '../lib/geo.js';
-import { makeSatrec, positionAt, groundTrack, predictPasses, tleAgeDays } from '../lib/orbit.js';
+// satellite.js (SGP4) is a lazy chunk: it loads with the first TLE response, off the map's critical path.
+let O = null; // ../lib/orbit.js once loaded
+const loadOrbit = async () => (O ||= await import('../lib/orbit.js'));
 import { isVisible } from '../core/layerRegistry.js';
 import { hhmm } from '../lib/format.js';
 
@@ -14,7 +17,6 @@ let sats = []; // { ...meta, satrec }
 let positions = [];
 let issTrail = [];
 let tleSource = null;
-let tickTimer = null;
 let passTimer = null;
 let inited = false;
 let trackFor = null; // sat name whose future ground track is drawn
@@ -27,7 +29,7 @@ function tick() {
   const swaths = [];
   positions = [];
   for (const s of sats) {
-    const p = positionAt(s.satrec, now);
+    const p = O.positionAt(s.satrec, now);
     if (!p) continue; // decayed / SGP4 error: never show an invented position
     positions.push({ name: s.name, cat: s.cat, lon: p.lon, lat: p.lat, altKm: p.altKm });
     points.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: { name: s.name, cat: s.cat, alt: `${Math.round(p.altKm)} km`, color: s.color } });
@@ -50,7 +52,7 @@ function tick() {
 function drawTrack() {
   const map = ctx.map;
   const s = sats.find(x => x.name === trackFor);
-  const lines = s ? groundTrack(s.satrec, new Date(), 90, 30) : [];
+  const lines = s ? O.groundTrack(s.satrec, new Date(), 90, 30) : [];
   const feats = lines.map(l => ({ type: 'Feature', properties: { color: s.color }, geometry: { type: 'LineString', coordinates: l } }));
   map.getSource('sat-track')?.setData({ type: 'FeatureCollection', features: feats });
 }
@@ -60,7 +62,7 @@ export function computePasses(point) {
   const from = new Date();
   const list = [];
   for (const s of sats) {
-    for (const p of predictPasses(s.satrec, s.swathKm, point, from, 24)) list.push({ name: s.name, cat: s.cat, color: s.color, swathKm: s.swathKm, ...p });
+    for (const p of O.predictPasses(s.satrec, s.swathKm, point, from, 24)) list.push({ name: s.name, cat: s.cat, color: s.color, swathKm: s.swathKm, ...p });
   }
   list.sort((a, b) => a.start - b.start);
   return list.slice(0, 6);
@@ -145,7 +147,7 @@ export default {
     inited = true;
     registerInteractive('recon-sats-layer', { click: openSat });
     ctx.map.on('moveend', () => isVisible('satellites') && schedulePasses());
-    tickTimer = setInterval(tick, 2000);
+    every('sat-tick', tick, 2000);
   },
 
   onStyleReload() {
@@ -166,11 +168,11 @@ export default {
 
   async refresh() {
     try {
-      const res = await (await fetch('/api/satellites')).json();
+      const [res] = await Promise.all([fetch('/api/satellites').then(r => r.json()), loadOrbit()]);
       if (!res.ok || !res.data?.satellites?.length) throw new Error(res.message || 'TLE non disponibili');
-      const all = res.data.satellites.map(s => ({ ...s, satrec: makeSatrec(s) }));
+      const all = res.data.satellites.map(s => ({ ...s, satrec: O.makeSatrec(s) }));
       // Refuse stale element sets (> MAX_TLE_AGE_DAYS): an old TLE yields confidently wrong positions.
-      sats = all.filter(s => tleAgeDays(s.satrec) <= MAX_TLE_AGE_DAYS);
+      sats = all.filter(s => O.tleAgeDays(s.satrec) <= MAX_TLE_AGE_DAYS);
       if (!sats.length) throw new Error(`TLE OBSOLETI (>${MAX_TLE_AGE_DAYS} GIORNI)`);
       tleSource = res.data.source;
       ctx.log(`ORBITAL TLE SYNCED (${tleSource}): ${sats.length} SATS`);
@@ -185,7 +187,7 @@ export default {
 
   getStats: () => store.get().stats.satellites,
   destroy() {
-    clearInterval(tickTimer);
+    cancel('sat-tick');
     clearTimeout(passTimer);
   }
 };

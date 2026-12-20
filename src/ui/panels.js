@@ -59,9 +59,9 @@ function setCollapsed(el, v) {
 
 function clampToViewport(el) {
   if (isMobile() || !el.style.left) return;
-  const r = el.getBoundingClientRect();
-  const x = Math.min(Math.max(8, r.left), Math.max(8, innerWidth - 80));
-  const y = Math.min(Math.max(8, r.top), Math.max(8, innerHeight - 56));
+  // read the placement from the style: a hidden panel has an empty bounding box (it used to snap to 8,8)
+  const x = Math.min(Math.max(8, parseFloat(el.style.left) || 8), Math.max(8, innerWidth - 80));
+  const y = Math.min(Math.max(8, parseFloat(el.style.top) || 8), Math.max(8, innerHeight - 56));
   el.style.left = `${x}px`;
   el.style.top = `${y}px`;
 }

@@ -13,7 +13,7 @@ export default defineGeoJsonLayer({
   anomalyFilter: ['in', ['get', 'sev'], ['literal', ['high', 'extreme']]],
   legend: [['#ff4a5e', 'FRP ≥100 MW'], ['#ff6b1a', 'FRP ≥35 MW'], ['#ffb020', 'MODERATO']],
   layers: [],
-  deck: { build: lazyViz('firmsViz'), animated: true, pickLayer: 'firms-deck', anomalyPredicate: f => ['high', 'extreme'].includes(f.properties?.sev) },
+  deck: { build: lazyViz('firmsViz'), animated: true, pickLayer: ['firms-deck', 'firms-dot'], anomalyPredicate: f => ['high', 'extreme'].includes(f.properties?.sev) },
   async load() {
     const { data, updated } = await loadDataset('firms');
     const feats = data.features || [];

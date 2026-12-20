@@ -1,16 +1,22 @@
-import '@fontsource/jetbrains-mono/400.css';
-import '@fontsource/jetbrains-mono/600.css';
-import '@fontsource/jetbrains-mono/700.css';
-import '@fontsource/space-grotesk/400.css';
-import '@fontsource/space-grotesk/500.css';
-import '@fontsource/space-grotesk/700.css';
+// Only the subsets and weights the UI uses (latin + latin-ext; fontsource sets font-display: swap).
+// Space Grotesk 500 was never used by any rule; 600 falls back to the nearest loaded weight (700).
+import '@fontsource/jetbrains-mono/latin-400.css';
+import '@fontsource/jetbrains-mono/latin-ext-400.css';
+import '@fontsource/jetbrains-mono/latin-600.css';
+import '@fontsource/jetbrains-mono/latin-ext-600.css';
+import '@fontsource/jetbrains-mono/latin-700.css';
+import '@fontsource/jetbrains-mono/latin-ext-700.css';
+import '@fontsource/space-grotesk/latin-400.css';
+import '@fontsource/space-grotesk/latin-ext-400.css';
+import '@fontsource/space-grotesk/latin-700.css';
+import '@fontsource/space-grotesk/latin-ext-700.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/components.css';
 
 import { ctx } from './core/ctx.js';
 import { store, setLayerStatus } from './core/store.js';
-import { createMap, setTheme } from './core/map.js';
+import { createMap, loadMapLib, setTheme } from './core/map.js';
 import { initMapEvents } from './core/events.js';
 import { registerBuiltinIcons, preloadIcons } from './core/icons.js';
 import * as registry from './core/layerRegistry.js';
@@ -26,6 +32,7 @@ import { initPanels } from './ui/panels.js';
 import { initDossier } from './ui/dossier.js';
 import { initDeck, pickDeck } from './core/deck.js';
 import { perfCounters } from './core/perfCounters.js';
+import { every } from './core/scheduler.js';
 import { probeBasemap } from './core/mapStyle.js';
 import { shouldRunIntro, introStartView, runIntro, initAutoRotate, isRotating } from './core/cinematic.js';
 import { initTension } from './core/tension.js';
@@ -51,7 +58,7 @@ import earthquakes from './layers/earthquakes.js';
 import hazards from './layers/hazards.js';
 import webcams from './layers/webcams.js';
 import ships from './layers/ships.js';
-import aircraft from './layers/aircraft.js';
+import aircraft, { aircraftTools } from './layers/aircraft.js';
 import whatif from './layers/whatif.js';
 import outages from './layers/outages.js';
 import spaceweather from './layers/spaceweather.js';
@@ -65,7 +72,7 @@ const read = (k, fallback) => {
   }
 };
 
-function boot(basemap) {
+async function boot(basemap) {
   const theme = localStorage.getItem('aegis_theme') === 'light' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', theme);
   store.set({ theme, layerVisible: read('aegis_layers', {}) });
@@ -102,7 +109,7 @@ function boot(basemap) {
   const view = m ? { center: [Number(m[1]), Number(m[2])], zoom: Number(m[3]), pitch: 0, bearing: 0 } : read('aegis_view', null);
   const intro = !m && shouldRunIntro();
   const fullView = { center: view?.center || [14.5, 38.5], zoom: view?.zoom ?? 3.2, pitch: view?.pitch || 0, bearing: view?.bearing || 0 };
-  createMap('map', {
+  await createMap('map', {
     theme,
     view: intro ? introStartView(view) : view,
     basemap,
@@ -143,10 +150,10 @@ function boot(basemap) {
     }
   });
   const debug = import.meta.env.DEV || location.search.includes('debug');
-  window.__aegis = debug ? { ctx, store, registry, setTheme, pickDeck, perfCounters } : undefined;
+  window.__aegis = debug ? { ctx, store, registry, setTheme, pickDeck, perfCounters, aircraftTools } : undefined;
   if (debug) {
     // dev counter for the performance criteria: aircraft rebuilds must track NEW reports, not polls
-    setInterval(() => {
+    every('perf-log', () => {
       const c = perfCounters();
       ctx.log(`PERF · ADS-B poll ${c.airPolls} (nuovi ${c.airNewReports}, ripetuti ${c.airSameReports}) · rebuild aerei ${c.airRebuilds} · tick posizione ${c.airPositionTicks} · ${ctx.fpsSummary || ''}`);
     }, 60_000);
@@ -155,7 +162,11 @@ function boot(basemap) {
 
 // Rasterise icons before the map exists so the very first style load already finds them.
 registerBuiltinIcons();
-Promise.all([preloadIcons(), probeBasemap()]).then(([, basemap]) => boot(basemap));
+// Boot does not wait for a slow probe: after 400 ms we start on our basemap; core/map.js falls back to
+// Carto by itself if the vector tiles then fail. maplibre-gl downloads in parallel.
+const probe = probeBasemap();
+const quickProbe = Promise.race([probe, new Promise(r => setTimeout(() => r('aegis'), 400))]);
+Promise.all([preloadIcons(), quickProbe, loadMapLib()]).then(([, basemap]) => boot(basemap));
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

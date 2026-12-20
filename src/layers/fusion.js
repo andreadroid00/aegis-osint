@@ -1,4 +1,5 @@
 // Fusion Alerts layer: runs the engine over live signals, draws pulsing rings + arcs, and publishes alerts in the store.
+import { every } from '../core/scheduler.js';
 import { store, setLayerStatus, setStats } from '../core/store.js';
 import { registerDeck, setDeckVisible, requestDeck } from '../core/deck.js';
 import { registerInteractive } from '../core/events.js';
@@ -91,7 +92,7 @@ export default {
     registerInteractive('fusion-rings', { click: f => openFusionDossier(alerts.find(a => a.id === f.id) || f) });
     // Recompute when any input changes (debounced) and at least once a minute (recency decay, moving aircraft).
     store.subscribe((_s, patch) => (patch.stats || patch.news) && schedule());
-    setInterval(() => recompute().catch(() => {}), 60_000);
+    every('fusion-recompute', () => recompute().catch(() => {}), 60_000, { deferWhileMoving: true });
     setLayerStatus('fusion', 'loading', 'IN ATTESA DEI DATI…');
     schedule();
   },
