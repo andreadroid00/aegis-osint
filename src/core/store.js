@@ -1,3 +1,4 @@
+import { humanizeStatus } from '../lib/statusText.js';
 // Minimal observable store (no library). set() merges a patch and notifies subscribers.
 export function createStore(initial) {
   let state = initial;
@@ -39,6 +40,7 @@ const reported = new Map();
 const OFFLINE_PREFIX = 'OFFLINE · DATI IN CACHE';
 
 export function setLayerStatus(id, state, text) {
+  text = humanizeStatus(state, text);
   reported.set(id, [state, text]);
   // Offline, "live" would be a lie: the service worker served the cached copy.
   if (state === 'live' && store.get().offline) [state, text] = ['stale', text ? `${OFFLINE_PREFIX} · ${text}` : OFFLINE_PREFIX];

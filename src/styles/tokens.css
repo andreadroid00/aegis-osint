@@ -107,10 +107,10 @@
   /* type */
   --font-ui: 'Space Grotesk', 'Inter Tight', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-data: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
-  --fs-2xs: 9.5px; /* micro labels and badges; raised on mobile */
-  --fs-xs: 10.5px;
-  --fs-sm: 11.5px;
-  --fs-md: 13px;
+  --fs-2xs: 11px; /* micro labels and badges; raised on mobile (floor: 11px) */
+  --fs-xs: 11.5px;
+  --fs-sm: 12.5px;
+  --fs-md: 13.5px;
   --fs-lg: 15px;
   --fs-xl: 20px;
   --tracking-caps: 0.09em;
@@ -147,6 +147,6 @@
     --statusbar-h: 0px;
     --panel-w: 100vw;
     --intel-w: 100vw;
-    --fs-2xs: 10.5px;
+    --fs-2xs: 11.5px;
   }
 }

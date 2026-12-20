@@ -23,8 +23,26 @@ function render() {
   $('dock-aoi').textContent = list.length || '';
   const perm = notificationSupport();
   $('aoi-notify').textContent =
-    perm === 'granted' ? 'NOTIFICHE: ON' : perm === 'denied' ? 'NOTIFICHE BLOCCATE' : perm === 'unsupported' ? 'NOTIFICHE NON SUPPORTATE' : 'ATTIVA NOTIFICHE';
+    perm === 'granted' ? 'Notifiche attive' : perm === 'denied' ? 'Notifiche disattivate' : perm === 'unsupported' ? 'Notifiche non supportate' : 'Attiva notifiche';
   $('aoi-notify').disabled = perm !== 'default';
+  $('aoi-notify').title =
+    perm === 'denied'
+      ? 'Le notifiche sono bloccate nel browser: abilitale dalle impostazioni del sito (icona del lucchetto accanto all’indirizzo), poi ricarica la pagina.'
+      : perm === 'unsupported'
+        ? 'Questo browser non supporta le notifiche.'
+        : 'Ricevi una notifica quando una condizione scatta, con la scheda aperta';
+  let hint = document.getElementById('aoi-notify-hint');
+  if (!hint) {
+    hint = document.createElement('p');
+    hint.id = 'aoi-notify-hint';
+    hint.className = 'fusion-intro';
+    $('aoi-notify').closest('.aoi-add').after(hint);
+  }
+  hint.hidden = perm !== 'denied' && perm !== 'unsupported';
+  hint.textContent =
+    perm === 'denied'
+      ? 'Notifiche bloccate nel browser: abilitale dalle impostazioni del sito (lucchetto accanto all’indirizzo) e ricarica la pagina.'
+      : 'Questo browser non supporta le notifiche.';
   $('aoi-list').innerHTML = list.length
     ? String(
         html`${list.map(
@@ -47,7 +65,7 @@ export function initAoiPanel() {
   const created = (a) => {
     setOpen('aoi-panel', true);
     if (a) ctx.toast?.(`${a.name} creata: scegli le condizioni nel pannello`);
-    if (a && notificationSupport() === 'default') ctx.toast?.('Per le notifiche del browser premi "ATTIVA NOTIFICHE"');
+    if (a && notificationSupport() === 'default') ctx.toast?.('Per le notifiche del browser premi "Attiva notifiche"');
   };
   const begin = (mode) => {
     if (isMobile()) setOpen('aoi-panel', false);

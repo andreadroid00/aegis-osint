@@ -78,6 +78,8 @@ function syncDock() {
 }
 
 function paint(s) {
+  let on = 0;
+  let err = 0;
   for (const b of document.querySelectorAll('.dock-layer')) {
     const id = b.dataset.layerIcon;
     const st = layerState(id, s);
@@ -85,6 +87,21 @@ function paint(s) {
     const text = s.layerStatus[id]?.text || '';
     b.setAttribute('aria-label', `${registry.get(id).label}: ${STATE_LABEL[st] || st}${text && st !== 'off' ? ` — ${text}` : ''}`);
     b.title = b.getAttribute('aria-label');
+    if (st !== 'off') on++;
+    if (st === 'error') err++;
+  }
+  // one glanceable summary instead of reading 14 dots: "9/14" active, with the error count on the LAYER button too
+  const health = $('dock-health');
+  if (health) {
+    const total = document.querySelectorAll('.dock-layer').length;
+    health.textContent = `${on}/${total}`;
+    health.dataset.err = String(err);
+    health.title = `${on} layer attivi su ${total}${err ? `, ${err} in errore` : ''}`;
+  }
+  const badge = $('dock-layers-badge');
+  if (badge) {
+    badge.textContent = err ? `⚠${err}` : '';
+    badge.title = err ? `${err} layer in errore` : '';
   }
 }
 

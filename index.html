@@ -24,16 +24,16 @@
   <header id="topbar" class="glass">
     <div class="brand">
       <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>
-      <span class="brand-title">AEGIS <b>v5</b></span>
-      <span class="sys-tag">LIVE</span>
+      <span class="brand-title">AEGIS</span>
+      <span class="sys-tag" id="sys-tag" role="status" title="Stato dei feed dati">LIVE</span>
       <div class="tension-wrap">
-        <div class="tension-pill" id="tension-pill" tabindex="0" role="button" aria-describedby="tension-card" title="Indice euristico di tensione globale: passa il mouse per la scomposizione">
-          <span class="tension-lbl">TENSION</span>
+        <button type="button" class="tension-pill" id="tension-pill" aria-expanded="false" aria-controls="tension-card" title="Indice euristico di tensione globale: tocca o passa il mouse per la scomposizione">
+          <span class="tension-lbl">TENSIONE</span>
           <span class="tension-val" id="tension-score">--/100</span>
-        </div>
-        <div id="tension-card" class="tension-card glass" role="tooltip" hidden></div>
+        </button>
+        <div id="tension-card" class="tension-card glass" role="region" aria-label="Scomposizione indice di tensione" hidden></div>
       </div>
-      <span class="space-badge" id="space-badge" hidden title="Meteo spaziale NOAA"></span>
+      <span class="space-badge" id="space-badge" hidden title="Meteo spaziale NOAA" role="status"></span>
     </div>
 
     <div class="search-box">
@@ -42,24 +42,35 @@
     </div>
 
     <div class="map-modes" id="map-modes">
-      <button type="button" id="btn-palette" class="btn-mode" title="Palette comandi (Ctrl/⌘+K)" aria-keyshortcuts="Control+K Meta+K">⌘K</button>
-      <button type="button" id="btn-anomalies" class="btn-mode btn-mode-alert" data-mode="anomalies" title="Mostra solo emergenze, unità militari e anomalie critiche">ANOMALIES</button>
-      <button type="button" id="btn-whatif" class="btn-mode btn-mode-warn" data-mode="whatif" title="Simula blocco stretto o taglio cavi sottomarini cliccando sulla mappa">WHAT-IF</button>
-      <button type="button" id="btn-timeline" class="btn-mode" title="Timeline delle ultime 72 ore (replay)" aria-controls="timeline">TIMELINE</button>
-      <button type="button" id="btn-share" class="btn-mode" title="Copia il link di questa vista (mappa, layer, timeline, bersaglio)">CONDIVIDI</button>
-      <button type="button" id="btn-export" class="btn-mode" title="Esporta la mappa in PNG con legenda e data">PNG</button>
-      <button type="button" id="btn-globe" class="btn-mode active" data-mode="globe" title="Vista Globo 3D">GLOBE</button>
-      <button type="button" id="btn-terminator" class="btn-mode" data-mode="terminator" title="Ombra solare giorno/notte">DAY/NIGHT</button>
-      <button type="button" id="btn-sat" class="btn-mode" data-mode="imagery" title="Immagini satellitari">SAT</button>
-      <button type="button" id="btn-3d" class="btn-mode" data-mode="terrain" title="Rilievo 3D">3D</button>
-      <button type="button" id="btn-theme" class="btn-mode" data-mode="theme" title="Tema chiaro / scuro">LIGHT</button>
+      <button type="button" id="btn-palette" class="btn-mode btn-palette" title="Palette comandi" aria-keyshortcuts="Control+K Meta+K">Ctrl K</button>
+      <button type="button" id="btn-more" class="btn-mode btn-more" aria-expanded="false" aria-controls="mode-groups">Altro ▾</button>
+      <div class="mode-groups" id="mode-groups">
+        <div class="mode-group" role="group" aria-label="Analisi">
+          <button type="button" id="btn-anomalies" class="btn-mode btn-mode-alert" data-mode="anomalies" aria-pressed="false" title="Mostra solo emergenze, unità militari e anomalie critiche">Anomalie</button>
+          <button type="button" id="btn-whatif" class="btn-mode btn-mode-warn" data-mode="whatif" aria-pressed="false" title="Simula blocco stretto o taglio cavi sottomarini cliccando sulla mappa">Scenario</button>
+          <button type="button" id="btn-timeline" class="btn-mode" title="Cronologia delle ultime 72 ore (replay)" aria-controls="timeline">Cronologia</button>
+        </div>
+        <div class="mode-extra" id="mode-extra">
+        <div class="mode-group" role="group" aria-label="Vista">
+          <button type="button" id="btn-globe" class="btn-mode active" data-mode="globe" aria-pressed="true" title="Vista globo 3D (spento: mappa piana)">Globo</button>
+          <button type="button" id="btn-terminator" class="btn-mode" data-mode="terminator" aria-pressed="false" title="Ombra solare giorno/notte">Giorno/notte</button>
+          <button type="button" id="btn-sat" class="btn-mode" data-mode="imagery" aria-pressed="false" title="Immagini satellitari">Satellite</button>
+          <button type="button" id="btn-3d" class="btn-mode" data-mode="terrain" aria-pressed="false" title="Rilievo 3D">Rilievo 3D</button>
+          <button type="button" id="btn-theme" class="btn-mode" data-mode="theme" aria-pressed="false" title="Passa al tema chiaro">Tema chiaro</button>
+        </div>
+        <div class="mode-group" role="group" aria-label="Output">
+          <button type="button" id="btn-share" class="btn-mode" title="Copia il link di questa vista (mappa, layer, timeline, bersaglio)">Condividi</button>
+          <button type="button" id="btn-export" class="btn-mode" title="Esporta la mappa in PNG con legenda e data">Esporta PNG</button>
+        </div>
+        </div>
+      </div>
     </div>
   </header>
 
   <!-- DOCK -->
   <nav id="dock" class="glass" aria-label="Pannelli">
     <button type="button" class="dock-btn" id="dock-layers-all" title="Tutti i layer e i salti rapidi" aria-haspopup="dialog" aria-expanded="false" aria-controls="sidebar">
-      <svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/><path d="m3 17.5 9 5 9-5" opacity=".55"/></svg><span>LAYER</span>
+      <svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/><path d="m3 17.5 9 5 9-5" opacity=".55"/></svg><span>LAYER</span><em class="badge" id="dock-layers-badge"></em>
     </button>
     <button type="button" class="dock-btn" data-panel-toggle="intel-panel" title="Intel wire e analista AI">
       <svg viewBox="0 0 24 24"><path d="M4 5h13a3 3 0 0 1 3 3v11H7a3 3 0 0 1-3-3V5Z"/><path d="M8 9h8M8 13h8M8 16.5h5"/></svg><span>INTEL</span><em class="badge" id="dock-crit"></em>
@@ -74,6 +85,7 @@
       <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="m7 9 3 3-3 3M12 16h5"/></svg><span>LOG</span>
     </button>
     <div class="dock-sep" aria-hidden="true"></div>
+    <div id="dock-health" class="dock-health" role="status" aria-live="off"></div>
     <div id="dock-layers" class="dock-layers" role="group" aria-label="Layer: stato e impostazioni"></div>
     <div class="dock-spacer"></div>
     <button type="button" class="dock-btn" id="btn-perf" title="Modalità prestazioni: spegne glow, scie, estrusioni e animazioni" aria-pressed="false">
@@ -82,20 +94,20 @@
   </nav>
 
   <!-- LAYERS PANEL (cards generated from the layer registry) -->
-  <section id="sidebar" class="panel glass flyout" aria-label="Layer" role="dialog" hidden>
+  <section id="sidebar" class="panel glass flyout" aria-label="Layer" role="dialog" aria-modal="false" hidden>
     <header class="panel-hdr"><div class="panel-title" id="flyout-title">LAYER &amp; ORBITE</div><div class="panel-ctl"><button type="button" class="icon-btn" id="flyout-close" aria-label="Chiudi pannello layer">✕</button></div></header>
     <div class="panel-body">
       <div id="layer-list"></div>
-      <div class="flyout-extra"><div class="section-hdr"><span>SALTO RAPIDO</span></div>
+      <div class="flyout-extra"><div class="section-hdr"><span>Salto rapido</span></div>
       <div class="hotspots">
-        <button type="button" class="btn-tac" data-fly="14.5,38.5,6.2">ITALIA / MED</button>
-        <button type="button" class="btn-tac" data-fly="31.5,48.5,5.5">EUROPA EST</button>
-        <button type="button" class="btn-tac" data-fly="35.2,31.8,6.2">MEDIO ORIENTE</button>
-        <button type="button" class="btn-tac" data-fly="121.0,24.2,6.5">STRETTO DI TAIWAN</button>
-        <button type="button" class="btn-tac" id="btn-iss">TRACCIA ISS</button>
-        <button type="button" class="btn-tac" data-fly="15.0,20.0,1.6">GLOBO INTERO</button>
+        <button type="button" class="btn-tac" data-fly="14.5,38.5,6.2">Italia / Med</button>
+        <button type="button" class="btn-tac" data-fly="31.5,48.5,5.5">Europa est</button>
+        <button type="button" class="btn-tac" data-fly="35.2,31.8,6.2">Medio Oriente</button>
+        <button type="button" class="btn-tac" data-fly="121.0,24.2,6.5">Stretto di Taiwan</button>
+        <button type="button" class="btn-tac" id="btn-iss">Traccia ISS</button>
+        <button type="button" class="btn-tac" data-fly="15.0,20.0,1.6">Globo intero</button>
       </div>
-      <button type="button" class="btn-tac btn-sm" id="btn-reset-layout" title="Riporta i pannelli alle posizioni di default">RIPRISTINA LAYOUT</button></div>
+      <button type="button" class="btn-tac btn-sm" id="btn-reset-layout" title="Riporta i pannelli alle posizioni di default">Ripristina layout</button></div>
     </div>
   </section>
 
@@ -112,42 +124,49 @@
     <div class="panel-body">
       <div class="ai-intel-box" id="ai-intel-box">
         <div class="ai-intel-hdr">
-          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <div class="ai-intel-id">
             <span class="ai-title">ANALISTA AI</span>
             <span id="ai-recap-age" class="ai-badge">STANDBY</span>
           </div>
-          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
-            <select id="ai-auto-interval" class="tac-select ai-select" title="Frequenza aggiornamento automatico recap" aria-label="Aggiornamento automatico">
-              <option value="0">AUTO: OFF</option><option value="2">AUTO: 2H</option><option value="4" selected>AUTO: 4H</option><option value="8">AUTO: 8H</option>
-            </select>
-            <button type="button" id="btn-ai-recap" class="btn-tac btn-sm">RECAP</button>
-            <button type="button" id="btn-ai-infowar" class="btn-tac btn-sm btn-violet" title="Confronta divergenza narrativa tra fonti">INFO-WAR</button>
-            <button type="button" id="btn-ai-md" class="btn-tac btn-sm" title="Scarica il briefing in Markdown">.MD</button>
-            <button type="button" id="btn-ai-copy" class="btn-tac btn-sm" title="Copia testo">COPIA</button>
-            <button type="button" id="btn-ai-expand" class="btn-tac btn-sm" title="Espandi o riduci box AI">⤢ AI</button>
+          <div class="ai-intel-ctl">
+            <button type="button" id="btn-ai-recap" class="btn-tac btn-sm">Recap</button>
+            <button type="button" id="btn-ai-infowar" class="btn-tac btn-sm btn-violet" title="Confronta la divergenza narrativa tra le fonti (guerra informativa)">Info-war</button>
+            <details class="ai-more">
+              <summary class="btn-tac btn-sm" aria-label="Altre azioni AI">⋯</summary>
+              <div class="ai-more-menu">
+                <label class="ai-more-row">Aggiornamento automatico
+                  <select id="ai-auto-interval" class="tac-select ai-select" title="Frequenza aggiornamento automatico recap" aria-label="Aggiornamento automatico">
+                    <option value="0">Spento</option><option value="2">Ogni 2 h</option><option value="4" selected>Ogni 4 h</option><option value="8">Ogni 8 h</option>
+                  </select>
+                </label>
+                <button type="button" id="btn-ai-md" class="btn-tac btn-sm" title="Scarica il briefing in Markdown">Scarica .md</button>
+                <button type="button" id="btn-ai-copy" class="btn-tac btn-sm" title="Copia testo">Copia</button>
+                <button type="button" id="btn-ai-expand" class="btn-tac btn-sm" title="Espandi o riduci box AI">⤢ AI</button>
+              </div>
+            </details>
             <button type="button" id="btn-ai-toggle" class="btn-tac btn-sm" title="Comprimi box AI" aria-label="Comprimi box AI">▼</button>
           </div>
         </div>
         <div id="ai-intel-body" class="ai-intel-body">
-          <div id="ai-output" class="ai-output" aria-live="polite">Premi <b>RECAP</b> per il bollettino, <b>INFO-WAR</b> per la divergenza narrativa o attiva <b>WHAT-IF</b> sulla mappa per simulare blocchi strategici.</div>
+          <div id="ai-output" class="ai-output" aria-live="polite">Premi <b>Recap</b> per il bollettino, <b>Info-war</b> per la divergenza narrativa o attiva <b>Scenario</b> sulla mappa per simulare blocchi strategici.</div>
           <div class="ai-ask-row">
             <input type="text" id="ai-question" class="tac-input flat" maxlength="500" placeholder="Chiedi all'AI sulle notizie o sugli scenari…" aria-label="Domanda all'AI" />
-            <button type="button" id="btn-ai-ask" class="btn-tac btn-green" style="white-space:nowrap;">ASK</button>
+            <button type="button" id="btn-ai-ask" class="btn-tac btn-green nowrap">Chiedi</button>
           </div>
         </div>
       </div>
 
       <div class="news-tabs-grid">
-        <button type="button" class="btn-tac btn-crit active" data-channel="critical">CRITICHE <span id="crit-badge">0</span></button>
-        <button type="button" class="btn-tac" data-channel="breaking">ULTIMA ORA <span id="brk-badge">0</span></button>
-        <button type="button" class="btn-tac" data-channel="world">WORLD</button>
-        <button type="button" class="btn-tac" data-channel="cyber">CYBER</button>
-        <button type="button" class="btn-tac" data-channel="europe">EUROPE</button>
-        <button type="button" class="btn-tac" data-channel="italia">ITALIA</button>
+        <button type="button" class="btn-tac btn-crit active" data-channel="critical">Critiche <span id="crit-badge">0</span></button>
+        <button type="button" class="btn-tac" data-channel="breaking">Ultima ora <span id="brk-badge">0</span></button>
+        <button type="button" class="btn-tac topic" data-channel="world">Mondo</button>
+        <button type="button" class="btn-tac topic" data-channel="cyber">Cyber</button>
+        <button type="button" class="btn-tac topic" data-channel="europe">Europa</button>
+        <button type="button" class="btn-tac topic" data-channel="italia">Italia</button>
       </div>
       <div class="news-tools-row">
         <input type="text" id="news-search-input" class="tac-input flat" placeholder="Filtra notizie (Taiwan, NATO, cyber, Iran…)" aria-label="Filtra notizie" />
-        <button type="button" id="btn-news-sync" class="btn-tac" style="white-space:nowrap;" title="Aggiorna tutti i feed">↻ SYNC</button>
+        <button type="button" id="btn-news-sync" class="btn-tac nowrap" title="Aggiorna tutti i feed">↻ Aggiorna</button>
       </div>
       <div id="news-list"></div>
     </div>
@@ -167,20 +186,20 @@
     <header class="panel-hdr"><div class="panel-title">AREE DI INTERESSE <small id="aoi-count"></small></div><div class="panel-ctl"><button type="button" class="icon-btn" data-collapse aria-label="Riduci pannello">–</button><button type="button" class="icon-btn" data-close aria-label="Chiudi pannello">✕</button></div></header>
     <div class="panel-body">
       <p class="fusion-intro">Disegna un cerchio o un poligono e scegli cosa ti interessa: ricevi una notifica quando la condizione scatta <b>con la scheda aperta</b>. Le aree sono salvate solo su questo dispositivo.</p>
-      <div class="aoi-add"><button type="button" class="btn-tac" id="aoi-add-circle">+ CERCHIO</button><button type="button" class="btn-tac" id="aoi-add-poly">+ POLIGONO</button><button type="button" class="btn-tac btn-sm" id="aoi-notify">ATTIVA NOTIFICHE</button></div>
+      <div class="aoi-add"><button type="button" class="btn-tac" id="aoi-add-circle">+ Cerchio</button><button type="button" class="btn-tac" id="aoi-add-poly">+ Poligono</button><button type="button" class="btn-tac btn-sm" id="aoi-notify">Attiva notifiche</button></div>
       <div id="aoi-list"></div>
     </div>
   </section>
 
   <!-- LOG -->
   <section id="terminal" class="panel glass" data-panel="terminal" aria-label="Log di sistema" hidden>
-    <header class="panel-hdr"><div class="panel-title">SYS // INTEL LOG <small>v5</small></div><div class="panel-ctl"><button type="button" class="icon-btn" data-collapse aria-label="Riduci pannello">–</button><button type="button" class="icon-btn" data-close aria-label="Chiudi pannello">✕</button></div></header>
+    <header class="panel-hdr"><div class="panel-title">LOG DI SISTEMA</div><div class="panel-ctl"><button type="button" class="icon-btn" data-collapse aria-label="Riduci pannello">–</button><button type="button" class="icon-btn" data-close aria-label="Chiudi pannello">✕</button></div></header>
     <div class="panel-body"><div id="log-feed" role="log"></div></div>
   </section>
 
   <!-- DOSSIER: rich side card for the selected target -->
   <aside id="dossier-card" class="glass" aria-label="Scheda bersaglio" aria-live="polite">
-    <header class="panel-hdr" style="cursor:default;"><div class="panel-title" id="dossier-kicker">BERSAGLIO</div><div class="panel-ctl"><button type="button" class="icon-btn" id="dossier-close" aria-label="Chiudi scheda">✕</button></div></header>
+    <header class="panel-hdr"><div class="panel-title" id="dossier-kicker">BERSAGLIO</div><div class="panel-ctl"><button type="button" class="icon-btn" id="dossier-close" aria-label="Chiudi scheda">✕</button></div></header>
     <div class="panel-body" id="dossier-body"></div>
   </aside>
 
@@ -190,8 +209,7 @@
     <div class="tele"><span class="tele-label">ZULU</span><span class="tele-val live" id="utc-clock">00:00:00 Z</span></div>
     <div id="timeline-slot"></div>
     <span id="fps-display" class="num" hidden>-- fps</span>
-    <button type="button" class="toggle-chip" id="btn-perf2" aria-pressed="false" title="Modalità prestazioni">PERF</button>
-  </footer>
+      </footer>
 
   <!-- TIMELINE (72 h) -->
   <section id="timeline" class="glass" aria-label="Timeline ultime 72 ore" hidden>
@@ -210,7 +228,7 @@
     <div class="cctv-hdr">
       <div class="cctv-title-wrap">
         <span class="rec-dot"></span>
-        <div style="min-width:0;"><div class="cctv-name" id="cctv-title">CCTV // WINDY LIVE</div><div class="cctv-coords" id="cctv-meta">ACQUIRING SIGNAL…</div></div>
+        <div class="cctv-id"><div class="cctv-name" id="cctv-title">CCTV // WINDY LIVE</div><div class="cctv-coords" id="cctv-meta">ACQUIRING SIGNAL…</div></div>
       </div>
       <div class="cctv-actions">
         <button type="button" id="btn-cam-player" class="btn-tac btn-green active">▶ PLAYER</button>
@@ -220,7 +238,7 @@
     </div>
     <div class="cctv-video-box">
       <iframe id="cctv-iframe" src="" title="Webcam" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="no-referrer"></iframe>
-      <img id="cctv-img" src="" alt="Webcam HD" style="display:none;" referrerpolicy="no-referrer" />
+      <img id="cctv-img" alt="Webcam HD" hidden referrerpolicy="no-referrer" />
     </div>
     <div class="cctv-strip" id="cctv-switcher"></div>
   </div>

@@ -7,7 +7,8 @@ export function initSpaceBadge() {
     const w = s.stats.spaceweather;
     if (!w || w.kp == null) return;
     el.hidden = false;
-    el.textContent = `Kp ${Number(w.kp).toFixed(1)} · G${w.g}${w.flare ? ` · ${w.flare}` : ''}`;
+    const calm = w.g >= 3 ? 'tempesta forte' : w.g >= 1 ? 'tempesta' : 'calmo';
+    el.textContent = `Spazio: ${calm} · Kp ${Number(w.kp).toFixed(1)}${w.flare ? ` · ${w.flare}` : ''}`;
     el.className = `space-badge ${w.g >= 3 ? 'g3' : w.g >= 1 ? 'g1' : ''}`;
     el.title = `Meteo spaziale NOAA SWPC — ${w.impact}`;
   });

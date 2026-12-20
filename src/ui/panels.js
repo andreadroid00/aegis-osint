@@ -122,7 +122,7 @@ export function resetLayout() {
     el.style.left = el.style.top = el.style.right = el.style.bottom = el.style.height = '';
     el.classList.remove('collapsed');
   }
-  setOpen('intel-panel', innerWidth >= 1400 && !isMobile(), { remember: false });
+  setOpen('intel-panel', false, { remember: false });
   setOpen('terminal', false, { remember: false });
 }
 
@@ -138,8 +138,8 @@ export function initPanels() {
     el.querySelector('.panel-hdr').addEventListener('dblclick', (e) => !e.target.closest('button') && setCollapsed(el, !el.classList.contains('collapsed')));
     enableDrag(el);
   }
-  // defaults on first visit: layers always, intel only where there is room, log off
-  const def = { 'intel-panel': innerWidth >= 1400 && !isMobile(), terminal: false };
+  // defaults on first visit: every panel closed, the map comes first (the dock badges announce critical items)
+  const def = { 'intel-panel': false, terminal: false };
   for (const id of panels.keys()) setOpen(id, saved[id]?.open ?? def[id], { remember: false });
 
   document.querySelectorAll('[data-panel-toggle]').forEach((b) => b.addEventListener('click', () => togglePanel(b.dataset.panelToggle)));

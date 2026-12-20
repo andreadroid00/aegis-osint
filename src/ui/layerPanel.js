@@ -21,6 +21,7 @@ function cardHtml(l) {
         </div>
         <div class="card-actions">
           ${(l.actions || []).map((a) => html`<button type="button" class="btn-tac btn-green btn-sm" data-card-action="${l.id}:${a.id}">${a.label}</button>`)}
+          ${filters.length ? html`<button type="button" class="btn-tac btn-sm filters-toggle" data-filters-toggle aria-expanded="false">Filtri</button>` : ''}
           <label class="switch"><input type="checkbox" data-toggle="${l.id}" ${registry.isVisible(l.id) ? 'checked' : ''}><span class="slider"></span></label>
         </div>
       </div>
@@ -55,6 +56,12 @@ export function initLayerPanel(root, { onFilter }) {
     if (f) onFilter(...f.dataset.filter.split(':'), f.value);
   });
   root.addEventListener('click', (e) => {
+    const ft = e.target.closest('[data-filters-toggle]');
+    if (ft) {
+      const open = ft.closest('.layer-card').classList.toggle('expanded');
+      ft.setAttribute('aria-expanded', String(open));
+      return;
+    }
     const b = e.target.closest('[data-card-action]');
     if (!b) return;
     const [lid, aid] = b.dataset.cardAction.split(':');

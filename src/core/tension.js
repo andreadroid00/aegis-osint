@@ -26,6 +26,8 @@ const save = () => {
 
 export const tensionHistory = () => history;
 
+export const band = (score) => (score >= 70 ? { id: 'high', label: 'critico' } : score >= 35 ? { id: 'mid', label: 'elevato' } : { id: 'low', label: 'calmo' });
+
 function cardHtml(t) {
   const spark = sparkline(
     history.map((h) => h.score),
@@ -33,7 +35,7 @@ function cardHtml(t) {
   );
   const span = history.length > 1 ? Math.round((history[history.length - 1].t - history[0].t) / 3600_000) : 0;
   return html`
-    <div class="tension-card-hdr"><b>TENSION ${t.score}/100</b><span>INDICE EURISTICO · PUNTI SOPRA IL LIVELLO NORMALE</span></div>
+    <div class="tension-card-hdr"><b>TENSIONE ${t.score}/100 · ${band(t.score).label}</b><span>INDICE EURISTICO · PUNTI SOPRA IL LIVELLO NORMALE · calmo &lt; 35 · elevato 35–69 · critico ≥ 70</span></div>
     ${t.parts.map(
       (
         p
@@ -54,8 +56,12 @@ export function initTension() {
   const show = () => {
     card.innerHTML = String(cardHtml(current));
     card.hidden = false;
+    pill.setAttribute('aria-expanded', 'true');
   };
-  const hide = () => (card.hidden = true);
+  const hide = () => {
+    card.hidden = true;
+    pill.setAttribute('aria-expanded', 'false');
+  };
   pill.addEventListener('mouseenter', show);
   pill.addEventListener('mouseleave', hide);
   pill.addEventListener('focus', show);
@@ -74,7 +80,10 @@ export function initTension() {
       history = pushHistory(history, { t: Date.now(), score: current.score });
       save();
       tweenNumber(el, current.score, { format: (n) => `${Math.round(n)}/100` });
-      pill.classList.toggle('high', current.score >= 70);
+      const b = band(current.score);
+      pill.dataset.band = b.id;
+      pill.classList.toggle('high', b.id === 'high');
+      pill.title = `Tensione ${current.score}/100: ${b.label}. Tocca o passa il mouse per la scomposizione`;
     },
     250,
     { deferWhileMoving: true }

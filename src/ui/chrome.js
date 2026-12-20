@@ -11,7 +11,10 @@ import { closeDossier } from './dossier.js';
 import { resetLayout, setOpen, isMobile } from './panels.js';
 
 const $ = (id) => document.getElementById(id);
-const toggleMode = (btn, on) => btn.classList.toggle('active', on);
+const toggleMode = (btn, on) => {
+  btn.classList.toggle('active', on);
+  btn.setAttribute('aria-pressed', String(on));
+};
 
 function setExpanded(v) {
   $('intel-panel').classList.toggle('expanded-right', v);
@@ -23,10 +26,8 @@ function setExpanded(v) {
 export function setPerf(on) {
   store.set({ perf: on });
   document.body.classList.toggle('perf', on);
-  for (const id of ['btn-perf', 'btn-perf2']) {
-    $(id)?.setAttribute('aria-pressed', String(on));
-    $(id)?.classList.toggle('on', on);
-  }
+  $('btn-perf')?.setAttribute('aria-pressed', String(on));
+  $('btn-perf')?.classList.toggle('on', on);
   try {
     localStorage.setItem('aegis_perf', on ? '1' : '0');
   } catch {
@@ -104,10 +105,48 @@ function initFps() {
   requestAnimationFrame(loop);
 }
 
+// Theme toggle: the label is a fixed noun ("Tema chiaro"), the state is aria-pressed (never a label that names the other state).
+function paintTheme(theme) {
+  const light = theme === 'light';
+  $('btn-theme').classList.toggle('active', light);
+  $('btn-theme').setAttribute('aria-pressed', String(light));
+  $('btn-theme').title = light ? 'Torna al tema scuro' : 'Passa al tema chiaro';
+}
+
+// Feed health badge next to the brand: LIVE / PARZIALE / OFFLINE follow what the layers actually report.
+// Replay (ARCHIVIO) and offline (core/offline.js) own the text while they are active.
+export function feedHealth(statuses) {
+  const st = Object.values(statuses).map((x) => x?.state);
+  const ok = st.filter((x) => x === 'live').length;
+  const err = st.filter((x) => x === 'error').length;
+  if (!err) return 'live';
+  return ok ? 'partial' : 'down';
+}
+const HEALTH_TEXT = { live: 'LIVE', partial: 'PARZIALE', down: 'FEED KO' };
+function paintHealth(s) {
+  const tag = $('sys-tag');
+  if (!tag) return;
+  const h = feedHealth(Object.fromEntries(Object.entries(s.layerStatus).filter(([id]) => registry.isVisible(id))));
+  tag.dataset.health = h;
+  if (s.timeline?.t || s.offline) return;
+  tag.textContent = HEALTH_TEXT[h];
+}
+
+// Phones: Vista/Analisi/Output groups sit behind an "Altro" disclosure so the bar never overflows.
+function initModeMenu() {
+  const more = $('btn-more');
+  const set = (open) => {
+    $('map-modes').classList.toggle('open', open);
+    more.setAttribute('aria-expanded', String(open));
+    more.textContent = open ? 'Altro ▴' : 'Altro ▾';
+  };
+  more.addEventListener('click', () => set(!$('map-modes').classList.contains('open')));
+  $('btn-palette').textContent = matchMedia('(pointer: coarse)').matches ? 'Comandi' : /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent) ? '⌘K' : 'Ctrl K';
+}
+
 export function initChrome() {
   setPerf(localStorage.getItem('aegis_perf') === '1');
   $('btn-perf').addEventListener('click', () => setPerf(!store.get().perf));
-  $('btn-perf2').addEventListener('click', () => setPerf(!store.get().perf));
   initFps();
   if (!store.get().perf) initAutoPerf();
 
@@ -186,13 +225,13 @@ export function initChrome() {
     }
   });
   store.subscribe((s, patch) => {
-    if (patch.theme) {
-      $('btn-theme').textContent = s.theme === 'dark' ? 'LIGHT' : 'DARK';
-      $('btn-theme').classList.toggle('active', s.theme === 'light');
-    }
+    if (patch.theme) paintTheme(s.theme);
+    if (patch.layerStatus || patch.layerVisible) paintHealth(s);
     if (patch.tool !== undefined) toggleMode($('btn-whatif'), s.tool === 'whatif');
   });
-  $('btn-theme').textContent = store.get().theme === 'dark' ? 'LIGHT' : 'DARK';
+  paintTheme(store.get().theme);
+  initModeMenu();
+  paintHealth(store.get());
 
   // clock + cursor coordinates
   every('utc-clock', () => ($('utc-clock').textContent = utcClock()), 1000);

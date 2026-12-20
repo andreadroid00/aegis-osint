@@ -5,11 +5,10 @@
   background: var(--surface);
   border: 1px solid var(--line);
   color: var(--text);
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 700;
   padding: 7px 8px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0.03em;
   text-decoration: none;
   text-align: center;
   border-radius: var(--r-1);
@@ -144,7 +143,7 @@
 }
 
 .section-hdr {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--text-dim);
   letter-spacing: var(--tracking-caps);
@@ -206,7 +205,7 @@
 }
 .layer-sub {
   font-family: var(--font-data);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
@@ -226,7 +225,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 10px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-dim);
   padding-top: 2px;
 }
@@ -271,7 +270,7 @@
   flex-direction: column;
   gap: 3px;
   font-family: var(--font-data);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--accent);
   padding-top: 5px;
   border-top: 1px dashed var(--line);
@@ -481,7 +480,7 @@
   align-items: flex-start;
   gap: 6px;
   font-family: var(--font-data);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--ok);
   font-weight: 700;
 }
@@ -514,7 +513,7 @@
   font-size: var(--fs-md);
 }
 .news-desc {
-  font-size: 10.8px;
+  font-size: 11.5px;
   line-height: 1.45;
   color: var(--text-dim);
   display: -webkit-box;
@@ -536,7 +535,7 @@
   flex-wrap: wrap;
 }
 .news-empty {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-dim);
   text-align: center;
   margin-top: var(--sp-5);
@@ -581,7 +580,7 @@
   flex: 1;
   overflow-y: auto;
   font-family: var(--font-data);
-  font-size: 10.5px;
+  font-size: 11.5px;
   line-height: 1.5;
   color: var(--ok);
   scrollbar-width: none;
@@ -652,7 +651,7 @@
 }
 .cctv-coords {
   font-family: var(--font-data);
-  font-size: 10.5px;
+  font-size: 11.5px;
   color: var(--text-dim);
 }
 .cctv-actions {
@@ -694,7 +693,7 @@
   background: var(--surface);
   border: 1px solid var(--line);
   color: var(--text);
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 600;
   padding: 5px 9px;
   border-radius: var(--r-1);
@@ -748,7 +747,7 @@
 }
 .dossier-badge {
   font-family: var(--font-data);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--crit);
   border: 1px solid var(--crit);
@@ -821,7 +820,7 @@
   background: var(--surface);
   border: 1px solid var(--line);
   color: var(--accent);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.05em;
   padding: 7px 6px;
@@ -849,7 +848,7 @@
 }
 .dossier-alert {
   color: var(--crit);
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 700;
   background: color-mix(in srgb, var(--crit) 12%, transparent);
   border: 1px solid var(--crit);
@@ -912,7 +911,7 @@ body.perf .news-card {
   .btn-mode {
     flex: 0 0 auto;
     padding: 7px 10px;
-    font-size: 10px;
+    font-size: 11px;
   }
   .tension-lbl {
     display: none;
@@ -1141,18 +1140,18 @@ body.perf .news-card {
   margin-top: 4px;
 }
 .tension-hist em {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-dim);
 }
 .tension-note {
   margin: 8px 0 0;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.45;
   color: var(--text-dim);
 }
 .space-badge {
   font-family: var(--font-data);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   padding: 3px 7px;
   border-radius: var(--r-1);
@@ -1191,12 +1190,12 @@ body.perf .news-card {
 }
 .fusion-intro {
   margin: 0;
-  font-size: 10.5px;
+  font-size: 11.5px;
   line-height: 1.45;
   color: var(--text-dim);
 }
 .fusion-empty {
-  font-size: 10.5px;
+  font-size: 11.5px;
   color: var(--text-dim);
   text-align: center;
   padding: 18px 0;
@@ -1260,12 +1259,12 @@ body.perf .news-card {
 }
 .fusion-why summary {
   cursor: pointer;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--accent);
   letter-spacing: var(--tracking-caps);
 }
 .why-line {
-  font-size: 10.5px;
+  font-size: 11.5px;
   line-height: 1.5;
   color: var(--text);
 }
@@ -1401,7 +1400,7 @@ body.perf .news-card {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 10.5px;
+  font-size: 11.5px;
   color: var(--text);
 }
 .aoi-num {
@@ -1476,7 +1475,7 @@ body.perf .news-card {
 .pal-item kbd,
 .pal-foot kbd {
   font-family: var(--font-data);
-  font-size: 10px;
+  font-size: 11px;
   padding: 1px 6px;
   border: 1px solid var(--line-strong);
   border-radius: var(--r-1);
@@ -1494,7 +1493,7 @@ body.perf .news-card {
   gap: 14px;
   padding: 8px 12px;
   border-top: 1px solid var(--line);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-dim);
   flex-wrap: wrap;
 }
@@ -1623,4 +1622,338 @@ body.replay .brand .sys-tag {
 .search-sub {
   font-size: var(--fs-2xs);
   color: var(--text-dim);
+}
+
+/* ======================================================================
+   Polish pass: hierarchy, grouping, readable states, touch targets
+   ====================================================================== */
+
+/* topbar: grouped actions (Analisi · Vista · Output), sentence-case labels */
+.map-modes {
+  gap: 6px;
+}
+.mode-groups {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mode-group {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.mode-group + .mode-group {
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+}
+.btn-mode {
+  font-size: var(--fs-sm);
+  letter-spacing: 0.01em;
+  padding: 7px 10px;
+  min-height: 32px;
+}
+.btn-palette {
+  font-family: var(--font-data);
+  letter-spacing: 0.02em;
+}
+.btn-more {
+  display: none;
+}
+.tension-pill {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  min-height: 32px;
+}
+.tension-lbl {
+  letter-spacing: 0.06em;
+}
+.tension-val {
+  font-size: var(--fs-lg);
+  line-height: 1;
+}
+.tension-pill[data-band='low'] {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 8%, transparent);
+}
+.tension-pill[data-band='low'] .tension-val {
+  color: var(--ok);
+}
+
+/* feed health badge: colour follows the real state of the feeds */
+.sys-tag[data-health='partial'] {
+  color: var(--warn);
+}
+.sys-tag[data-health='partial']::before {
+  background: var(--warn);
+  box-shadow: none;
+}
+.sys-tag[data-health='down'] {
+  color: var(--crit);
+}
+.sys-tag[data-health='down']::before {
+  background: var(--crit);
+  box-shadow: none;
+  animation: none;
+}
+.space-badge {
+  white-space: nowrap;
+}
+
+/* skip link is visible when focused */
+.skip-link:focus-visible {
+  left: 12px;
+  top: 12px;
+  z-index: 200;
+  padding: 8px 12px;
+  background: var(--glass-solid, #02050b);
+  color: var(--text-strong);
+  border: 1px solid var(--accent);
+}
+
+/* dock: health summary and a shape cue (not only colour) for layer errors */
+.dock-health {
+  font-family: var(--font-data);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+  padding: 2px 0 4px;
+  cursor: default;
+}
+.dock-health[data-err]:not([data-err='0']) {
+  color: var(--crit);
+}
+.dock-layer[data-state='error'] .dot {
+  width: 9px;
+  height: 9px;
+  right: 3px;
+  bottom: 3px;
+  border-radius: 2px;
+  transform: rotate(45deg);
+}
+.dock-layer[data-state='stale'] .dot {
+  border-radius: 2px;
+}
+.dock-btn .badge:empty {
+  display: none;
+}
+
+/* layer flyout content never leaks into focus order when hidden */
+.nowrap {
+  white-space: nowrap;
+}
+.ai-intel-id {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ai-intel-ctl {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ai-more {
+  position: relative;
+}
+.ai-more > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.ai-more > summary::-webkit-details-marker {
+  display: none;
+}
+.ai-more-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 190px;
+  padding: 8px;
+  background: var(--glass-solid, #02050b);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-pop);
+}
+.ai-more-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+.cctv-id {
+  min-width: 0;
+}
+#dossier-card .panel-hdr {
+  cursor: default;
+}
+
+/* news filters: severity row (2 wide) over topic row (4 narrow) */
+.news-tabs-grid,
+#intel-panel.expanded-right .news-tabs-grid,
+#intel-panel .news-tabs-grid {
+  grid-template-columns: repeat(4, 1fr);
+}
+.news-tabs-grid [data-channel='critical'],
+.news-tabs-grid [data-channel='breaking'] {
+  grid-column: span 2;
+}
+.news-tabs-grid .topic {
+  background: transparent;
+  font-weight: 600;
+}
+.news-tabs-grid .topic.active {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* search feedback line */
+.search-empty {
+  padding: 10px 12px;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+/* panels opened together cascade instead of stacking on the same coordinates */
+#aoi-panel {
+  left: calc(var(--dock-w) + 48px);
+  top: calc(var(--topbar-h) + 50px);
+}
+#terminal:not([style*='left']) {
+  bottom: calc(var(--statusbar-h) + 18px);
+}
+
+.search-input {
+  min-height: 34px;
+}
+
+/* touch: 44px hit areas on coarse pointers, 32px+ otherwise */
+@media (pointer: coarse) {
+  .btn-mode,
+  .btn-tac,
+  .toggle-chip,
+  .icon-btn,
+  .tension-pill,
+  .search-input,
+  .tac-select,
+  .dock-layer {
+    min-height: 44px;
+  }
+  .icon-btn {
+    min-width: 44px;
+  }
+  .dock-layer {
+    width: 44px;
+  }
+  .maplibregl-ctrl-group button {
+    width: 44px !important;
+    height: 44px !important;
+  }
+}
+.icon-btn {
+  min-width: 30px;
+  min-height: 30px;
+}
+
+/* narrower than a wide desktop: View and Output actions live in the "Altro" dropdown */
+.mode-extra {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+@media (max-width: 1620px) {
+  .btn-more {
+    display: inline-flex;
+    align-items: center;
+  }
+  .map-modes {
+    position: relative;
+  }
+  .mode-extra {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: calc(100% + 14px);
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px;
+    background: var(--glass-solid, #02050b);
+    border: 1px solid var(--line-strong);
+    box-shadow: var(--shadow-pop);
+    z-index: 70;
+  }
+  .map-modes.open .mode-extra {
+    display: flex;
+  }
+  .mode-extra .mode-group + .mode-group {
+    padding-left: 0;
+    border-left: 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+}
+@media (max-width: 768px) {
+  .map-modes {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .map-modes .btn-palette {
+    margin-left: auto;
+  }
+  .mode-groups {
+    display: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+    order: 3;
+  }
+  .map-modes.open .mode-groups {
+    display: flex;
+  }
+  .mode-extra {
+    position: static;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: none;
+  }
+  .mode-group {
+    flex-wrap: wrap;
+  }
+  .mode-group + .mode-group {
+    padding-left: 0;
+    border-left: 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+  .tension-lbl {
+    display: inline;
+  }
+  .search-input::placeholder {
+    font-size: var(--fs-xs);
+  }
+  #toasts {
+    bottom: calc(56px + env(safe-area-inset-bottom) + 14px);
+  }
+  #aoi-panel {
+    left: 0 !important;
+    top: auto !important;
+  }
+}
+
+/* layer cards on phones: filters collapse so the list of layers stays scannable */
+.filters-toggle {
+  display: none;
+}
+@media (max-width: 768px) {
+  .filters-toggle {
+    display: inline-flex;
+  }
+  .layer-card:not(.expanded) .air-filters {
+    display: none;
+  }
 }

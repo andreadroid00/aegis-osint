@@ -9,8 +9,10 @@ let timer = null;
 let seq = 0;
 let targets = [];
 let places = [];
+let note = ''; // geocoder status line: searching / no results / offline
 
 function close() {
+  note = '';
   $('geo-results').classList.remove('open');
   $('geo-results').innerHTML = '';
 }
@@ -20,19 +22,20 @@ function localMatches(q) {
 }
 
 function render() {
-  if (!targets.length && !places.length) return close();
+  if (!targets.length && !places.length && !note) return close();
   const out = html`
     ${
       targets.length
-        ? html`<div class="search-group-hdr">LIVE RADAR, ORBIT & AIS TARGETS (${targets.length})</div>${targets.map(
+        ? html`<div class="search-group-hdr">BERSAGLI LIVE: RADAR, ORBITE, AIS (${targets.length})</div>${targets.map(
             (t, i) => html`
       <div class="search-item" data-target="${i}"><div class="search-main"><strong class="search-title">${t.title}</strong><div class="search-sub">${t.sub}</div></div><span class="search-badge" style="color:${t.badgeColor};">${t.badge}</span></div>`
           )}`
         : ''
     }
+    ${note ? html`<div class="search-empty" role="status">${note}</div>` : ''}
     ${
       places.length
-        ? html`<div class="search-group-hdr">LOCATIONS & SECTORS</div>${places.map(
+        ? html`<div class="search-group-hdr">LUOGHI E SETTORI</div>${places.map(
             (p, i) => html`
       <div class="search-item" data-place="${i}"><span>${p.display_name}</span><span class="search-badge" style="color:var(--green);">GEO</span></div>`
           )}`
@@ -51,6 +54,7 @@ export function initSearchBar() {
     if (q.length < 2) return close();
     targets = localMatches(q.toUpperCase());
     places = [];
+    note = q.length < 3 ? '' : 'Cerco luoghi…';
     render();
     if (q.length < 3) return;
     // Nominatim usage policy: max 1 req/s, debounced, identifiable via Referer header.
@@ -61,9 +65,12 @@ export function initSearchBar() {
         if (mySeq !== seq) return;
         places = (Array.isArray(items) ? items : []).filter((i) => Number.isFinite(Number(i.lat)) && Number.isFinite(Number(i.lon)));
         targets = localMatches(input.value.trim().toUpperCase());
+        note = places.length || targets.length ? '' : `Nessun risultato per “${q}”. Prova un luogo, un callsign o un nome di nave.`;
         render();
       } catch {
-        /* geocoder down: local targets remain */
+        if (mySeq !== seq) return;
+        note = targets.length ? 'Ricerca luoghi non disponibile: restano i bersagli live.' : 'Ricerca luoghi non disponibile (rete?). Puoi cercare voli, navi e satelliti.';
+        render();
       }
     }, 450);
   });
