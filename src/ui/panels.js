@@ -35,7 +35,11 @@ function syncChrome() {
 export function setOpen(id, open, { remember = true } = {}) {
   const el = panels.get(id);
   if (!el) return;
-  if (open && isMobile()) for (const [other, o] of panels) if (other !== id) o.hidden = true; // one sheet at a time
+  if (open && isMobile()) {
+    for (const [other, o] of panels) if (other !== id) o.hidden = true; // one sheet at a time
+    const fly = document.getElementById('sidebar');
+    if (fly) fly.hidden = true;
+  }
   el.hidden = !open;
   if (remember) {
     saved[id] = { ...saved[id], open };
@@ -44,6 +48,8 @@ export function setOpen(id, open, { remember = true } = {}) {
   syncChrome();
 }
 export const togglePanel = id => setOpen(id, !isOpen(id));
+/** Mobile: one bottom sheet at a time (also used by the layer sheet, which is not a managed panel). */
+export const closeAllPanels = () => panels.forEach((_el, id) => isOpen(id) && setOpen(id, false, { remember: false }));
 
 function setCollapsed(el, v) {
   el.classList.toggle('collapsed', v);
@@ -114,7 +120,6 @@ export function resetLayout() {
     el.style.left = el.style.top = el.style.right = el.style.bottom = el.style.height = '';
     el.classList.remove('collapsed');
   }
-  setOpen('sidebar', true, { remember: false });
   setOpen('intel-panel', innerWidth >= 1400 && !isMobile(), { remember: false });
   setOpen('terminal', false, { remember: false });
 }
@@ -132,7 +137,7 @@ export function initPanels() {
     enableDrag(el);
   }
   // defaults on first visit: layers always, intel only where there is room, log off
-  const def = { sidebar: !isMobile(), 'intel-panel': innerWidth >= 1400 && !isMobile(), terminal: false };
+  const def = { 'intel-panel': innerWidth >= 1400 && !isMobile(), terminal: false };
   for (const id of panels.keys()) setOpen(id, saved[id]?.open ?? def[id], { remember: false });
 
   document.querySelectorAll('[data-panel-toggle]').forEach(b => b.addEventListener('click', () => togglePanel(b.dataset.panelToggle)));

@@ -55,7 +55,7 @@
 
   <!-- DOCK -->
   <nav id="dock" class="glass" aria-label="Pannelli">
-    <button type="button" class="dock-btn on" data-panel-toggle="sidebar" title="Layer e orbite">
+    <button type="button" class="dock-btn" id="dock-layers-all" title="Tutti i layer e i salti rapidi" aria-haspopup="dialog" aria-expanded="false" aria-controls="sidebar">
       <svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/><path d="m3 17.5 9 5 9-5" opacity=".55"/></svg><span>LAYER</span>
     </button>
     <button type="button" class="dock-btn" data-panel-toggle="intel-panel" title="Intel wire e analista AI">
@@ -70,6 +70,8 @@
     <button type="button" class="dock-btn" data-panel-toggle="terminal" title="Log di sistema">
       <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="m7 9 3 3-3 3M12 16h5"/></svg><span>LOG</span>
     </button>
+    <div class="dock-sep" aria-hidden="true"></div>
+    <div id="dock-layers" class="dock-layers" role="group" aria-label="Layer: stato e impostazioni"></div>
     <div class="dock-spacer"></div>
     <button type="button" class="dock-btn" id="btn-perf" title="Modalità prestazioni: spegne glow, scie, estrusioni e animazioni" aria-pressed="false">
       <svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg><span>PRESTAZIONI</span>
@@ -77,11 +79,11 @@
   </nav>
 
   <!-- LAYERS PANEL (cards generated from the layer registry) -->
-  <section id="sidebar" class="panel glass" data-panel="sidebar" aria-label="Layer">
-    <header class="panel-hdr"><div class="panel-title">LAYER &amp; ORBITE</div><div class="panel-ctl"><button type="button" class="icon-btn" data-collapse aria-label="Riduci pannello">–</button></div></header>
+  <section id="sidebar" class="panel glass flyout" aria-label="Layer" role="dialog" hidden>
+    <header class="panel-hdr"><div class="panel-title" id="flyout-title">LAYER &amp; ORBITE</div><div class="panel-ctl"><button type="button" class="icon-btn" id="flyout-close" aria-label="Chiudi pannello layer">✕</button></div></header>
     <div class="panel-body">
       <div id="layer-list"></div>
-      <div class="section-hdr"><span>SALTO RAPIDO</span></div>
+      <div class="flyout-extra"><div class="section-hdr"><span>SALTO RAPIDO</span></div>
       <div class="hotspots">
         <button type="button" class="btn-tac" data-fly="14.5,38.5,6.2">ITALIA / MED</button>
         <button type="button" class="btn-tac" data-fly="31.5,48.5,5.5">EUROPA EST</button>
@@ -90,7 +92,7 @@
         <button type="button" class="btn-tac" id="btn-iss">TRACCIA ISS</button>
         <button type="button" class="btn-tac" data-fly="15.0,20.0,1.6">GLOBO INTERO</button>
       </div>
-      <button type="button" class="btn-tac btn-sm" id="btn-reset-layout" title="Riporta i pannelli alle posizioni di default">RIPRISTINA LAYOUT</button>
+      <button type="button" class="btn-tac btn-sm" id="btn-reset-layout" title="Riporta i pannelli alle posizioni di default">RIPRISTINA LAYOUT</button></div>
     </div>
   </section>
 

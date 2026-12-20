@@ -14,6 +14,7 @@ import { generateRecap } from './aiPanel.js';
 import { togglePanel, setOpen } from './panels.js';
 import { startDraw } from '../core/aoi.js';
 import { shareView } from './targetActions.js';
+import { toggleLayers } from './layerDock.js';
 
 const PLACES = [
   ['Italia / Mediterraneo', 14.5, 38.5, 6.2], ['Europa orientale', 31.5, 48.5, 5.5], ['Medio Oriente', 35.2, 31.8, 6.2], ['Stretto di Taiwan', 121, 24.2, 6.5], ['Mar Rosso', 42.5, 15, 6], ['Stretto di Hormuz', 56.3, 26.5, 7], ['Baltico', 19, 58, 5.2], ['Mar Cinese Meridionale', 114, 14, 4.8], ['Globo intero', 15, 20, 1.6]
@@ -60,7 +61,7 @@ function staticItems() {
     { group: 'PANNELLI', label: 'Apri/chiudi Fusion Alerts', run: () => togglePanel('fusion-panel') },
     { group: 'PANNELLI', label: 'Apri/chiudi Intel wire e analista AI', run: () => togglePanel('intel-panel') },
     { group: 'PANNELLI', label: 'Apri/chiudi Aree di interesse', run: () => togglePanel('aoi-panel') },
-    { group: 'PANNELLI', label: 'Apri/chiudi Layer', run: () => togglePanel('sidebar') },
+    { group: 'PANNELLI', label: 'Apri/chiudi Layer', run: () => toggleLayers() },
     { group: 'PANNELLI', label: 'Apri/chiudi Log', run: () => togglePanel('terminal') },
     { group: 'AIUTO', label: 'Scorciatoie da tastiera', hint: '?', run: () => showHelp() }
   );

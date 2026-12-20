@@ -34,6 +34,7 @@ import { initAoiPanel } from './ui/aoiPanel.js';
 import { initContextMenu } from './ui/contextMenu.js';
 import { initPalette } from './ui/palette.js';
 import { initToast } from './ui/toast.js';
+import { initLayerDock } from './ui/layerDock.js';
 import { initAoi } from './core/aoi.js';
 
 import satellites from './layers/satellites.js';
@@ -85,6 +86,7 @@ function boot(basemap) {
   initLayerPanel(document.getElementById('layer-list'), {
     onFilter: (layerId, key, value) => registry.get(layerId)?.setFilter?.(key, value)
   });
+  initLayerDock();
   initSearchBar();
   initNewsPanel();
   initAiPanel();
