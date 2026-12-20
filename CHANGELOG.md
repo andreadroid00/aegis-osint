@@ -2,6 +2,11 @@
 
 ## 5.0.0 — in corso
 
+### Fase 4 — timeline, viste condivisibili, export
+- **Timeline 72 h** (bottone TIMELINE): slider orario e play/pausa. FIRMS e GPS jamming dagli snapshot del branch `data` (si usa l'ultimo snapshot non successivo all'istante scelto), sismi dal feed USGS, Fusion Alerts ricalcolate sull'archivio (solo FIRMS, GPS, sismi, EONET), Tension dallo storico di questo dispositivo. Voli, navi, satelliti e notizie non sono ricostruiti e la barra lo dice. Durante il replay AOI e notifiche sono sospese e il tag in alto diventa ARCHIVIO.
+- **Viste condivisibili:** `?v=` (base64url, validato) con centro, zoom, rotazione, inclinazione, globo/piano, layer attivi, bersaglio aperto (voli e Fusion Alerts) e istante della timeline; la barra degli indirizzi segue la vista; pulsante CONDIVIDI. I vecchi link `#c=lon,lat,zoom` funzionano ancora.
+- **Esporta:** PNG della mappa a pixel ratio ≥2 con legenda dei layer visibili, data/ora (LIVE o ARCHIVIO) e attribuzioni; briefing AI in Markdown con intestazione di provenienza (.MD nel pannello Intel).
+
 ### Ottimizzazione — prestazioni, grafica, backend
 Misure prima/dopo in `docs/perf/BASELINE.md` e `docs/perf/AFTER.md`.
 - **Client:** maplibre e satellite.js caricati in lazy (entry JS 328 → 53 kB gzip); font solo latin/latin-ext con i pesi usati (CSS 40 → 19,5 kB gzip); boot senza attesa di 3,5 s sulla basemap.

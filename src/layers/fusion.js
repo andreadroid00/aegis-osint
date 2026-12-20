@@ -28,7 +28,9 @@ let engine = null;
 export async function recompute() {
   engine ||= Promise.all([import('../core/signals.js'), import('../lib/fusion.js')]);
   const [{ collectSignals }, { computeFusion }] = await engine;
-  const list = computeFusion(collectSignals(), Date.now()).map(a => ({ ...a, place: placeOf(a) }));
+  const at = store.get().timeline?.t;
+  const now = at ?? Date.now();
+  const list = computeFusion(collectSignals(now, { replay: at != null }), now).map(a => ({ ...a, place: placeOf(a) }));
   const sig = x => x.map(a => `${a.id}:${a.score}`).join('|');
   const changed = sig(list) !== sig(alerts);
   alerts = list;
@@ -38,7 +40,8 @@ export async function recompute() {
   }
   const top = list[0];
   setStats('fusion', { total: list.length, top: top?.score || 0 });
-  setLayerStatus('fusion', 'live', list.length ? `${list.length} ALLERTE · MAX ${top.score} (${top.place})` : 'NESSUNA CONVERGENZA');
+  const replayNote = at != null ? ' · ARCHIVIO (solo FIRMS, GPS, sismi)' : '';
+  setLayerStatus('fusion', at != null ? 'stale' : 'live', (list.length ? `${list.length} ALLERTE · MAX ${top.score} (${top.place})` : 'NESSUNA CONVERGENZA') + replayNote);
 }
 const schedule = () => {
   clearTimeout(timer);
@@ -91,7 +94,7 @@ export default {
     registerDeck('fusion', { animated: true, visible: false, build: f => lazyViz('fusionViz')({ alerts }, f) });
     registerInteractive('fusion-rings', { click: f => openFusionDossier(alerts.find(a => a.id === f.id) || f) });
     // Recompute when any input changes (debounced) and at least once a minute (recency decay, moving aircraft).
-    store.subscribe((_s, patch) => (patch.stats || patch.news) && schedule());
+    store.subscribe((_s, patch) => (patch.stats || patch.news || patch.timeline) && schedule());
     every('fusion-recompute', () => recompute().catch(() => {}), 60_000, { deferWhileMoving: true });
     setLayerStatus('fusion', 'loading', 'IN ATTESA DEI DATI…');
     schedule();

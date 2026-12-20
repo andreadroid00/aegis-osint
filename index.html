@@ -45,6 +45,9 @@
       <button type="button" id="btn-palette" class="btn-mode" title="Palette comandi (Ctrl/⌘+K)" aria-keyshortcuts="Control+K Meta+K">⌘K</button>
       <button type="button" id="btn-anomalies" class="btn-mode btn-mode-alert" data-mode="anomalies" title="Mostra solo emergenze, unità militari e anomalie critiche">ANOMALIES</button>
       <button type="button" id="btn-whatif" class="btn-mode btn-mode-warn" data-mode="whatif" title="Simula blocco stretto o taglio cavi sottomarini cliccando sulla mappa">WHAT-IF</button>
+      <button type="button" id="btn-timeline" class="btn-mode" title="Timeline delle ultime 72 ore (replay)" aria-controls="timeline">TIMELINE</button>
+      <button type="button" id="btn-share" class="btn-mode" title="Copia il link di questa vista (mappa, layer, timeline, bersaglio)">CONDIVIDI</button>
+      <button type="button" id="btn-export" class="btn-mode" title="Esporta la mappa in PNG con legenda e data">PNG</button>
       <button type="button" id="btn-globe" class="btn-mode active" data-mode="globe" title="Vista Globo 3D">GLOBE</button>
       <button type="button" id="btn-terminator" class="btn-mode" data-mode="terminator" title="Ombra solare giorno/notte">DAY/NIGHT</button>
       <button type="button" id="btn-sat" class="btn-mode" data-mode="imagery" title="Immagini satellitari">SAT</button>
@@ -119,6 +122,7 @@
             </select>
             <button type="button" id="btn-ai-recap" class="btn-tac btn-sm">RECAP</button>
             <button type="button" id="btn-ai-infowar" class="btn-tac btn-sm btn-violet" title="Confronta divergenza narrativa tra fonti">INFO-WAR</button>
+            <button type="button" id="btn-ai-md" class="btn-tac btn-sm" title="Scarica il briefing in Markdown">.MD</button>
             <button type="button" id="btn-ai-copy" class="btn-tac btn-sm" title="Copia testo">COPIA</button>
             <button type="button" id="btn-ai-expand" class="btn-tac btn-sm" title="Espandi o riduci box AI">⤢ AI</button>
             <button type="button" id="btn-ai-toggle" class="btn-tac btn-sm" title="Comprimi box AI" aria-label="Comprimi box AI">▼</button>
@@ -188,6 +192,18 @@
     <span id="fps-display" class="num" hidden>-- fps</span>
     <button type="button" class="toggle-chip" id="btn-perf2" aria-pressed="false" title="Modalità prestazioni">PERF</button>
   </footer>
+
+  <!-- TIMELINE (72 h) -->
+  <section id="timeline" class="glass" aria-label="Timeline ultime 72 ore" hidden>
+    <button type="button" id="tl-play" class="icon-btn" aria-label="Riproduci" aria-pressed="false">▶</button>
+    <div class="tl-track">
+      <input type="range" id="tl-range" min="0" max="72" step="1" value="72" aria-label="Istante nelle ultime 72 ore" />
+      <div class="tl-ticks" aria-hidden="true"><span>-72h</span><span>-48h</span><span>-24h</span><span>ORA</span></div>
+    </div>
+    <div class="tl-read"><b id="tl-time">LIVE</b><span id="tl-note"></span></div>
+    <button type="button" id="tl-live" class="btn-tac btn-sm" disabled>LIVE</button>
+    <button type="button" id="tl-close" class="icon-btn" aria-label="Chiudi timeline">✕</button>
+  </section>
 
   <!-- CCTV MODAL -->
   <div id="cctv-modal" class="glass">

@@ -2,10 +2,13 @@ import { ctx } from '../core/ctx.js';
 import { store } from '../core/store.js';
 import { formatAiMarkdown } from '../lib/markdown.js';
 import { formatRelativeTime } from '../lib/format.js';
+import { buildBriefingMarkdown, exportFilename } from '../lib/exportDoc.js';
+import { fmtCoord } from '../lib/format.js';
 
 const $ = id => document.getElementById(id);
 let busy = false;
 let lastMarkdown = '';
+let lastMeta = {}; // provenance of the text on screen: { mode, model, generatedAt }
 
 function msg(text, color) {
   const s = document.createElement('span');
@@ -38,6 +41,7 @@ async function call(url, opts, { label, color = 'var(--cyan)', badge }) {
       return null;
     }
     showAiMarkdown(json.data.reply);
+    lastMeta = { mode: json.data.mode, model: json.data.model, generatedAt: json.data.generatedAt };
     return json.data;
   } catch {
     msg('Connessione AI non disponibile.', 'var(--red)');
@@ -46,6 +50,21 @@ async function call(url, opts, { label, color = 'var(--cyan)', badge }) {
   } finally {
     busy = false;
   }
+}
+
+/** Download the briefing on screen as a Markdown file (text unchanged, with provenance header). */
+export function exportAiMarkdown() {
+  const text = getAiMarkdown();
+  if (!text?.trim()) return ctx.toast?.('Nessun briefing da esportare: generane uno prima');
+  const c = ctx.map?.getCenter();
+  const md = buildBriefingMarkdown({ markdown: text, ...lastMeta, instant: Date.now(), view: c ? fmtCoord(c.lat, c.lng) : '' });
+  const url = URL.createObjectURL(new Blob([md], { type: 'text/markdown;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = exportFilename('md', Date.now(), 'briefing');
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  ctx.log(`BRIEFING ESPORTATO: ${a.download}`);
 }
 
 export async function generateRecap(manual = true) {
@@ -102,6 +121,7 @@ export function initAiPanel() {
     if (interval) $('ai-auto-interval').value = interval;
     if (saved?.reply) {
       showAiMarkdown(saved.reply);
+      lastMeta = { mode: 'recap', model: saved.model, generatedAt: saved.ts };
       if (saved.ts) $('ai-recap-age').textContent = `UPD ${formatRelativeTime(saved.ts).toUpperCase()}`;
     }
   } catch {
@@ -111,6 +131,7 @@ export function initAiPanel() {
   $('btn-ai-infowar').addEventListener('click', infoWar);
   $('btn-ai-ask').addEventListener('click', ask);
   $('ai-question').addEventListener('keydown', e => e.key === 'Enter' && ask());
+  $('btn-ai-md').addEventListener('click', exportAiMarkdown);
   $('btn-ai-copy').addEventListener('click', () => navigator.clipboard?.writeText($('ai-output').innerText).then(() => ctx.log('AI BRIEFING COPIATO NEGLI APPUNTI')).catch(() => {}));
   $('ai-auto-interval').addEventListener('change', e => {
     try {

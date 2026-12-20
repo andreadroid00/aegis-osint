@@ -60,6 +60,12 @@ npm run build && npm run preview
 2. Imposta le variabili sopra.
 3. Lancia **una volta** a mano il workflow *Update data* (Actions → Run workflow): crea il branch orfano `data`. Poi gira ogni 6 ore e non genera deploy.
 
+## Timeline, viste condivisibili ed export
+
+- **TIMELINE:** ultime 72 h con slider e play. Gli snapshot orari di FIRMS e GPS jamming vengono dalla pipeline (`hist_*` sul branch `data`): finché la pipeline non ne ha accumulati, la barra mostra «nessuno snapshot disponibile» invece di inventare dati. Gli snapshot FIRMS contengono al massimo 1500 punti (i più intensi).
+- **CONDIVIDI:** copia un link `?v=…` con vista, layer, istante e bersaglio aperto.
+- **PNG** (mappa con legenda e data) e **.MD** (briefing AI) dal pannello Intel o dalla palette (Ctrl/⌘+K).
+
 ## Limiti, cache e resilienza delle API
 
 | Endpoint | Rate limit per IP | Cache-Control (ok) | Fallback |

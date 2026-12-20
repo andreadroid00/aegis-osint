@@ -16,7 +16,8 @@ const firmsTs = p => {
   return Number.isFinite(t) ? t : undefined;
 };
 
-export function collectSignals(now = Date.now()) {
+/** `replay`: only sources that have an archive take part (FIRMS, GPS jam, quakes, EONET); live-only feeds are left out. */
+export function collectSignals(now = Date.now(), { replay = false } = {}) {
   const out = [];
   for (const f of feats('firms')) {
     const p = f.properties || {};
@@ -35,7 +36,7 @@ export function collectSignals(now = Date.now()) {
     }
     out.push({ id: `gps:${p.hex}`, type: 'gpsjam', lat: c[0], lon: c[1], intensity: clamp01(Number(p.pct) / 40), label: `GPS jam ${p.pct}%`, ts: Date.parse(`${p.date}T00:00:00Z`) + 86_400_000 || undefined, layer: 'gpsjam' /* daily product: valid until the end of its day */ });
   }
-  for (const a of aircraftTools.notable()) {
+  for (const a of replay ? [] : aircraftTools.notable()) {
     out.push({ id: `air:${a.id}`, type: a.emergency ? 'emergency' : 'mil', lat: a.lat, lon: a.lon, intensity: a.emergency ? 1 : 0.55, label: a.emergency ? `squawk ${a.squawk} ${a.callsign}` : `militare ${a.callsign} (${a.type})`, ts: a.ts || now, layer: 'aircraft' });
   }
   for (const f of feats('earthquakes')) {
@@ -58,11 +59,11 @@ export function collectSignals(now = Date.now()) {
     cur.items.push(n);
     byLabel.set(n.geo.label, cur);
   }
-  for (const [label, { geo, items }] of byLabel) {
+  for (const [label, { geo, items }] of replay ? [] : byLabel) {
     const top = items.slice().sort((a, b) => b.ts - a.ts)[0];
     out.push({ id: `news:${label}`, type: 'news', lat: geo.lat, lon: geo.lon, intensity: clamp01(0.35 + 0.12 * items.length), label: `${items.length} notizie critiche · ${label}`, ts: top.ts, url: top.link, layer: 'conflicts' });
   }
-  for (const f of feats('outages')) {
+  for (const f of replay ? [] : feats('outages')) {
     const p = f.properties || {};
     if (!(Number(p.severity) >= T.outageScore)) continue;
     const [lon, lat] = f.geometry.coordinates;

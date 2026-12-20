@@ -28,7 +28,8 @@ export const store = createStore({
   layerStatus: {}, // id -> { state: 'idle'|'loading'|'live'|'stale'|'error', text, ts }
   layerVisible: {},
   news: { items: [], fetchedAt: 0 },
-  stats: {} // layerId -> stats object (for tension score / correlation)
+  stats: {}, // layerId -> stats object (for tension score / correlation)
+  timeline: { t: null } // null = LIVE; otherwise the replayed instant (epoch ms, UTC)
 });
 
 // Both setters are no-ops when nothing changed: no patch → no subscriber work (tension, fusion, panels).

@@ -118,6 +118,7 @@ export const askNotificationPermission = () => ('Notification' in window && Noti
 let primed = false;
 export function check() {
   if (!list.length) return;
+  if (store.get().timeline?.t != null) return; // never notify about archived data
   const data = {
     fusion: store.get().fusion || [],
     aircraft: aircraftTools.notable(),

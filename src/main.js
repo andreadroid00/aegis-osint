@@ -63,6 +63,9 @@ import whatif from './layers/whatif.js';
 import outages from './layers/outages.js';
 import spaceweather from './layers/spaceweather.js';
 import fusion from './layers/fusion.js';
+import { exportMapPng } from './core/exportMap.js';
+import { initTimeline, timelineTools } from './core/timeline.js';
+import { sharedViewAtBoot, applySharedLayers, applySharedScene, initUrlSync } from './core/urlState.js';
 
 const read = (k, fallback) => {
   try {
@@ -82,6 +85,9 @@ async function boot(basemap) {
 
   [fusion, satellites, terminator, imagery, terrain, weather, cables, outages, spaceweather, gpsjam, firms, conflicts, earthquakes, hazards, webcams, ships, aircraft, whatif].forEach(registry.register);
 
+  const shared = sharedViewAtBoot();
+  applySharedLayers(shared);
+
   initPanels();
   initDossier();
   initChrome();
@@ -98,6 +104,8 @@ async function boot(basemap) {
   initSearchBar();
   initNewsPanel();
   initAiPanel();
+  initTimeline();
+  document.getElementById('btn-export').addEventListener('click', () => exportMapPng());
 
   store.subscribe((s, patch) => {
     if (patch.layerVisible) localStorage.setItem('aegis_layers', JSON.stringify(s.layerVisible));
@@ -106,8 +114,8 @@ async function boot(basemap) {
 
   // A shared link (#c=lon,lat,zoom) wins over the saved view.
   const m = /#c=(-?[\d.]+),(-?[\d.]+),([\d.]+)/.exec(location.hash);
-  const view = m ? { center: [Number(m[1]), Number(m[2])], zoom: Number(m[3]), pitch: 0, bearing: 0 } : read('aegis_view', null);
-  const intro = !m && shouldRunIntro();
+  const view = shared ? { center: shared.center, zoom: shared.zoom, pitch: shared.pitch, bearing: shared.bearing } : m ? { center: [Number(m[1]), Number(m[2])], zoom: Number(m[3]), pitch: 0, bearing: 0 } : read('aegis_view', null);
+  const intro = !m && !shared && shouldRunIntro();
   const fullView = { center: view?.center || [14.5, 38.5], zoom: view?.zoom ?? 3.2, pitch: view?.pitch || 0, bearing: view?.bearing || 0 };
   await createMap('map', {
     theme,
@@ -121,6 +129,7 @@ async function boot(basemap) {
       tactical.ensureTacticalLayers();
       await registry.initAll();
       initAoi();
+      applySharedScene(shared);
       initAoiPanel();
       initContextMenu();
       registry.startPolling();
@@ -137,6 +146,7 @@ async function boot(basemap) {
       registry.reloadAll();
     }
   });
+  initUrlSync();
   ctx.map.on('moveend', () => {
     if (isRotating()) return; // idle spin must not overwrite the user's saved view
     const c = ctx.map.getCenter();
@@ -150,7 +160,7 @@ async function boot(basemap) {
     }
   });
   const debug = import.meta.env.DEV || location.search.includes('debug');
-  window.__aegis = debug ? { ctx, store, registry, setTheme, pickDeck, perfCounters, aircraftTools } : undefined;
+  window.__aegis = debug ? { ctx, store, registry, setTheme, pickDeck, perfCounters, aircraftTools, timelineTools } : undefined;
   if (debug) {
     // dev counter for the performance criteria: aircraft rebuilds must track NEW reports, not polls
     every('perf-log', () => {

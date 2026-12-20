@@ -1,17 +1,9 @@
 // Shared dossier actions: share a view link, hand a question to the AI analyst.
-import { ctx } from '../core/ctx.js';
+import { copyViewLink } from '../core/urlState.js';
 import { setOpen } from './panels.js';
 
-export async function shareView(label, coords) {
-  const z = ctx.map.getZoom().toFixed(2);
-  const url = `${location.origin}${location.pathname}#c=${coords[0].toFixed(4)},${coords[1].toFixed(4)},${z}`;
-  try {
-    await navigator.clipboard.writeText(url);
-    ctx.log(`LINK COPIATO: ${label}`);
-  } catch {
-    ctx.log(url, 'warn');
-  }
-}
+// Copies a link to the whole current scene (view, layers, timeline instant, open target); `coords` is kept for callers.
+export const shareView = label => copyViewLink(label);
 
 export function askAi(question) {
   setOpen('intel-panel', true);

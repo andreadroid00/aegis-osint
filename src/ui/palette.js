@@ -14,6 +14,9 @@ import { generateRecap } from './aiPanel.js';
 import { togglePanel, setOpen } from './panels.js';
 import { startDraw } from '../core/aoi.js';
 import { shareView } from './targetActions.js';
+import { openTimeline, closeTimeline } from '../core/timeline.js';
+import { exportMapPng } from '../core/exportMap.js';
+import { exportAiMarkdown } from './aiPanel.js';
 import { toggleLayers } from './layerDock.js';
 
 const PLACES = [
@@ -57,7 +60,10 @@ function staticItems() {
     { group: 'AZIONI', label: `Tema ${theme === 'dark' ? 'chiaro' : 'scuro'}`, run: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
     { group: 'AZIONI', label: `Modalità prestazioni ${perf ? 'off' : 'on'}`, run: () => setPerf(!perf) },
     { group: 'AZIONI', label: `Vista ${globe ? 'piana 2D' : 'globo 3D'}`, run: () => setGlobe(!globe) },
-    { group: 'AZIONI', label: 'Copia link della vista', run: () => shareView('VISTA', [ctx.map.getCenter().lng, ctx.map.getCenter().lat]) },
+    { group: 'AZIONI', label: 'Copia link della vista', run: () => shareView('VISTA') },
+    { group: 'AZIONI', label: 'Timeline 72 ore (apri/chiudi)', run: () => (document.getElementById('timeline').hidden ? openTimeline() : closeTimeline()) },
+    { group: 'AZIONI', label: 'Esporta la mappa in PNG', run: () => exportMapPng() },
+    { group: 'AZIONI', label: 'Scarica il briefing AI (Markdown)', run: () => exportAiMarkdown() },
     { group: 'PANNELLI', label: 'Apri/chiudi Fusion Alerts', run: () => togglePanel('fusion-panel') },
     { group: 'PANNELLI', label: 'Apri/chiudi Intel wire e analista AI', run: () => togglePanel('intel-panel') },
     { group: 'PANNELLI', label: 'Apri/chiudi Aree di interesse', run: () => togglePanel('aoi-panel') },

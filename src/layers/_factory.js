@@ -17,6 +17,9 @@ import { registerDeck, setDeckVisible, requestDeck } from '../core/deck.js';
  */
 export function defineGeoJsonLayer(o) {
   let lastData = EMPTY_FC;
+  let liveData = EMPTY_FC; // what the feed last delivered; lastData is what is on screen (differs while the timeline replays the past)
+  let liveStatus = null;
+  let replaying = false;
   let loaded = false;
   let inited = false;
   const ids = o.layers.map(l => l.spec.id);
@@ -71,12 +74,15 @@ export function defineGeoJsonLayer(o) {
     async refresh() {
       try {
         const { data, stats, text, state } = await o.load();
-        lastData = data;
+        liveData = data;
+        liveStatus = [state || 'live', text];
         loaded = true;
+        if (stats) setStats(o.id, stats);
+        if (replaying) return; // the screen shows the archive; the live copy is kept for when the timeline returns to LIVE
+        lastData = data;
         ctx.map.getSource(o.sourceId)?.setData(data);
         if (deck) requestDeck();
-        if (stats) setStats(o.id, stats);
-        setLayerStatus(o.id, state || 'live', text);
+        setLayerStatus(o.id, ...liveStatus);
         applyAnomaly();
       } catch (e) {
         setLayerStatus(o.id, loaded ? 'stale' : 'error', loaded ? `DATI VECCHI · ${e.message}` : e.message || 'ERRORE');
@@ -85,7 +91,19 @@ export function defineGeoJsonLayer(o) {
     },
 
     getStats: () => store.get().stats[o.id],
-    getData: () => lastData
+    getData: () => lastData,
+    getLiveData: () => liveData,
+
+    /** Timeline: show `data` (a past instant) instead of the live feed; `null` goes back to live. */
+    setReplay(data, text) {
+      replaying = !!data;
+      lastData = data || liveData;
+      ctx.map?.getSource(o.sourceId)?.setData(lastData);
+      if (deck) requestDeck();
+      applyAnomaly();
+      if (data) setLayerStatus(o.id, 'stale', text || 'ARCHIVIO');
+      else if (liveStatus) setLayerStatus(o.id, ...liveStatus);
+    }
   };
 }
 

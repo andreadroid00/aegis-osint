@@ -24,6 +24,8 @@ Niente `onclick` inline, niente funzioni su `window`. Registra gli eventi mappa 
 
 deck.gl: `core/deck.js` (hub lazy) + `layers/deckViz.js`; la factory accetta `deck:{build, animated, pickLayer, area}`. Basemap: `core/mapStyle.js` (+ fallback Carto in `core/map.js`). Intro/rotazione: `core/cinematic.js`.
 
+Timeline 72 h: `lib/timeline.js` (puro) + `core/timeline.js` (replay: i layer factory espongono `setReplay(data|null)`, `getLiveData()`; store `timeline.t`, null = live). Viste condivisibili `?v=`: `lib/urlState.js` (encode/decode validati) + `core/urlState.js`. Export: `lib/exportDoc.js`, `core/exportMap.js` (PNG con legenda), `exportAiMarkdown` in `ui/aiPanel.js`.
+
 Fusion: `lib/fusion.js` (motore puro) + `core/fusionConfig.js` (regole/pesi) + `core/signals.js` (raccolta segnali) + `layers/fusion.js`. Strumenti mappa (what-if, AOI) si registrano con `core/tools.js`; AOI in `lib/aoi.js` + `core/aoi.js`; palette in `ui/palette.js`; menu contestuale in `ui/contextMenu.js`. Le API esterne senza chiave (IODA, NOAA) passano da `api/outages.js` e `api/spaceweather.js` (parser puri in `api/_lib/`).
 
 ## Come aggiungere un layer
